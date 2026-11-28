@@ -1,5 +1,8 @@
 extends RefCounted
 const MODEL=preload("res://world/assets/avatar_custom.glb")
+# Shared, bounded variants hold strong references to mesh/material resources
+# for the process lifetime, including across preview/world scene destruction.
+static var variant_meshes:Dictionary={}
 static func create(a:Dictionary)->Node3D:
 	var n:=MODEL.instantiate() as Node3D
 	apply(n,a)
@@ -24,16 +27,30 @@ static func apply(n:Node3D,a:Dictionary)->void:
 			mi.visible=name_.ends_with(hairstyle) and hairstyle!="classic"
 		if name_=="monk_001":
 			mi.scale.x=.93 if a.get("face")=="angular" else 1.0
-		if DisplayServer.get_name()=="headless":continue
-		for i in range(mi.mesh.get_surface_count()):
-			var original=mi.get_active_material(i)
-			if original is StandardMaterial3D:
-				var m:=original.duplicate() as StandardMaterial3D
+		if mi.mesh==null:continue
+		# Always start from the source mesh, not a previously tinted variant.
+		if not mi.has_meta("cw_base_mesh"):mi.set_meta("cw_base_mesh",mi.mesh)
+		var base:Mesh=mi.get_meta("cw_base_mesh")
+		var key:="%s:%s:%s:%s"%[base.get_instance_id(),outfit.to_html(),skin.to_html(),hair_color.to_html()]
+		if not variant_meshes.has(key):
+			var copy:Mesh=null
+			for i in range(base.get_surface_count()):
+				var original:=base.surface_get_material(i)
+				if not original is StandardMaterial3D:continue
 				var mat_name:=String(original.resource_name).to_lower()
-				if mat_name.contains("cw_hair"):m.albedo_color=hair_color
-				elif mat_name.contains("cw_skin"):m.albedo_color*=skin
-				elif mat_name.contains("cw_outfit"):m.albedo_color*=outfit
-				mi.set_surface_override_material(i,m)
+				var tint:=Color.WHITE
+				var absolute:=false
+				if mat_name.contains("cw_hair"):tint=hair_color;absolute=true
+				elif mat_name.contains("cw_skin"):tint=skin
+				elif mat_name.contains("cw_outfit"):tint=outfit
+				else:continue
+				if not absolute and tint==Color.WHITE:continue
+				if copy==null:copy=base.duplicate() as Mesh
+				var m:=original.duplicate() as StandardMaterial3D
+				m.albedo_color=tint if absolute else original.albedo_color*tint
+				copy.surface_set_material(i,m)
+			variant_meshes[key]=copy if copy!=null else base
+		mi.mesh=variant_meshes[key]
 static func play(n:Node3D,clip:String,blend:float=.15)->void:
 	for o in n.find_children("*","AnimationPlayer",true,false):
 		var ap:=o as AnimationPlayer

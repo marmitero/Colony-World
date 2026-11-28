@@ -50,10 +50,10 @@ func _ready() -> void:
 	plane.size = Vector2(100,100)
 	plane.subdivide_width = 60
 	plane.subdivide_depth = 60
-	sea.mesh = plane
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://water.gdshader")
-	sea.material_override = water
+	plane.material = water
+	sea.mesh = plane
 	sea.position = Vector3(0,-0.25,30)
 	add_child(sea)
 	var placements := [

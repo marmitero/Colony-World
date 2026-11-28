@@ -84,3 +84,6 @@ Primeiro combate PvE autoritativo no Bosque do Orvalho. Tab/clique seleciona alv
 ## P0.9 — Inventário, equipamentos e consumíveis
 
 Bolsa B: 40 slots/80 kg, ícones, raridade, requisitos, equipar/desequipar, peso e materiais. H usa poção de vida T1 (45s). Derrotas geram XP, materiais e chance de ouro no servidor. Estoque inicial em Tovan, Elara e Nilo, sem mercado entre jogadores. [Relatório e balanceamento](docs/p0/P0.9.md). Entregue para aprovação.
+
+### Diagnóstico de materiais
+A atualização de P0.9 elimina overrides de materiais do avatar e mantém variantes em cache. O renderer Compatibility permanece habilitado. Teste opcional no Godot local: `GODOT_EXE.exe --path client --script res://material_smoke.gd` (após importar o projeto). Confira `build/godot-game.log` se o erro persistir.

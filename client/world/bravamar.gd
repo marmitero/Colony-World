@@ -86,12 +86,12 @@ func _ready()->void:
 	plane.size=Vector2(140,60)
 	plane.subdivide_width=60
 	plane.subdivide_depth=30
-	water.mesh=plane
 	var wm:=ShaderMaterial.new()
 	wm.shader=preload("res://water.gdshader")
 	wm.set_shader_parameter("deep_color",Color("#477a8b"))
 	wm.set_shader_parameter("glow_color",Color("#8eb2ac"))
-	water.material_override=wm
+	plane.material=wm
+	water.mesh=plane
 	water.position=Vector3(0,-.24,52)
 	add_child(water)
 	for p in layout["placements"]:
@@ -170,11 +170,11 @@ func _ready()->void:
 	var ring_mesh:=TorusMesh.new()
 	ring_mesh.inner_radius=.62
 	ring_mesh.outer_radius=.72
-	target_ring.mesh=ring_mesh
 	var ring_mat:=StandardMaterial3D.new()
 	ring_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring_mat.albedo_color=Color("#f2c56b")
-	target_ring.material_override=ring_mat
+	ring_mesh.material=ring_mat
+	target_ring.mesh=ring_mesh
 	add_child(target_ring)
 	target_ring.hide()
 	print("CW_P05_WORLD_READY placements=",instances," npc=",anchors.size()," exits=",layout["exits"].size())
@@ -203,8 +203,9 @@ func make_surface(data:Dictionary)->void:
 	m.cull_mode=BaseMaterial3D.CULL_DISABLED
 	var node:=MeshInstance3D.new()
 	node.name=data["id"]
-	node.mesh=st.commit()
-	node.material_override=m
+	var surface:=st.commit()
+	surface.surface_set_material(0,m)
+	node.mesh=surface
 	add_child(node)
 
 func place(p:Dictionary)->Node3D:

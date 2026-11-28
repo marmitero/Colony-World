@@ -3,6 +3,9 @@ import json,os,pathlib,socket,subprocess,sys,tempfile,time,urllib.request
 root=pathlib.Path(__file__).resolve().parents[1];server=pathlib.Path(sys.argv[1]).resolve();godot=sys.argv[2] if len(sys.argv)>2 else "godot"
 client=root/"client"
 subprocess.run([godot,"--headless","--editor","--import","--path",str(client)],check=True,stdout=subprocess.DEVNULL)
+materials=subprocess.run([godot,"--headless","--path",str(client),"--script","res://material_smoke.gd"],capture_output=True,text=True,timeout=30)
+print(materials.stdout,materials.stderr)
+assert materials.returncode==0 and "CW_MATERIAL_LIFETIME_OK" in materials.stdout and "ERROR:" not in materials.stderr
 def start(env):
  p=subprocess.Popen([str(server)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  for _ in range(100):
@@ -28,7 +31,7 @@ with tempfile.TemporaryDirectory() as base:
    print(ex.stdout,ex.stderr,flush=True)
    raise
   print(r.stdout,r.stderr)
-  assert r.returncode==0 and "CW_P07_CONTINUOUS_WORLD_OK" in r.stdout and "CW_P08_COMBAT_LEVELUP_OK" in r.stdout and "CW_P08_AUTO_COMBAT_OK" in r.stdout and "CW_P09_ITEMS_OK" in r.stdout and "CW_P09_UI_INVENTORY_OK" in r.stdout and "SCRIPT ERROR" not in r.stderr and "CW_ASSET_MISSING" not in r.stderr
+  assert r.returncode==0 and "CW_P07_CONTINUOUS_WORLD_OK" in r.stdout and "CW_P08_COMBAT_LEVELUP_OK" in r.stdout and "CW_P08_AUTO_COMBAT_OK" in r.stdout and "CW_P09_ITEMS_OK" in r.stdout and "CW_P09_UI_INVENTORY_OK" in r.stdout and "SCRIPT ERROR" not in r.stderr and "CW_ASSET_MISSING" not in r.stderr and 'Parameter "material" is null' not in r.stderr
  finally:stop(p)
  # Assert file persisted no plaintext or token, then authenticate after a new process.
  b=(pathlib.Path(base)/"accounts-v1.json").read_text()
