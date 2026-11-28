@@ -16,4 +16,5 @@ for m in json.loads((world/'forest_assets/conversion.json').read_text()):
  n=struct.unpack_from('<I',b,12)[0]
  d=json.loads(b[20:20+n])
  assert [x.get('name') for x in d.get('animations',[])]==m['exported_clips']
+assert (world/"regions.json").read_bytes()==(root/"server/internal/world/regions.json").read_bytes()
 print('CW_FOREST_DATA_OK',counts)

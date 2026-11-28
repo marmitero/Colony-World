@@ -138,23 +138,7 @@ func NewHandler(s *auth.Service) http.Handler {
 		write(w, 200, pos)
 	})
 	mux.HandleFunc("POST /v1/world/travel", func(w http.ResponseWriter, r *http.Request) {
-		c, e := s.Selected(bearer(r))
-		if e != nil {
-			authError(w, e)
-			return
-		}
-		var input struct {
-			Destination string `json:"destination"`
-		}
-		if !decode(w, r, &input) {
-			return
-		}
-		pos, e := movement.Travel(c.ID, input.Destination)
-		if e != nil {
-			write(w, 409, map[string]string{"error": "portal_unavailable"})
-			return
-		}
-		write(w, 200, pos)
+		write(w, 410, map[string]string{"error": "walk_between_regions"})
 	})
 	mux.HandleFunc("GET /v1/world/quests", func(w http.ResponseWriter, r *http.Request) {
 		q, e := s.Tutorial(bearer(r))

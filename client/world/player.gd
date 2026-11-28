@@ -2,6 +2,8 @@ extends CharacterBody3D
 const AvatarVisual=preload("res://avatar_visual.gd")
 var visual:Node3D
 var geo:Dictionary
+var forest_geo:Dictionary
+var regions:Dictionary
 var token:String
 var character:Dictionary
 var world:Node3D
@@ -21,13 +23,15 @@ var sent:=0
 var received:=0
 signal state_changed
 signal session_lost
-signal map_changed(state:Dictionary)
+
 
 func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	world=w
 	character=c
 	token=session
-	geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json" if state.get("map")=="bosque" else "res://world/collision.json"))
+	geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
+	forest_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
+	regions=JSON.parse_string(FileAccess.get_file_as_string("res://world/regions.json"))
 	collision_layer=2
 	collision_mask=1
 	motion_mode=CharacterBody3D.MOTION_MODE_FLOATING
@@ -50,17 +54,23 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	http.request_completed.connect(on_response)
 
 func walkable(p:Vector2)->bool:
-	var r:=float(geo["radius"])
-	var b:Array=geo["bounds"]
+	if p.x<float(regions["boundary_x"]):
+		var o:Array=regions["forest_offset"]
+		return local_walkable(p-Vector2(o[0],o[1]),forest_geo)
+	return local_walkable(p,geo)
+
+func local_walkable(p:Vector2,g:Dictionary)->bool:
+	var r:=float(g["radius"])
+	var b:Array=g["bounds"]
 	if p.x<float(b[0]) or p.x>float(b[1]) or p.y<float(b[2]):return false
 	var shore:=26.5+1.8*sin(p.x*.12)+.9*sin(p.x*.26+1.2)
-	if geo.has("max_z") and p.y>float(geo["max_z"]):return false
-	if not geo.has("max_z") and p.y>shore-r:
+	if g.has("max_z") and p.y>float(g["max_z"]):return false
+	if not g.has("max_z") and p.y>shore-r:
 		var on_pier:=false
-		for pier in geo["piers"]:
+		for pier in g["piers"]:
 			if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:on_pier=true
 		if not on_pier:return false
-	for box in geo["boxes"]:
+	for box in g["boxes"]:
 		var a:=deg_to_rad(float(box["rot"]))
 		var dx:=p.x-float(box["x"])
 		var dz:=p.y-float(box["z"])
@@ -134,10 +144,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var data:Variant=JSON.parse_string(body.get_string_from_utf8())
 	if not data is Dictionary or data.get("character_id")!=character.get("id"):
 		online=false;state_changed.emit();return
-	if data.get("map","bravamar")!=world.map_id:
-		set_physics_process(false)
-		map_changed.emit(data)
-		return
+	world.map_id=data.get("map","bravamar")
 	received+=1
 	authority=Vector2(data["x"],data["z"])
 	zone=data.get("zone","safe")

@@ -7,7 +7,8 @@ var session_token:String=""
 var collision_count:=0
 var layout:Dictionary
 var map_id:="bravamar"
-signal portal_requested(destination:String)
+var forest_offset:Vector2
+var region_geometry:Dictionary
 var camera:Camera3D
 var focus:=Vector3(0,0,0)
 var azimuth:=25.0
@@ -34,7 +35,22 @@ var enabled:=true
 
 func _ready()->void:
 	map_id=state.get("map","bravamar")
-	layout=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest.json" if map_id=="bosque" else "res://world/bravamar.json"))
+	region_geometry=JSON.parse_string(FileAccess.get_file_as_string("res://world/regions.json"))
+	var offset:Array=region_geometry["forest_offset"]
+	forest_offset=Vector2(offset[0],offset[1])
+	layout=JSON.parse_string(FileAccess.get_file_as_string("res://world/bravamar.json"))
+	var forest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest.json"))
+	for m in forest["meshes"]:
+		m["id"]="forest_"+m["id"]
+		for v in m["vertices"]:
+			v[0]+=forest_offset.x
+			v[2]+=forest_offset.y
+		layout["meshes"].append(m)
+	for p in forest["placements"]:
+		p["x"]+=forest_offset.x
+		p["z"]+=forest_offset.y
+		p["region"]="bosque"
+		layout["placements"].append(p)
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
@@ -54,20 +70,19 @@ func _ready()->void:
 	add_child(sun)
 	for m in layout["meshes"]:
 		make_surface(m)
-	if map_id=="bravamar":
-		var water:=MeshInstance3D.new()
-		var plane:=PlaneMesh.new()
-		plane.size=Vector2(140,60)
-		plane.subdivide_width=60
-		plane.subdivide_depth=30
-		water.mesh=plane
-		var wm:=ShaderMaterial.new()
-		wm.shader=preload("res://water.gdshader")
-		wm.set_shader_parameter("deep_color",Color("#477a8b"))
-		wm.set_shader_parameter("glow_color",Color("#8eb2ac"))
-		water.material_override=wm
-		water.position=Vector3(0,-.24,52)
-		add_child(water)
+	var water:=MeshInstance3D.new()
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2(140,60)
+	plane.subdivide_width=60
+	plane.subdivide_depth=30
+	water.mesh=plane
+	var wm:=ShaderMaterial.new()
+	wm.shader=preload("res://water.gdshader")
+	wm.set_shader_parameter("deep_color",Color("#477a8b"))
+	wm.set_shader_parameter("glow_color",Color("#8eb2ac"))
+	water.material_override=wm
+	water.position=Vector3(0,-.24,52)
+	add_child(water)
 	for p in layout["placements"]:
 		var model:=place(p)
 		if p["kind"]=="boat":boats.append(model)
@@ -91,29 +106,17 @@ func _ready()->void:
 			npc_markers[p["id"]]=markers[-1]
 		elif p["kind"]=="building" and p.has("service") and not String(p["service"]).begins_with("home"):
 			add_marker(p["label"],model.position+Vector3(0,6.5,0),Color("#e0e5c8"),22)
-	for e in layout["exits"]:
-		if e["id"]=="ferrugem":
-			add_marker("🔒 "+e["label"]+" · "+e["level"]+" · futuro",Vector3(e["x"],2.6,e["z"]),Color("#b6b6b6"),25)
-		else:
-			var gate:=Vector3(e["x"],0,e["z"])
-			add_marker("↗ "+e["label"]+" · "+e["level"]+"\nATRAVESSE OU PRESSIONE E",gate+Vector3(0,3.1,0),Color("#fbe6a5"),32)
-			if map_id=="bravamar":
-				place({"asset":"arch","kind":"portal","x":gate.x,"y":0,"z":gate.z,"rotation":90,"scale":1.0})
-			var ring:=MeshInstance3D.new()
-			var mesh:=TorusMesh.new()
-			mesh.inner_radius=1.65
-			mesh.outer_radius=1.86
-			ring.mesh=mesh
-			var glow:=StandardMaterial3D.new()
-			glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-			glow.albedo_color=Color("#e4c77a")
-			ring.material_override=glow
-			ring.position=gate+Vector3(0,.12,0)
-			add_child(ring)
-	if map_id=="bravamar":
-		add_marker("ARENA  ·  PvP futuro",Vector3(0,2.8,-1),Color("#ffd0a1"),34)
-		add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
-	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json" if map_id=="bosque" else "res://world/collision.json"))
+	add_marker("← Bosque do Orvalho · Nv. 1–5",Vector3(-44,2.6,-3),Color("#d4e8b4"),28)
+	add_marker("Bravamar →",Vector3(-53,2.6,-3),Color("#f4e3a7"),28)
+	add_marker("Desfiladeiro Ferrugem · futuro",Vector3(46,2.6,-3),Color("#b6b6b6"),25)
+	add_marker("ARENA · PvP futuro",Vector3(0,2.8,-1),Color("#ffd0a1"),34)
+	add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
+	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
+	var forest_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
+	for box in forest_geo["boxes"]:
+		box["x"]+=forest_offset.x
+		box["z"]+=forest_offset.y
+		geo["boxes"].append(box)
 	for box in geo["boxes"]:
 		var body:=StaticBody3D.new()
 		body.collision_layer=1
@@ -160,7 +163,12 @@ func make_surface(data:Dictionary)->void:
 			var v:=Vector3(p[0],p[1],p[2])
 			var factor:=1.0
 			if data["variation"]:factor=.94+.09*sin(v.x*.69+v.z*.37)*cos(v.z*.74)
-			st.set_color(Color(base.r*factor,base.g*factor,base.b*factor,1))
+			var tint:=base
+			if data["id"]=="forest_forest_floor":
+				tint=base.lerp(Color("#79975c"),smoothstep(-64.0,-48.0,v.x))
+			elif data["id"]=="forest_trail_0":
+				tint=base.lerp(Color("#c5aa7e"),smoothstep(-64.0,-48.0,v.x))
+			st.set_color(Color(tint.r*factor,tint.g*factor,tint.b*factor,1))
 			st.add_vertex(v)
 	st.generate_normals()
 	var m:=StandardMaterial3D.new()
@@ -176,7 +184,7 @@ func make_surface(data:Dictionary)->void:
 func place(p:Dictionary)->Node3D:
 	var id:=String(p["asset"])
 	var path:="res://world/assets/"+id+".glb"
-	if map_id=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
+	if p.get("region")=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+id+".glb"
 	var scene:=load(path) as PackedScene if ResourceLoader.exists(path) else null
 	var node:Node3D
@@ -312,10 +320,6 @@ func _input(event:InputEvent)->void:
 					var point:=ray+dir*t
 					var dest:=Vector2(point.x,point.z)
 					if t>0:
-						# Click beyond the open gate approaches its trigger, not the void.
-						for e in layout["exits"]:
-							if e["id"]!="ferrugem" and absf(dest.y-float(e["z"]))<=4 and ((map_id=="bravamar" and dest.x<=float(e["x"])) or (map_id=="bosque" and dest.x>=float(e["x"]))):
-								dest=Vector2(e["x"],e["z"])
 						if player.walkable(dest):player.target=dest
 		update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -325,12 +329,8 @@ func _input(event:InputEvent)->void:
 		elif event.keycode==KEY_ESCAPE:release_mouse()
 		elif event.keycode==KEY_Q:azimuth-=15
 		elif event.keycode==KEY_E:
-			var portal:=near_portal()
 			var id:=nearest_npc()
-			if portal!="":
-				portal_requested.emit(portal)
-				get_viewport().set_input_as_handled()
-			elif id!="":
+			if id!="":
 				npc_requested.emit(id)
 				get_viewport().set_input_as_handled()
 			else:azimuth+=15
@@ -342,7 +342,7 @@ func toggle_markers()->void:
 
 
 func nearest_npc()->String:
-	if map_id!="bravamar" or not is_instance_valid(player):return ""
+	if not is_instance_valid(player) or map_id!="bravamar":return ""
 	var closest:=""
 	var distance:=2.8
 	for id in npc_catalog:
@@ -359,17 +359,3 @@ func set_quest_targets(targets:Array)->void:
 		var mark:Label3D=npc_markers[id]
 		mark.text=("! " if id in targets else "")+npc["name"]+" · "+npc["role"]
 		mark.modulate=Color("#ffdb80") if id in targets else Color(npc["color"])
-
-func near_portal()->String:
-	if not is_instance_valid(player):return ""
-	for e in layout["exits"]:
-		if e["id"]=="ferrugem":continue
-		if player.authority.distance_to(Vector2(e["x"],e["z"]))<=3.0:
-			return e["id"]
-	return ""
-
-
-func portal_distance(id:String)->float:
-	for e in layout["exits"]:
-		if e["id"]==id:return player.authority.distance_to(Vector2(e["x"],e["z"]))
-	return INF

@@ -15,6 +15,14 @@ var collisionData []byte
 //go:embed forest_collision.json
 var forestData []byte
 
+//go:embed regions.json
+var regionData []byte
+
+type Regions struct {
+	ForestOffset [2]float64 `json:"forest_offset"`
+	BoundaryX    float64    `json:"boundary_x"`
+}
+
 type Box struct {
 	ID     string  `json:"id"`
 	X      float64 `json:"x"`
@@ -54,11 +62,12 @@ type entry struct {
 	last time.Time
 }
 type Service struct {
-	mu     sync.Mutex
-	geom   Geometry
-	forest Geometry
-	states map[string]entry
-	now    func() time.Time
+	mu      sync.Mutex
+	geom    Geometry
+	forest  Geometry
+	regions Regions
+	states  map[string]entry
+	now     func() time.Time
 }
 
 var ErrInput = errors.New("invalid movement input")
@@ -72,7 +81,11 @@ func New() *Service {
 	if e := json.Unmarshal(forestData, &forest); e != nil {
 		panic(e)
 	}
-	return &Service{geom: g, forest: forest, states: map[string]entry{}, now: time.Now}
+	var regions Regions
+	if e := json.Unmarshal(regionData, &regions); e != nil {
+		panic(e)
+	}
+	return &Service{geom: g, forest: forest, regions: regions, states: map[string]entry{}, now: time.Now}
 }
 func (s *Service) initial(id string) entry {
 	return entry{Position: Position{Map: "bravamar", X: s.geom.Spawn[0], Z: s.geom.Spawn[1], Zone: "safe", CharacterID: id}, last: s.now()}
@@ -97,10 +110,6 @@ func (s *Service) Move(id string, in Input) (Position, error) {
 	if !ok {
 		v = s.initial(id)
 	}
-	g := s.geom
-	if v.Map == "bosque" {
-		g = s.forest
-	}
 	now := s.now()
 	dt := math.Max(0, math.Min(.16, now.Sub(v.last).Seconds()))
 	v.last = now
@@ -116,19 +125,20 @@ func (s *Service) Move(id string, in Input) (Position, error) {
 	}
 	for i := 0; i < steps; i++ {
 		nx, nz := v.X+dx/float64(steps), v.Z+dz/float64(steps)
-		if g.Walkable(nx, nz) {
+		if s.Walkable(nx, nz) {
 			v.X, v.Z = nx, nz
 			continue
 		}
-		if g.Walkable(nx, v.Z) {
+		if s.Walkable(nx, v.Z) {
 			v.X = nx
 		}
-		if g.Walkable(v.X, nz) {
+		if s.Walkable(v.X, nz) {
 			v.Z = nz
 		}
 	}
+	v.Map = s.Region(v.X, v.Z)
 	v.Zone = "safe"
-	if v.Map == "bravamar" && math.Hypot(v.X-g.Arena.Center[0], v.Z-g.Arena.Center[1]) <= g.Arena.Radius {
+	if v.Map == "bravamar" && math.Hypot(v.X-s.geom.Arena.Center[0], v.Z-s.geom.Arena.Center[1]) <= s.geom.Arena.Radius {
 		v.Zone = "arena_future"
 	}
 	s.states[id] = v
@@ -166,29 +176,16 @@ func (g Geometry) Walkable(x, z float64) bool {
 	return true
 }
 
-var ErrPortal = errors.New("portal unavailable or too far")
-
-func (s *Service) Travel(id, destination string) (Position, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v, ok := s.states[id]
-	if !ok {
-		v = s.initial(id)
+// Region is descriptive only; movement never changes coordinates on crossing.
+func (s *Service) Region(x, z float64) string {
+	if x < s.regions.BoundaryX {
+		return "bosque"
 	}
-	switch {
-	case v.Map == "bravamar" && destination == "bosque" && math.Hypot(v.X+46, v.Z+3) <= 3:
-		v.Map = "bosque"
-		v.X = 39
-		v.Z = 0
-	case v.Map == "bosque" && destination == "bravamar" && math.Hypot(v.X-43, v.Z) <= 3:
-		v.Map = "bravamar"
-		v.X = -42
-		v.Z = -3
-	default:
-		return v.Position, ErrPortal
+	return "bravamar"
+}
+func (s *Service) Walkable(x, z float64) bool {
+	if s.Region(x, z) == "bosque" {
+		return s.forest.Walkable(x-s.regions.ForestOffset[0], z-s.regions.ForestOffset[1])
 	}
-	v.Zone = "safe"
-	v.last = s.now()
-	s.states[id] = v
-	return v.Position, nil
+	return s.geom.Walkable(x, z)
 }

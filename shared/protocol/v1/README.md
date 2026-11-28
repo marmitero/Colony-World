@@ -26,3 +26,7 @@ Health/hello phase=P0.6, mode=tutorial. GET /v1/world/quests returns {progress,t
 
 ## P0.7 — exploração
 Health/hello phase=P0.7, mode=exploration. Estado e movimento incluem map=bravamar|bosque. POST /v1/world/travel accepts {destination}; server validates selected character, current map, proximity <=3m to fixed portal, and returns authoritative position/map; portal_unavailable 409. Only the west exit is enabled. Forest is non-PvP; NPC interaction only in Bravamar. Map/position are process memory until P0.13.
+
+
+### Complemento P0.7 — mundo contínuo
+Coordinates in /v1/world/state and /v1/world/move are global and continuous. Bravamar retains its original coordinates; forest local positions are translated by (-95,-3). Region changes at global x=-47.5 only, with no relocation, no scene reload. The legacy /v1/world/travel route now returns HTTP 410 walk_between_regions. The server selects collision geometry from the global coordinate, not from a client-provided region. Region configuration in client/world/regions.json and server/internal/world/regions.json is identical.

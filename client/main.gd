@@ -398,17 +398,3 @@ func set_camera_preference(mode:int)->void:
 	if is_instance_valid(world_preview) and world_preview.village.camera_mode!=camera_mode:
 		world_preview.village.set_camera_mode(camera_mode)
 
-
-# A successful travel already contains authoritative coordinates and map.
-# Remove the previous camera/scene before creating the destination.
-func replace_world_preview(character:Dictionary,state:Dictionary)->void:
-	if not is_instance_valid(world_preview):return
-	var old:=world_preview
-	old.village.enabled=false
-	old.village.player.set_physics_process(false)
-	remove_child(old)
-	old.queue_free()
-	world_preview=WorldPreview.new()
-	add_child(world_preview)
-	world_preview.setup(self,character,state)
-	world_preview.village.camera.make_current()

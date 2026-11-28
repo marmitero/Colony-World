@@ -4,15 +4,11 @@ var village:Node3D
 var app:Control
 var status:Label
 var zone_label:Label
+var region_title:Label
 var camera_choice:OptionButton
 var settings_panel:PanelContainer
 var control_hint:Label
 var quest:Dictionary={}
-var selected_character:Dictionary
-var travel_pending:=false
-var auto_retry_blocked:=false
-var travel_state:Dictionary={}
-var travel_notice:Label
 var quest_http:HTTPRequest
 var quest_busy:=false
 var request_kind:=""
@@ -29,7 +25,6 @@ var journal_panel:PanelContainer
 var journal_text:Label
 func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	app=parent
-	selected_character=character
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	village=Bravamar.new()
 	village.selected=character
@@ -60,7 +55,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	var titlebox:=VBoxContainer.new()
 	titlebox.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(titlebox)
-	titlebox.add_child(app.label("BOSQUE DO ORVALHO  /  NÍVEL 1–5" if village.map_id=="bosque" else "BRAVAMAR  /  VILA INICIAL",22,Color("#ead2a3")))
+	region_title=app.label("",22,Color("#ead2a3"))
+	titlebox.add_child(region_title)
 	titlebox.add_child(app.label(String(character.get("name"))+"  •  Nível "+str(character.get("level"))+"  •  "+str(character.get("gold"))+" G",14))
 	zone_label=app.label("Zona segura",14,Color("#a8d89b"))
 	titlebox.add_child(zone_label)
@@ -91,22 +87,15 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	buttons.add_child(status)
 	talk_button=app.button("Conversar (E)")
 	talk_button.disabled=true
-	talk_button.pressed.connect(func():
-		var portal:String=village.near_portal()
-		if portal!="":travel(portal)
-		else:interact(village.nearest_npc()))
+	talk_button.pressed.connect(func():interact(village.nearest_npc()))
 	buttons.add_child(talk_button)
 	var journal:Button=app.button("Diário (J)")
 	buttons.add_child(journal)
 	journal.pressed.connect(toggle_journal)
 	prompt_label=app.label("",14,Color("#ffdb80"))
 	box.add_child(prompt_label)
-	travel_notice=app.label("",14,Color("#e9d3a0"))
-	box.add_child(travel_notice)
-	travel_notice.hide()
 	village.player.state_changed.connect(update_status)
 	village.player.session_lost.connect(app.close_world_preview)
-	village.player.map_changed.connect(resync_map)
 	var marker:Button=app.button("Rótulos")
 	marker.pressed.connect(village.toggle_markers)
 	buttons.add_child(marker)
@@ -130,7 +119,6 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	on_camera_mode(village.camera_mode)
 	build_quest_ui(style)
 	village.npc_requested.connect(interact)
-	village.portal_requested.connect(travel)
 	quest_http=HTTPRequest.new()
 	quest_http.timeout=6
 	add_child(quest_http)
@@ -140,17 +128,13 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 
 
 func update_status()->void:
+	region_title.text="BOSQUE DO ORVALHO  /  NÍVEL 1–5" if village.map_id=="bosque" else "BRAVAMAR  /  VILA INICIAL"
 	zone_label.text="Bosque • Não PvP" if village.map_id=="bosque" else "Arena • PvP aguardando implementação" if village.player.zone=="arena_future" else "Zona segura"
 	status.text="Servidor conectado" if village.player.online else "Conexão interrompida • volte ao salão"
 	if talk_button!=null:
 		var id:String=village.nearest_npc()
-		var portal:String=village.near_portal()
-		talk_button.text="Viajar (E)" if portal!="" else "Conversar (E)"
-		talk_button.disabled=(id=="" and portal=="") or quest_busy or village.dialog_open or travel_pending
-		prompt_label.text="E · viajar para "+("Bravamar" if portal=="bravamar" else "Bosque do Orvalho") if portal!="" else "E · conversar com "+village.npc_catalog[id]["name"] if id!="" else ("Explore os recursos e criaturas • combate e coleta em fases futuras." if village.map_id=="bosque" else "Bosque: siga a estrada oeste até atravessar o portão (ou pressione E).")
-		if portal=="":auto_retry_blocked=false
-		if portal!="" and not auto_retry_blocked and not quest_busy and not travel_pending and not village.dialog_open and not journal_panel.visible and village.portal_distance(portal)<=2.2:
-			call_deferred("travel",portal)
+		talk_button.disabled=id=="" or quest_busy or village.dialog_open
+		prompt_label.text="E · conversar com "+village.npc_catalog[id]["name"] if id!="" else ("Explore o bosque; Bravamar fica a leste." if village.map_id=="bosque" else "Siga a estrada oeste para o Bosque do Orvalho.")
 
 func on_camera_mode(mode:int)->void:
 	app.set_camera_preference(mode)
@@ -211,7 +195,7 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 
 func toggle_journal()->void:
-	if village.dialog_open or travel_pending:return
+	if village.dialog_open:return
 	village.release_mouse()
 	journal_panel.visible=not journal_panel.visible
 	village.player.interaction_locked=journal_panel.visible
@@ -219,7 +203,7 @@ func toggle_journal()->void:
 	village.enabled=not journal_panel.visible
 
 func interact(id:String,action:String="talk")->void:
-	if travel_pending or quest_busy or id=="" or journal_panel.visible:return
+	if quest_busy or id=="" or journal_panel.visible:return
 	active_npc=id
 	village.release_mouse()
 	village.dialog_open=true
@@ -231,36 +215,16 @@ func send_quest(kind:String,path:String,method:HTTPClient.Method,body:String)->v
 	request_kind=kind
 	var error:=quest_http.request("http://127.0.0.1:3000"+path,PackedStringArray(["Authorization: Bearer "+app.session_token,"Content-Type: application/json"]),method,body)
 	if error!=OK:
-		if kind=="travel":auto_retry_blocked=true
 		quest_busy=false
-		travel_pending=false
-		village.player.set_physics_process(true)
 		close_dialog()
-		travel_notice.hide()
 		quest_label.text="Não foi possível consultar o servidor."
 
 func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteArray)->void:
 	quest_busy=false
 	var data:Variant=JSON.parse_string(body.get_string_from_utf8())
 	if result!=HTTPRequest.RESULT_SUCCESS or code!=200 or not data is Dictionary:
-		if request_kind=="travel":auto_retry_blocked=true
-		travel_pending=false
-		village.player.set_physics_process(true)
 		close_dialog()
-		travel_notice.hide()
-		quest_label.text="Não foi possível atravessar. Aproxime-se e pressione E novamente." if request_kind=="travel" else "Aproxime-se do NPC e tente novamente." if data is Dictionary and data.get("error")=="npc_too_far" else "Não foi possível concluir a interação. Tente novamente."
-		return
-	if request_kind=="travel":
-		if data.get("map") not in ["bravamar","bosque"] or data.get("character_id")!=selected_character.get("id"):
-			travel_pending=false
-			village.player.set_physics_process(true)
-			close_dialog()
-			travel_notice.text="Resposta de viagem inválida. Volte ao salão e entre novamente."
-			travel_notice.show()
-			return
-		travel_state=data
-		travel_notice.text="Carregando "+("Bosque do Orvalho" if data["map"]=="bosque" else "Bravamar")+"…"
-		call_deferred("finish_travel")
+		quest_label.text="Aproxime-se do NPC e tente novamente." if data is Dictionary and data.get("error")=="npc_too_far" else "Não foi possível concluir a interação. Tente novamente."
 		return
 	quest=data if request_kind=="quest" else data["quest"]
 	refresh_quest()
@@ -305,26 +269,3 @@ func close_dialog()->void:
 	village.dialog_open=false
 	village.player.interaction_locked=false
 	update_status()
-
-func travel(destination:String)->void:
-	if travel_pending or quest_busy or journal_panel.visible or village.dialog_open or destination!=village.near_portal():return
-	travel_pending=true
-	travel_notice.text="Atravessando o portão…"
-	travel_notice.show()
-	village.release_mouse()
-	village.dialog_open=true
-	village.player.interaction_locked=true
-	village.player.set_physics_process(false)
-	while village.player.busy:
-		await get_tree().process_frame
-	send_quest("travel","/v1/world/travel",HTTPClient.METHOD_POST,JSON.stringify({"destination":destination}))
-
-func finish_travel()->void:
-	app.replace_world_preview(selected_character,travel_state)
-
-
-func resync_map(state:Dictionary)->void:
-	if state.get("map") not in ["bosque","bravamar"]:return
-	travel_state=state
-	travel_pending=true
-	call_deferred("finish_travel")

@@ -71,7 +71,7 @@ func run() -> void:
 	app.set_camera_preference(0)
 	if not is_instance_valid(world) or world.village.anchors.size()!=12 or world.village.layout["exits"].size()!=2:
 		fail("world anchors and exits");return
-	if world.village.instances!=world.village.layout["placements"].size()+1 or world.village.collision_count!=126:
+	if world.village.instances!=776 or world.village.instances!=world.village.layout["placements"].size() or world.village.collision_count!=270:
 		fail("world instances");return
 	world.village.set_focus(Vector3(0,0,-1),24)
 	var wheel:=InputEventMouseButton.new()
@@ -185,60 +185,34 @@ func run() -> void:
 	world.toggle_journal()
 	if player.interaction_locked:
 		fail("journal release");return
-	# Cross town on confirmed movement ticks and use both portal directions.
-	for waypoint in [Vector2(0,-8),Vector2(-31,-4),Vector2(-42.8,-3)]:
-		for i in range(100):
+	# Walk the same continuous world, without travel calls or scene replacement.
+	var original_world=world
+	var original_camera=world.village.camera
+	var original_player=player
+	for waypoint in [Vector2(0,-8),Vector2(-31,-4),Vector2(-43,-3),Vector2(-60,-3),Vector2(-43,-3)]:
+		var prev:Vector2=player.authority
+		for i in range(140):
 			if player.authority.distance_to(waypoint)<.55:break
 			player.test_direction=(waypoint-player.authority).normalized()
-			await create_timer(.12).timeout
+			await create_timer(.1).timeout
+			if player.authority.distance_to(prev)>1.6:
+				fail("discontinuous movement");return
+			prev=player.authority
+			if app.world_preview!=original_world or world.village.camera!=original_camera or world.village.player!=original_player:
+				fail("scene changed");return
 		player.test_direction=Vector2.ZERO
 		if player.authority.distance_to(waypoint)>1:
 			fail("route "+str(player.authority));return
-	if world.village.portal_distance("bosque")>4.1:
-		fail("west gate");return
-	# Move through the highlighted portal without using E.
-	player.test_direction=Vector2(-1,0)
-	for i in range(100):
-		await create_timer(.1).timeout
-		if is_instance_valid(app.world_preview) and app.world_preview.village.map_id=="bosque":break
-	world=app.world_preview
-	if not is_instance_valid(world) or world.village.map_id!="bosque":
-		fail("enter forest");return
-	player=world.village.player
-	if not world.village.camera.is_current() or world.village.instances!=334 or world.village.collision_count!=156:
-		fail("destination scene/camera");return
-	var before:Vector2=player.authority
-	player.test_direction=Vector2(-1,0)
-	await create_timer(1.5).timeout
-	player.test_direction=Vector2.ZERO
-	await create_timer(.25).timeout
-	if player.authority.x>=before.x-3:
-		fail("forest inward traversal");return
-	if player.zone!="safe" or world.village.anchors.size()!=0 or player.walkable(Vector2(-22.5,22)) or player.walkable(Vector2(0,46)):
-		fail("forest bounds");return
-	world.village.set_camera_mode(1)
-	world.village.set_camera_mode(2)
-	world.village.set_camera_mode(0)
-	for i in range(100):
-		if player.authority.x>=40.15:break
-		player.test_direction=Vector2(1,0)
-		await create_timer(.1).timeout
-	player.test_direction=Vector2.ZERO
-	await create_timer(.2).timeout
-	if not is_instance_valid(world) or world.travel_pending or world.village.near_portal()!="bravamar":
-		fail("forest gate");return
-	# Return uses the explicit E action.
-	var return_key:=InputEventKey.new()
-	return_key.keycode=KEY_E
-	return_key.pressed=true
-	Input.parse_input_event(return_key)
-	for i in range(100):
-		await create_timer(.1).timeout
-		if is_instance_valid(app.world_preview) and app.world_preview.village.map_id=="bravamar":break
-	world=app.world_preview
-	if not is_instance_valid(world) or world.village.map_id!="bravamar":
-		fail("return city");return
-	print("CW_P07_PORTALS_OK")
+		if waypoint.x==-43 and (world.village.map_id!="bravamar" or not world.region_title.text.begins_with("BRAVAMAR")):
+			fail("city region");return
+		if waypoint.x==-60:
+			if world.village.map_id!="bosque" or not world.region_title.text.begins_with("BOSQUE") or player.zone!="safe" or player.walkable(Vector2(-117.5,19)):
+				fail("forest region");return
+			for mode in [1,2,0]:
+				world.village.set_camera_mode(mode)
+				await process_frame
+				if not original_camera.is_current():fail("camera");return
+	print("CW_P07_CONTINUOUS_WORLD_OK")
 	world.village.toggle_markers()
 	app.close_world_preview()
 	await process_frame

@@ -99,6 +99,7 @@ func TestWorldRequiresSelectedCharacter(t *testing.T) {
 	call("POST", "/v1/characters/"+id+"/select", "", login.Token, 200)
 	call("GET", "/v1/world/state", "", login.Token, 200)
 	call("GET", "/v1/world/quests", "", login.Token, 200)
+	call("POST", "/v1/world/travel", `{"destination":"bosque"}`, login.Token, 410)
 	call("POST", "/v1/world/interact", `{"npc_id":"maia","action":"accept"}`, login.Token, 409)
 	call("POST", "/v1/world/interact", `{"npc_id":"unknown","action":"talk"}`, login.Token, 404)
 	call("POST", "/v1/world/move", `{"dx":0,"dz":-1,"run":false}`, login.Token, 200)

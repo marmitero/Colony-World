@@ -11,13 +11,14 @@ def place(asset,x,z,scale=1,kind="prop",label="",level=0,solid=None,y=0):
  placements.append(p)
  if solid:boxes.append(dict(id=i,x=p["x"],z=p["z"],hx=solid[0]*scale,hz=solid[0]*scale,height=solid[1]*scale,rot=0))
 # Softly varying ground mesh, winding trails and an irregular pond.
-vertices=[[x,0,z] for z in range(-48,49,4) for x in range(-52,53,4)]
-cols=27; faces=[]
+xs=list(range(-52,45,4))+[47]
+vertices=[[x,0,z] for z in range(-48,49,4) for x in xs]
+cols=len(xs); faces=[]
 for iz in range(24):
- for ix in range(26):
+ for ix in range(cols-1):
   i=iz*cols+ix;faces.extend([[i,i+1,i+cols+1],[i,i+cols+1,i+cols]])
 meshes.append(dict(id="forest_floor",color="#617c45",variation=True,vertices=vertices,faces=faces))
-routes=[([(49,0),(39,0),(26,1),(15,-1),(5,1),(0,0),(-10,-3),(-20,-1),(-31,1),(-40,-3)],2.4,.012),
+routes=[([(47.2,0),(39,0),(26,1),(15,-1),(5,1),(0,0),(-10,-3),(-20,-1),(-31,1),(-40,-3)],2.4,.012),
  ([(0,0),(2,-8),(-2,-15),(1,-24),(0,-32)],2.2,.014),
  ([(0,0),(-2,7),(2,15),(-1,24),(1,36)],1.9,.016)]
 def path_distance(x,z):
@@ -31,7 +32,7 @@ for i,(pts,w,y) in enumerate(routes):
  v=[];f=[]
  for j,(x,z) in enumerate(pts):
   a=pts[max(0,j-1)];b=pts[min(len(pts)-1,j+1)];dx=b[0]-a[0];dz=b[1]-a[1];l=math.hypot(dx,dz)
-  width=w*(.95+.15*math.sin(j*1.8+i))
+  width=2.05 if i==0 and j==0 else w*(.95+.15*math.sin(j*1.8+i))
   v.extend([[x-dz/l*width,y,z+dx/l*width],[x+dz/l*width,y,z-dx/l*width]])
   if j:f.extend([[2*j-2,2*j-1,2*j],[2*j-1,2*j+1,2*j]])
  meshes.append(dict(id=f"trail_{i}",color="#b4a17a",variation=True,vertices=v,faces=f))
@@ -48,6 +49,7 @@ for x,z,hx,hz in [(-22.5,22,6.2,3.5),(-22.5,18.6,3.8,1.5),(-22.5,25.4,3.8,1.5)]:
  boxes.append(dict(id=f"pond_{len(boxes)}",x=x,z=z,hx=hx,hz=hz,height=.35,rot=0))
 place("mill",0,-34,.85,"landmark","Moinho do Orvalho",solid=(2.8,5))
 place("arch",43,0,1,"landmark","Bravamar")
+
 place("bench",7,5,1);place("bonfire",9,5,1)
 # Four distinct encounter clusters with clear travel corridor.
 for asset,name,lv,points in [
@@ -79,6 +81,9 @@ for z in range(-37,38,5):
  for x in [-46,46]:
   if x==46 and abs(z)<8:continue
   place("tree",x,z,.9,"decor",solid=(.5,4))
+removed={p["id"] for p in placements if (p["asset"]=="arch" and p["kind"]=="landmark") or (p["kind"]=="decor" and p["x"]==46)}
+placements=[p for p in placements if p["id"] not in removed]
+boxes=[b for b in boxes if b["id"] not in removed]
 layout=dict(meshes=meshes,placements=placements,exits=[dict(id="bravamar",label="Bravamar",level="Nv. 1+",x=43,z=0)])
 geometry=dict(version=1,spawn=[39,0],bounds=[-47.5,47.5,-44.5],max_z=44.5,radius=.32,arena=dict(center=[0,0],radius=-1),piers=[],boxes=boxes)
 for path,data in [("client/world/forest.json",layout),("client/world/forest_collision.json",geometry),("server/internal/world/forest_collision.json",geometry)]:
