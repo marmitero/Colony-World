@@ -78,4 +78,4 @@ Primeiro mapa de exploração non-PvP (níveis 1–5), conectado fisicamente a B
 
 ## P0.8 — Combate e progressão
 
-Primeiro combate PvE autoritativo no Bosque do Orvalho. Tab/clique seleciona alvo, F usa ataque básico de espada, 1 usa Corte, C abre atributos. HP, energia, mana, XP, nível, pontos e alvos no HUD; derrota e renascimento em Bravamar. XP e atributos persistem por personagem. Mundo contínuo e três câmeras mantidos. [Relatório, balanceamento e roteiro](docs/p0/P0.8.md). Entregue para aprovação.
+Primeiro combate PvE autoritativo no Bosque do Orvalho. Tab/clique seleciona alvo, F aproxima e inicia ataques automáticos de espada, 1 usa Corte, Esc/WASD/clique no chão cancelam, C abre atributos. HP, energia, mana, XP, nível, pontos e alvos no HUD; derrota e renascimento em Bravamar. XP e atributos persistem por personagem. Mundo contínuo e três câmeras mantidos. [Relatório, balanceamento e roteiro](docs/p0/P0.8.md). Entregue para aprovação.

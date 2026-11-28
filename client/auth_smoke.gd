@@ -212,30 +212,53 @@ func run() -> void:
 				world.village.set_camera_mode(mode)
 				await process_frame
 				if not original_camera.is_current():fail("camera");return
-	# Re-enter the forest, defeat three real mobs, and allocate a point via UI.
-	for waypoint in [Vector2(-60,-3),Vector2(-68,5)]:
+	# Re-enter forest and engage from outside melee. One key press drives movement/hits.
+	for waypoint in [Vector2(-60,-3)]:
 		for i in range(100):
 			if player.authority.distance_to(waypoint)<.6:break
 			player.test_direction=(waypoint-player.authority).normalized()
 			await create_timer(.1).timeout
 		player.test_direction=Vector2.ZERO
 		if player.authority.distance_to(waypoint)>1.2:fail("combat approach");return
+	var saw_patrol:=false
+	for m in world.village.mob_states.values():
+		if m["state"]=="patrol":saw_patrol=true
+	for i in range(30):
+		if saw_patrol:break
+		await create_timer(.1).timeout
+		for m in world.village.mob_states.values():
+			if m["state"]=="patrol":saw_patrol=true
+	if not saw_patrol:fail("no creature routine");return
+	# Cancel approach through normal movement, then restart the same target.
+	world.village.select_mob("creature_004")
+	var start:Vector2=player.authority
+	world.attack("basic")
+	await create_timer(.75).timeout
+	if player.auto_target=="" or player.authority.distance_to(start)<.3:fail("automatic approach");return
+	player.test_direction=Vector2(1,0)
+	await create_timer(.25).timeout
+	player.test_direction=Vector2.ZERO
+	if player.auto_target!="":fail("manual cancellation");return
+	world.attack("basic")
+	await create_timer(.25).timeout
+	var esc:=InputEventKey.new()
+	esc.keycode=KEY_ESCAPE
+	esc.pressed=true
+	Input.parse_input_event(esc)
+	await process_frame
+	if player.auto_target!="":fail("explicit cancellation");return
 	for mob_id in ["creature_004","creature_005","creature_006"]:
-		for i in range(80):
-			var m:Dictionary=world.village.mob_states[mob_id]
-			if int(m["hp"])<=0:break
-			var gap:Vector2=Vector2(float(m["x"]),float(m["z"]))-player.authority
-			if gap.length()>1.95:
-				player.test_direction=gap.normalized()
-				await create_timer(.15).timeout
-			else:
-				player.test_direction=Vector2.ZERO
-				world.village.select_mob(mob_id)
-				world.attack("cut" if i==0 else "basic")
-				await create_timer(.95).timeout
+		world.village.select_mob(mob_id)
+		var attacks:int=world.village.combat["attack_event"]
+		world.attack("cut" if mob_id=="creature_004" else "basic")
+		for i in range(180):
+			await create_timer(.1).timeout
+			if int(world.village.mob_states[mob_id]["hp"])<=0:break
 			if player.dead:fail("unexpected defeat");return
-		player.test_direction=Vector2.ZERO
-		if int(world.village.mob_states[mob_id]["hp"])>0:fail("mob not defeated "+mob_id);return
+			if player.auto_target=="":fail("auto interrupted "+mob_id);return
+		if int(world.village.mob_states[mob_id]["hp"])>0 or int(world.village.combat["attack_event"])<attacks+2:fail("auto attack failed "+mob_id);return
+		if player.auto_target!="":fail("auto should stop on kill");return
+	print("CW_P08_AUTO_COMBAT_OK")
 	if int(world.village.combat["level"])<2 or int(world.village.combat["points"])<5:
 		fail("level up "+str(world.village.combat));return
 	world.toggle_attributes()

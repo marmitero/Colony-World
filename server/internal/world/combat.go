@@ -24,14 +24,18 @@ type Spawn struct {
 }
 type Mob struct {
 	Spawn
-	HP                 int    `json:"hp"`
-	MaxHP              int    `json:"max_hp"`
-	State              string `json:"state"`
-	Event              int    `json:"event"`
-	Hit                int    `json:"hit"`
-	homeX, homeZ       float64
-	aggro              bool
-	nextAttack, deadAt time.Time
+	HP                    int     `json:"hp"`
+	MaxHP                 int     `json:"max_hp"`
+	State                 string  `json:"state"`
+	Event                 int     `json:"event"`
+	Hit                   int     `json:"hit"`
+	Heading               float64 `json:"heading"`
+	patrolX, patrolZ      float64
+	nextPatrol            time.Time
+	patrolling, returning bool
+	homeX, homeZ          float64
+	aggro                 bool
+	nextAttack, deadAt    time.Time
 }
 type CombatView struct {
 	Level       int             `json:"level"`
@@ -101,7 +105,7 @@ func (c *Combat) get(ch auth.Character) *encounter {
 		e = &encounter{hp: float64(ch.MaxHP()), maxHP: ch.MaxHP(), energy: 100, last: c.now()}
 		for _, s := range c.spawns {
 			hp := mobHP(s)
-			e.mobs = append(e.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z})
+			e.mobs = append(e.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z, nextPatrol: c.now().Add(time.Duration(1+rand.IntN(4)) * time.Second)})
 		}
 		c.players[ch.ID] = e
 	}
@@ -150,34 +154,41 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 				m.Z = m.homeZ
 				m.State = "idle"
 				m.aggro = false
+				m.returning = false
+				m.patrolling = false
+				m.nextPatrol = now.Add(2 * time.Second)
 				m.Event++
 				m.Hit = 0
 			}
 			continue
 		}
 		d := distance(m.X, m.Z, pos.X, pos.Z)
-		if pos.Map == "bosque" && (m.Species == "slime" || m.Species == "bee") && d < 4.2 && c.clear(m.X, m.Z, pos.X, pos.Z) {
+		if !m.returning && pos.Map == "bosque" && (m.Species == "slime" || m.Species == "bee") && d < 4.2 && c.clear(m.X, m.Z, pos.X, pos.Z) {
 			m.aggro = true
 		}
 		if m.aggro && (pos.Map != "bosque" || distance(m.homeX, m.homeZ, pos.X, pos.Z) > 12) {
 			m.aggro = false
+			m.returning = true
+			m.patrolling = false
 			m.State = "return"
 		}
 		if m.aggro {
+			m.returning = false
+			m.patrolling = false
+			if d > .05 {
+				m.Heading = math.Atan2(pos.X-m.X, pos.Z-m.Z)
+			}
 			e.lastFight = now
 			if d > 1.65 {
 				m.State = "chase"
-				if d > 0 {
-					step := math.Min(d-1.5, 2.5*dt)
-					x, z := m.X+(pos.X-m.X)/d*step, m.Z+(pos.Z-m.Z)/d*step
-					if c.movement.Walkable(x, z) {
-						m.X = x
-						m.Z = z
-					}
-				}
+				c.stepMob(m, pos.X, pos.Z, 2.5*dt, 1.5)
+
 			} else if !now.Before(m.nextAttack) && c.clear(m.X, m.Z, pos.X, pos.Z) {
 				raw := 10 + 2.2*float64(m.Level)
 				cd := 2200 * time.Millisecond
+				if m.Species == "slime" {
+					cd = 1467 * time.Millisecond
+				}
 				if m.Species == "bee" {
 					raw *= .8
 					cd = 1650 * time.Millisecond
@@ -196,26 +207,24 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 					e.deadAt = now
 					break
 				}
-			} else if m.State != "attack" || now.Sub(m.nextAttack) > -1700*time.Millisecond {
+			} else if m.State != "attack" || now.Sub(m.nextAttack) > -time.Second {
 				m.State = "idle"
 			}
-		} else if distance(m.X, m.Z, m.homeX, m.homeZ) > .05 {
+		} else if m.returning {
 			m.State = "return"
-			d := distance(m.X, m.Z, m.homeX, m.homeZ)
-			step := math.Min(d, 3.5*dt)
-			x, z := m.X+(m.homeX-m.X)/d*step, m.Z+(m.homeZ-m.Z)/d*step
-			if c.movement.Walkable(x, z) {
-				m.X = x
-				m.Z = z
+			m.HP = m.MaxHP
+			if distance(m.X, m.Z, m.homeX, m.homeZ) <= .12 {
+				m.returning = false
+				m.nextPatrol = now.Add(2 * time.Second)
+				m.State = "idle"
 			} else {
-				m.X = m.homeX
-				m.Z = m.homeZ
+				c.stepMob(m, m.homeX, m.homeZ, 3.5*dt, 0)
 			}
-			m.HP = m.MaxHP
 		} else {
-			m.State = "idle"
 			m.HP = m.MaxHP
+			c.patrol(m, now, dt)
 		}
+
 	}
 	return e
 }
@@ -337,7 +346,77 @@ func (c *Combat) Respawn(ch auth.Character) (Snapshot, error) {
 			m.HP = m.MaxHP
 			m.State = "idle"
 			m.aggro = false
+			m.returning = false
+			m.patrolling = false
+			m.nextPatrol = now.Add(2 * time.Second)
 		}
 	}
 	return c.view(ch, p, e), nil
+}
+
+// Collision-aware local steering. Roam only within the forest; never jump across scenery.
+func (c *Combat) stepMob(m *Mob, x, z, step, stop float64) bool {
+	d := distance(m.X, m.Z, x, z)
+	if d <= stop+.04 || step <= 0 {
+		return false
+	}
+	step = math.Min(step, d-stop)
+	heading := math.Atan2(x-m.X, z-m.Z)
+	for _, offset := range []float64{0, .45, -.45, .9, -.9, 1.35, -1.35} {
+		a := heading + offset
+		nx, nz := m.X+math.Sin(a)*step, m.Z+math.Cos(a)*step
+		if c.movement.Region(nx, nz) == "bosque" && c.movement.Walkable(nx, nz) && distance(nx, nz, m.homeX, m.homeZ) <= 13 {
+			m.X = nx
+			m.Z = nz
+			m.Heading = a
+			return true
+		}
+	}
+	return false
+}
+func (c *Combat) patrol(m *Mob, now time.Time, dt float64) {
+	if !m.patrolling {
+		m.State = "idle"
+		if now.Before(m.nextPatrol) {
+			return
+		}
+		radius := 3.0
+		if m.Species == "deer" || m.Species == "bee" {
+			radius = 4
+		}
+		for i := 0; i < 10; i++ {
+			angle := rand.Float64() * 2 * math.Pi
+			r := 1.5 + rand.Float64()*(radius-1.5)
+			x, z := m.homeX+math.Sin(angle)*r, m.homeZ+math.Cos(angle)*r
+			if c.movement.Region(x, z) == "bosque" && c.movement.Walkable(x, z) && c.clear(m.X, m.Z, x, z) {
+				m.patrolX = x
+				m.patrolZ = z
+				m.patrolling = true
+				break
+			}
+		}
+		m.nextPatrol = now.Add(time.Duration(2+rand.IntN(5)) * time.Second)
+	}
+	if !m.patrolling {
+		return
+	}
+	if distance(m.X, m.Z, m.patrolX, m.patrolZ) < .12 {
+		m.patrolling = false
+		m.State = "idle"
+		m.nextPatrol = now.Add(time.Duration(2+rand.IntN(5)) * time.Second)
+		return
+	}
+	speed := .9
+	if m.Species == "deer" {
+		speed = 1.2
+	}
+	if m.Species == "bee" {
+		speed = 1.35
+	}
+	m.State = "patrol"
+	if dt > 0 && !c.stepMob(m, m.patrolX, m.patrolZ, speed*dt, 0) {
+		m.patrolling = false
+		m.State = "idle"
+		m.nextPatrol = now.Add(2 * time.Second)
+	}
 }

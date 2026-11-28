@@ -13,6 +13,7 @@ var xp_text:Label
 var target_text:Label
 var combat_feedback:Label
 var basic_button:Button
+var stop_button:Button
 var cut_button:Button
 var respawn_button:Button
 var attribute_panel:PanelContainer
@@ -133,6 +134,10 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	basic_button=app.button("Ataque (F)")
 	basic_button.pressed.connect(func():attack("basic"))
 	combat_row.add_child(basic_button)
+	stop_button=app.button("Cancelar (Esc)")
+	stop_button.pressed.connect(func():village.player.cancel_auto_attack())
+	combat_row.add_child(stop_button)
+	stop_button.hide()
 	cut_button=app.button("Corte (1)")
 	cut_button.pressed.connect(func():attack("cut"))
 	combat_row.add_child(cut_button)
@@ -172,6 +177,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	build_attributes(style)
 	village.attack_requested.connect(attack)
 	village.target_changed.connect(update_combat)
+	village.player.auto_changed.connect(update_combat)
 	village.player.action_feedback.connect(func(message):combat_feedback.text=message)
 	village.npc_requested.connect(interact)
 	quest_http=HTTPRequest.new()
@@ -255,6 +261,7 @@ func _input(event:InputEvent)->void:
 
 func toggle_journal()->void:
 	if village.dialog_open or attribute_panel.visible:return
+	village.player.cancel_auto_attack()
 	village.release_mouse()
 	journal_panel.visible=not journal_panel.visible
 	village.player.interaction_locked=journal_panel.visible
@@ -264,6 +271,7 @@ func toggle_journal()->void:
 func interact(id:String,action:String="talk")->void:
 	if quest_busy or id=="" or journal_panel.visible or attribute_panel.visible or village.player.dead:return
 	active_npc=id
+	village.player.cancel_auto_attack()
 	village.release_mouse()
 	village.dialog_open=true
 	village.player.interaction_locked=true
@@ -370,6 +378,7 @@ func build_attributes(style:StyleBoxFlat)->void:
 
 func toggle_attributes()->void:
 	if village.dialog_open or journal_panel.visible:return
+	village.player.cancel_auto_attack()
 	village.release_mouse()
 	attribute_panel.visible=not attribute_panel.visible
 	village.enabled=not attribute_panel.visible
@@ -382,7 +391,7 @@ func attack(kind:String)->void:
 	if village.selected_mob=="":
 		combat_feedback.text="Selecione uma criatura com Tab ou clique."
 		return
-	village.player.action("/v1/world/attack",{"target":village.selected_mob,"kind":kind})
+	village.player.start_auto_attack(village.selected_mob,kind)
 
 func update_combat()->void:
 	if target_text==null or attribute_panel==null or village.combat.is_empty():return
@@ -397,14 +406,14 @@ func update_combat()->void:
 	xp_bar.max_value=maxi(1,int(data["xp_next"]))
 	xp_bar.value=data["xp"]
 	var id:String=village.selected_mob
-	var in_range:=false
 	if village.mob_states.has(id):
 		var m:Dictionary=village.mob_states[id]
 		var d:float=village.player.authority.distance_to(Vector2(m["x"],m["z"]))
 		target_text.text="%s · %d/%d HP · %.1fm" % [m["name"],m["hp"],m["max_hp"],d]
-		in_range=d<=2.1 and int(m["hp"])>0
 	else:target_text.text="Tab / clique: selecionar criatura"
-	basic_button.disabled=village.map_id!="bosque" or data["dead"] or not in_range or int(data.get("basic_cd_ms",0))>0
+	basic_button.disabled=village.map_id!="bosque" or data["dead"] or not village.mob_states.has(id)
+	stop_button.visible=village.player.auto_target!=""
+	if stop_button.visible:target_text.text+=" • "+village.player.auto_status
 	cut_button.disabled=basic_button.disabled or int(data["energy"])<12 or int(data.get("cut_cd_ms",0))>0
 	cut_button.text="Corte %.1fs" % (float(data.get("cut_cd_ms",0))/1000.0) if int(data.get("cut_cd_ms",0))>0 else "Corte (1)"
 	respawn_button.visible=data["dead"]

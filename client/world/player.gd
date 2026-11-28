@@ -24,6 +24,17 @@ var hurt_event:=0
 var action_until:=0
 var action_clip:=""
 var weapon:Node3D
+var auto_target:=""
+var auto_first:="basic"
+var auto_status:=""
+var auto_path:PackedVector2Array=[]
+var auto_destination:=Vector2.ZERO
+var auto_repath_at:=0
+var auto_direct:=false
+var auto_next_swing_at:=0
+var auto_progress_pos:=Vector2.ZERO
+var auto_progress_at:=0
+signal auto_changed
 var walk_clip:="Idle"
 var sent:=0
 var received:=0
@@ -107,7 +118,15 @@ func _physics_process(delta:float)->void:
 	if Input.is_physical_key_pressed(KEY_S):d.y+=1
 	if Input.is_physical_key_pressed(KEY_A):d.x-=1
 	if Input.is_physical_key_pressed(KEY_D):d.x+=1
-	if interaction_locked or dead or Time.get_ticks_msec()<action_until and action_clip.begins_with("Attack"):
+	var manual:bool=d!=Vector2.ZERO or test_direction!=Vector2.ZERO or target is Vector2
+	if manual and not interaction_locked and not dead:
+		if auto_target!="":cancel_auto_attack()
+		if action_clip.begins_with("Attack"):
+			action_until=0
+			action_clip=""
+			if is_instance_valid(weapon):weapon.hide()
+	if interaction_locked or dead:
+		cancel_auto_attack()
 		desired=Vector2.ZERO
 		target=null
 	elif test_direction!=Vector2.ZERO:
@@ -121,6 +140,8 @@ func _physics_process(delta:float)->void:
 		var gap:Vector2=target-Vector2(position.x,position.z)
 		desired=gap.normalized() if gap.length()>.35 else Vector2.ZERO
 		if desired==Vector2.ZERO:target=null
+	elif auto_target!="":
+		desired=auto_step()
 	else:desired=Vector2.ZERO
 	running=Input.is_physical_key_pressed(KEY_SHIFT)
 	var speed:=6.0 if running else 4.5
@@ -226,6 +247,7 @@ func play_action(clip:String,duration:int)->void:
 func apply_combat(data:Dictionary)->void:
 	var was_dead:=dead
 	dead=data.get("dead",false)
+	if dead:cancel_auto_attack()
 	if dead and not was_dead:
 		play_action("Death",300000)
 		if is_instance_valid(weapon):weapon.hide()
@@ -245,3 +267,113 @@ func apply_combat(data:Dictionary)->void:
 	elif not dead and int(data.get("hurt_event",0))!=hurt_event and Time.get_ticks_msec()>=action_until:
 		play_action("RecieveHit",350)
 	hurt_event=data.get("hurt_event",0)
+
+func start_auto_attack(id:String,kind:String="basic")->void:
+	if dead or interaction_locked or world.map_id!="bosque" or not world.mob_states.has(id):return
+	var mob:Dictionary=world.mob_states[id]
+	if int(mob["hp"])<=0:return
+	if auto_target!=id:
+		auto_path.clear()
+		auto_repath_at=0
+		auto_direct=false
+		auto_next_swing_at=0
+		auto_progress_pos=authority
+		auto_progress_at=Time.get_ticks_msec()
+	auto_target=id
+	auto_first=kind
+	target=null
+	auto_status="Aproximando"
+	auto_changed.emit()
+
+func cancel_auto_attack()->void:
+	if auto_target=="":return
+	auto_target=""
+	auto_first="basic"
+	auto_path.clear()
+	auto_status=""
+	# Don't enqueue a further hit after cancel. An already accepted server hit remains valid.
+	if queued_path=="/v1/world/attack":
+		queued_path=""
+		queued_body={}
+	auto_changed.emit()
+
+func route_clear(a:Vector2,b:Vector2)->bool:
+	var n:=maxi(1,ceili(a.distance_to(b)/.35))
+	for i in range(1,n+1):
+		if not walkable(a.lerp(b,float(i)/n)):return false
+	return true
+
+func route_to(a:Vector2,b:Vector2)->PackedVector2Array:
+	# Local navigation grid around the player and target; no teleport or client position command.
+	var spacing:=.65
+	var origin:=Vector2(minf(a.x,b.x)-4,minf(a.y,b.y)-4)
+	var size:=Vector2i(ceili((absf(a.x-b.x)+8)/spacing)+1,ceili((absf(a.y-b.y)+8)/spacing)+1)
+	var grid:=AStarGrid2D.new()
+	grid.region=Rect2i(Vector2i.ZERO,size)
+	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var start:=Vector2i(((a-origin)/spacing).round())
+	for x in range(size.x):
+		for z in range(size.y):
+			var cell:=Vector2i(x,z)
+			if not walkable(origin+Vector2(cell)*spacing):grid.set_point_solid(cell)
+	grid.set_point_solid(start,false)
+	var goals:Array[Vector2i]=[]
+	for x in range(size.x):
+		for z in range(size.y):
+			var cell:=Vector2i(x,z)
+			var p:=origin+Vector2(cell)*spacing
+			if p.distance_to(b)<=1.7 and not grid.is_point_solid(cell) and route_clear(p,b):goals.append(cell)
+	goals.sort_custom(func(x:Vector2i,y:Vector2i):return Vector2(x).distance_squared_to(Vector2(start))<Vector2(y).distance_squared_to(Vector2(start)))
+	for end in goals:
+		var ids:=grid.get_id_path(start,end)
+		if not ids.is_empty():
+			var path:=PackedVector2Array()
+			for i in range(1,ids.size()):path.append(origin+Vector2(ids[i])*spacing)
+			return path
+	return PackedVector2Array()
+
+func auto_step()->Vector2:
+	if dead or interaction_locked or world.map_id!="bosque" or auto_target!=world.selected_mob or not world.mob_states.has(auto_target):
+		cancel_auto_attack()
+		return Vector2.ZERO
+	var mob:Dictionary=world.mob_states[auto_target]
+	var destination:=Vector2(mob["x"],mob["z"])
+	var pos:=Vector2(position.x,position.z)
+	var gap:=destination-authority
+	if int(mob["hp"])<=0 or gap.length()>22:
+		cancel_auto_attack()
+		return Vector2.ZERO
+	var in_range:=gap.length()<=2.05 and pos.distance_to(destination)<=2.1 and route_clear(authority,destination)
+	if in_range:
+		auto_status="Atacando"
+		auto_path.clear()
+		auto_repath_at=0
+		auto_progress_at=Time.get_ticks_msec()
+		if gap.length()>.1:visual.rotation.y=atan2(gap.x,gap.y)
+		if not busy and queued_path=="" and Time.get_ticks_msec()>=auto_next_swing_at and int(world.combat.get("basic_cd_ms",0))<=0:
+			auto_next_swing_at=Time.get_ticks_msec()+250
+			var kind:=auto_first
+			if kind=="cut" and (int(world.combat.get("cut_cd_ms",0))>0 or int(world.combat.get("energy",0))<12):kind="basic"
+			auto_first="basic"
+			action("/v1/world/attack",{"target":auto_target,"kind":kind})
+		return Vector2.ZERO
+	auto_status="Aproximando"
+	if Time.get_ticks_msec()<action_until and action_clip.begins_with("Attack"):return Vector2.ZERO
+	var now:=Time.get_ticks_msec()
+	if authority.distance_to(auto_progress_pos)>.45:
+		auto_progress_pos=authority
+		auto_progress_at=now
+	if now-auto_progress_at>4500:
+		cancel_auto_attack()
+		action_feedback.emit("Caminho bloqueado. Aproxime-se manualmente e ataque novamente.")
+		return Vector2.ZERO
+	if now>=auto_repath_at or destination.distance_to(auto_destination)>1.1:
+		auto_repath_at=now+850
+		auto_destination=destination
+		auto_direct=route_clear(pos,destination)
+		auto_path=PackedVector2Array() if auto_direct else route_to(pos,destination)
+	if auto_direct:return (destination-pos).normalized()
+	while not auto_path.is_empty() and pos.distance_to(auto_path[0])<.3:auto_path.remove_at(0)
+	if auto_path.is_empty():return Vector2.ZERO
+	return (auto_path[0]-pos).normalized()

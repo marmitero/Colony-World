@@ -77,3 +77,61 @@ func TestCombatLifecycle(t *testing.T) {
 		t.Fatal("respawn", err)
 	}
 }
+
+func TestPatrolAndSlimeTiming(t *testing.T) {
+	m := New()
+	c := NewCombat(m)
+	now := time.Now()
+	m.now = func() time.Time { return now }
+	c.now = m.now
+	ch := auth.Character{ID: "patrol", Level: 1}
+	e := c.get(ch)
+	for i := range e.mobs {
+		mob := &e.mobs[i]
+		mob.nextPatrol = now
+	}
+	moved := map[string]bool{}
+	for i := 0; i < 100; i++ {
+		now = now.Add(100 * time.Millisecond)
+		c.State(ch)
+		for _, mob := range e.mobs {
+			if !m.Walkable(mob.X, mob.Z) || distance(mob.homeX, mob.homeZ, mob.X, mob.Z) > 4.5 {
+				t.Fatal("patrol invalid", mob)
+			}
+			if distance(mob.homeX, mob.homeZ, mob.X, mob.Z) > .3 {
+				moved[mob.Species] = true
+			}
+		}
+	}
+	if len(moved) != 4 {
+		t.Fatal("species not roaming", moved)
+	}
+	e.mobs = e.mobs[:1]
+	mob := &e.mobs[0]
+	mob.X = mob.homeX
+	mob.Z = mob.homeZ
+	mob.nextAttack = time.Time{}
+	p := m.initial(ch.ID)
+	p.Map = "bosque"
+	p.X = mob.X + 1.3
+	p.Z = mob.Z
+	m.states[ch.ID] = p
+	c.State(ch)
+	if mob.State != "attack" || mob.nextAttack.Sub(now) != 1467*time.Millisecond {
+		t.Fatal("slime timing", mob.State, mob.nextAttack.Sub(now))
+	}
+	if mob.Heading < 1.56 || mob.Heading > 1.58 {
+		t.Fatal("slime heading", mob.Heading)
+	}
+	hurt := e.hurtEvent
+	now = now.Add(1400 * time.Millisecond)
+	c.State(ch)
+	if e.hurtEvent != hurt {
+		t.Fatal("early attack")
+	}
+	now = now.Add(70 * time.Millisecond)
+	c.State(ch)
+	if e.hurtEvent <= hurt {
+		t.Fatal("slime did not attack again")
+	}
+}

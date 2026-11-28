@@ -369,7 +369,9 @@ func _input(event:InputEvent)->void:
 					var point:=ray+dir*t
 					var dest:=Vector2(point.x,point.z)
 					if t>0:
-						if player.walkable(dest):player.target=dest
+						if player.walkable(dest):
+							player.cancel_auto_attack()
+							player.target=dest
 		update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_TAB:
@@ -382,7 +384,9 @@ func _input(event:InputEvent)->void:
 		elif event.keycode==KEY_F5:
 			set_camera_mode((camera_mode+1)%3)
 			get_viewport().set_input_as_handled()
-		elif event.keycode==KEY_ESCAPE:release_mouse()
+		elif event.keycode==KEY_ESCAPE:
+			release_mouse()
+			if is_instance_valid(player):player.cancel_auto_attack()
 		elif event.keycode==KEY_Q:azimuth-=15
 		elif event.keycode==KEY_E:
 			var id:=nearest_npc()
@@ -444,17 +448,17 @@ func apply_combat(data:Dictionary)->void:
 					float_damage(node.position,int(m["hit"]))
 					if action=="dead" and m["species"]=="pig":
 						create_tween().tween_property(node,"rotation:x",PI*.5,.55)
-				if action=="attack" and is_instance_valid(player):
-					var d:=player.position-node.position
-					node.rotation.y=atan2(d.x,d.z)
-		if not old.is_empty() and m["state"] in ["chase","return"]:
-			var d:=Vector2(float(m["x"])-float(old["x"]),float(m["z"])-float(old["z"]))
-			if d.length()>.025:node.rotation.y=atan2(d.x,d.y)
+				if action=="attack":
+					node.rotation.y=mob_heading(m)
+		if not dead and m["state"] in ["patrol","chase","return","attack","idle"]:
+			node.rotation.y=mob_heading(m)
 		mob_states[id]=m
 		mark.text=("%s%s · Nv. %s\n%s/%s" % ["▶ " if id==selected_mob else "",m["name"],m["level"],m["hp"],m["max_hp"]])
 		mark.modulate=Color("#ffd76e") if id==selected_mob else Color("#e5c9a2")
 		if dead and old.is_empty():node.hide();mark.hide()
-		if id==selected_mob and dead:selected_mob=""
+		if id==selected_mob and dead:
+			selected_mob=""
+			if is_instance_valid(player):player.cancel_auto_attack()
 	if is_instance_valid(player):player.apply_combat(data)
 
 func mob_clip(node:Node3D,species:String,action:String)->void:
@@ -463,7 +467,7 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 		"deer":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_InPlace","hit":"HitRecieve","dead":"Death"},
 		"bee":{"idle":"Flying","chase":"Flying","return":"Flying","attack":"Bite_Front","hit":"Flying","dead":"Death"},
 		"pig":{"idle":"Idle","chase":"Jump","return":"Jump","attack":"Jump","hit":"Idle","dead":"Idle"}}
-	var clip:String=clips[species].get(action,clips[species]["idle"])
+	var clip:String=clips[species].get("chase" if action=="patrol" else action,clips[species]["idle"])
 	for a in node.find_children("*","AnimationPlayer",true,false):
 		var ap:=a as AnimationPlayer
 		if ap.has_animation(clip):
@@ -473,6 +477,7 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 
 func select_mob(id:String)->void:
 	if mob_states.has(id) and int(mob_states[id]["hp"])>0:
+		if selected_mob!=id and is_instance_valid(player):player.cancel_auto_attack()
 		selected_mob=id
 		target_changed.emit()
 
@@ -485,6 +490,7 @@ func select_nearest()->void:
 		if int(m["hp"])<=0:continue
 		var d:float=player.authority.distance_to(Vector2(m["x"],m["z"]))
 		if d<best:best=d;nearest=id
+	if selected_mob!=nearest and is_instance_valid(player):player.cancel_auto_attack()
 	selected_mob=nearest
 	target_changed.emit()
 
@@ -519,3 +525,6 @@ func float_damage(pos:Vector3,amount:int)->void:
 	tween.tween_property(label,"position:y",label.position.y+.8,.75)
 	tween.tween_property(label,"modulate:a",0.0,.75)
 	tween.chain().tween_callback(label.queue_free)
+
+func mob_heading(m:Dictionary)->float:
+	return float(m.get("heading",0.0))-(PI/2.0 if m["species"]=="slime" else 0.0)

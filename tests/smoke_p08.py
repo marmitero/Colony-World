@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as base:
    print(ex.stdout,ex.stderr,flush=True)
    raise
   print(r.stdout,r.stderr)
-  assert r.returncode==0 and "CW_P07_CONTINUOUS_WORLD_OK" in r.stdout and "CW_P08_COMBAT_LEVELUP_OK" in r.stdout and "CW_P08_UI_COMBAT_OK" in r.stdout and "SCRIPT ERROR" not in r.stderr and "CW_ASSET_MISSING" not in r.stderr
+  assert r.returncode==0 and "CW_P07_CONTINUOUS_WORLD_OK" in r.stdout and "CW_P08_COMBAT_LEVELUP_OK" in r.stdout and "CW_P08_AUTO_COMBAT_OK" in r.stdout and "CW_P08_UI_COMBAT_OK" in r.stdout and "SCRIPT ERROR" not in r.stderr and "CW_ASSET_MISSING" not in r.stderr
  finally:stop(p)
  # Assert file persisted no plaintext or token, then authenticate after a new process.
  b=(pathlib.Path(base)/"accounts-v1.json").read_text()
