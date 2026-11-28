@@ -3,6 +3,14 @@ const Bravamar=preload("res://world/bravamar.gd")
 var village:Node3D
 var app:Control
 var status:Label
+var player_hud:PanelContainer
+var location_hud:PanelContainer
+var action_hud:PanelContainer
+var context_hud:PanelContainer
+var hud_panels:Array[Control]=[]
+var feedback_until:=0
+var attrs_button:Button
+var menu_button:Button
 var zone_label:Label
 var region_title:Label
 var character_label:Label
@@ -70,133 +78,169 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	village.camera_mode=app.camera_mode
 	village.animate=not app.reduced_motion
 	add_child(village)
-	var top:=MarginContainer.new()
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.add_theme_constant_override("margin_left",22)
-	top.add_theme_constant_override("margin_right",22)
-	top.add_theme_constant_override("margin_top",18)
-	add_child(top)
-	var panel:=PanelContainer.new()
+	# Compact HUD: fixed corner cards, narrow action strip, contextual feedback.
 	var style:=StyleBoxFlat.new()
-	style.bg_color=Color(0.07,.14,.12,.92)
+	style.bg_color=Color(0.07,.14,.12,.94)
 	style.set_corner_radius_all(8)
 	style.content_margin_left=14
 	style.content_margin_right=14
 	style.content_margin_top=10
 	style.content_margin_bottom=10
-	panel.add_theme_stylebox_override("panel",style)
-	top.add_child(panel)
-	var row:=HBoxContainer.new()
-	row.add_theme_constant_override("separation",12)
-	panel.add_child(row)
+	var small:=style.duplicate() as StyleBoxFlat
+	small.bg_color=Color(.055,.105,.09,.78)
+	small.set_corner_radius_all(6)
+	small.content_margin_left=9
+	small.content_margin_right=9
+	small.content_margin_top=6
+	small.content_margin_bottom=6
+	player_hud=hud_panel(small,Control.PRESET_TOP_LEFT)
+	player_hud.position=Vector2(12,12)
+	player_hud.custom_minimum_size.x=278
 	var titlebox:=VBoxContainer.new()
-	titlebox.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	row.add_child(titlebox)
-	region_title=app.label("",22,Color("#ead2a3"))
-	titlebox.add_child(region_title)
-	character_label=app.label(String(character.get("name"))+"  •  Nível "+str(character.get("level"))+"  •  "+str(character.get("gold"))+" G",14)
+	titlebox.add_theme_constant_override("separation",2)
+	player_hud.add_child(titlebox)
+	character_label=app.label("",14,Color("#ead2a3"))
+	character_label.clip_text=true
 	titlebox.add_child(character_label)
-	hp_text=app.label("",14,Color("#f0b0a2"))
+	hp_text=app.label("",12,Color("#f0c4b7"))
+	hp_text.clip_text=true
 	titlebox.add_child(hp_text)
 	hp_bar=ProgressBar.new()
-	hp_bar.custom_minimum_size=Vector2(220,9)
+	hp_bar.custom_minimum_size=Vector2(258,5)
 	hp_bar.show_percentage=false
-	hp_bar.add_theme_stylebox_override("fill",bar_style(Color("#b44142")))
+	hp_bar.add_theme_stylebox_override("fill",bar_style(Color("#bc4948")))
+	hp_bar.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
 	titlebox.add_child(hp_bar)
-	xp_text=app.label("",13,Color("#e5ca85"))
+	xp_text=app.label("",11,Color("#e5ca85"))
+	xp_text.clip_text=true
 	titlebox.add_child(xp_text)
 	xp_bar=ProgressBar.new()
-	xp_bar.custom_minimum_size=Vector2(220,7)
+	xp_bar.custom_minimum_size=Vector2(258,3)
 	xp_bar.show_percentage=false
 	xp_bar.add_theme_stylebox_override("fill",bar_style(Color("#c4a353")))
+	xp_bar.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
 	titlebox.add_child(xp_bar)
-	zone_label=app.label("Zona segura",14,Color("#a8d89b"))
-	titlebox.add_child(zone_label)
-	quest_label=app.label("Carregando missão…",14,Color("#ffdb80"))
-	titlebox.add_child(quest_label)
-	var back:Button=app.button("Voltar aos personagens")
-	back.pressed.connect(app.close_world_preview)
-	row.add_child(back)
-	var bottom:=MarginContainer.new()
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.add_theme_constant_override("margin_left",22)
-	bottom.add_theme_constant_override("margin_right",22)
-	bottom.add_theme_constant_override("margin_bottom",18)
-	add_child(bottom)
-	var tools:=PanelContainer.new()
-	tools.add_theme_stylebox_override("panel",style)
-	bottom.add_child(tools)
-	var box:=VBoxContainer.new()
-	tools.add_child(box)
-	control_hint=app.label("",14)
-	box.add_child(control_hint)
-	var buttons:=HBoxContainer.new()
-	box.add_child(buttons)
-	var recenter:Button=app.button("Centralizar câmera")
-	recenter.pressed.connect(village.recenter_camera)
-	buttons.add_child(recenter)
-	status=app.label("Servidor conectado",14,Color("#a8d89b"))
-	buttons.add_child(status)
-	talk_button=app.button("Conversar (E)")
-	talk_button.disabled=true
-	talk_button.pressed.connect(func():interact(village.nearest_npc()))
-	buttons.add_child(talk_button)
-	var journal:Button=app.button("Diário (J)")
-	buttons.add_child(journal)
-	journal.pressed.connect(toggle_journal)
-	prompt_label=app.label("",14,Color("#ffdb80"))
-	box.add_child(prompt_label)
+
+	location_hud=hud_panel(small,Control.PRESET_TOP_RIGHT)
+	location_hud.offset_left=-246
+	location_hud.offset_right=-12
+	location_hud.offset_top=12
+	location_hud.grow_horizontal=Control.GROW_DIRECTION_BEGIN
+	var location_box:=VBoxContainer.new()
+	location_box.add_theme_constant_override("separation",2)
+	location_hud.add_child(location_box)
+	region_title=app.label("",13,Color("#ead2a3"))
+	region_title.clip_text=true
+	location_box.add_child(region_title)
+	var location_row:=HBoxContainer.new()
+	location_box.add_child(location_row)
+	zone_label=app.label("Zona segura",11,Color("#a8d89b"))
+	zone_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	zone_label.clip_text=true
+	location_row.add_child(zone_label)
+	menu_button=hud_button("Menu","Configurações e saída")
+	location_row.add_child(menu_button)
+	status=app.label("",11,Color("#ffad92"))
+	location_box.add_child(status)
+	status.hide()
+
+	action_hud=hud_panel(small,Control.PRESET_CENTER_BOTTOM)
+	action_hud.offset_bottom=-12
+	action_hud.grow_horizontal=Control.GROW_DIRECTION_BOTH
+	action_hud.grow_vertical=Control.GROW_DIRECTION_BEGIN
 	var combat_row:=HBoxContainer.new()
-	box.add_child(combat_row)
-	target_text=app.label("Sem alvo",14,Color("#f2dfa0"))
-	target_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	combat_row.add_child(target_text)
-	basic_button=app.button("Ataque (F)")
+	combat_row.add_theme_constant_override("separation",5)
+	action_hud.add_child(combat_row)
+	basic_button=hud_button("F · Atq","Ataque automático (F)")
 	basic_button.pressed.connect(func():attack("basic"))
 	combat_row.add_child(basic_button)
-	stop_button=app.button("Cancelar (Esc)")
+	stop_button=hud_button("Esc · Parar","Cancelar ataque")
 	stop_button.pressed.connect(func():village.player.cancel_auto_attack())
 	combat_row.add_child(stop_button)
 	stop_button.hide()
-	cut_button=app.button("Corte (1)")
+	cut_button=hud_button("1 · Corte","Habilidade Corte (1)")
 	cut_button.pressed.connect(func():attack("cut"))
 	combat_row.add_child(cut_button)
-	var attrs:Button=app.button("Atributos (C)")
-	attrs.pressed.connect(toggle_attributes)
-	combat_row.add_child(attrs)
-	var bag:Button=app.button("Bolsa (B)")
-	bag.pressed.connect(toggle_inventory)
-	combat_row.add_child(bag)
-	potion_button=app.button("Poção (H)")
+	potion_button=hud_button("H · Poção","Consumir poção de vida (H)")
 	potion_button.pressed.connect(use_potion)
 	combat_row.add_child(potion_button)
-	respawn_button=app.button("Renascer")
+	var bag:=hud_button("B · Bolsa","Inventário (B)")
+	bag.pressed.connect(toggle_inventory)
+	combat_row.add_child(bag)
+	attrs_button=hud_button("C · Atrib.","Atributos (C)")
+	attrs_button.pressed.connect(toggle_attributes)
+	combat_row.add_child(attrs_button)
+	var journal:=hud_button("J · Diário","Diário de missões (J)")
+	journal.pressed.connect(toggle_journal)
+	combat_row.add_child(journal)
+	respawn_button=hud_button("Renascer","Retornar a Bravamar")
 	respawn_button.pressed.connect(func():village.player.action("/v1/world/respawn",{}))
 	combat_row.add_child(respawn_button)
 	respawn_button.hide()
-	combat_feedback=app.label("",14,Color("#ecd4a0"))
-	box.add_child(combat_feedback)
-	village.player.state_changed.connect(update_status)
-	village.player.session_lost.connect(app.close_world_preview)
-	var marker:Button=app.button("Rótulos")
-	marker.pressed.connect(village.toggle_markers)
-	buttons.add_child(marker)
-	var settings_button:Button=app.button("Configurações")
-	buttons.add_child(settings_button)
-	settings_panel=PanelContainer.new()
-	settings_panel.add_theme_stylebox_override("panel",style)
-	settings_panel.visible=false
+
+	context_hud=hud_panel(small,Control.PRESET_CENTER_BOTTOM)
+	context_hud.offset_bottom=-62
+	context_hud.grow_horizontal=Control.GROW_DIRECTION_BOTH
+	context_hud.grow_vertical=Control.GROW_DIRECTION_BEGIN
+	var context_box:=VBoxContainer.new()
+	context_box.add_theme_constant_override("separation",3)
+	context_hud.add_child(context_box)
+	target_text=app.label("",12,Color("#f2dfa0"))
+	target_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	context_box.add_child(target_text)
+	target_text.hide()
+	talk_button=hud_button("E · Conversar","Interaja com NPC próximo")
+	talk_button.pressed.connect(func():interact(village.nearest_npc()))
+	context_box.add_child(talk_button)
+	talk_button.hide()
+	prompt_label=app.label("",11,Color("#ffdb80"))
+	context_box.add_child(prompt_label)
+	prompt_label.hide()
+	combat_feedback=app.label("",12,Color("#ecd4a0"))
+	combat_feedback.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	combat_feedback.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	combat_feedback.custom_minimum_size.x=340
+	context_box.add_child(combat_feedback)
+	combat_feedback.hide()
+	context_hud.hide()
+
+	settings_panel=hud_panel(style,Control.PRESET_TOP_RIGHT)
+	settings_panel.offset_left=-318
+	settings_panel.offset_right=-12
+	settings_panel.offset_top=84
+	settings_panel.grow_horizontal=Control.GROW_DIRECTION_BEGIN
+	settings_panel.hide()
 	var settings_box:=VBoxContainer.new()
+	settings_box.add_theme_constant_override("separation",7)
 	settings_panel.add_child(settings_box)
-	settings_box.add_child(app.label("Visão do jogo (F5)",16,Color("#ead2a3")))
+	settings_box.add_child(app.label("MENU DE JOGO",17,Color("#ead2a3")))
+	quest_label=app.label("Carregando missão…",12,Color("#ffdb80"))
+	quest_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	settings_box.add_child(quest_label)
+	settings_box.add_child(app.label("Visão do jogo (F5)",13))
 	camera_choice=OptionButton.new()
 	for name_ in ["Visão superior","Terceira pessoa","Primeira pessoa"]:camera_choice.add_item(name_)
 	camera_choice.select(village.camera_mode)
 	camera_choice.item_selected.connect(func(mode):village.set_camera_mode(mode))
 	settings_box.add_child(camera_choice)
-	settings_box.add_child(app.label("Segure o botão direito para olhar. Solte ou aperte Esc para liberar o mouse.",13))
-	box.add_child(settings_panel)
-	settings_button.pressed.connect(func():village.release_mouse();settings_panel.visible=not settings_panel.visible)
+	var recenter:=hud_button("Centralizar câmera","Restaurar câmera")
+	recenter.pressed.connect(village.recenter_camera)
+	settings_box.add_child(recenter)
+	var marker:=hud_button("Exibir / ocultar rótulos","Identificação dos elementos do mundo")
+	marker.pressed.connect(village.toggle_markers)
+	settings_box.add_child(marker)
+	control_hint=app.label("",12)
+	control_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	settings_box.add_child(control_hint)
+	var back:=hud_button("Voltar aos personagens","Retornar ao salão")
+	back.pressed.connect(app.close_world_preview)
+	settings_box.add_child(back)
+	var close_menu:=hud_button("Fechar menu","Fechar menu")
+	close_menu.pressed.connect(func():settings_panel.hide())
+	settings_box.add_child(close_menu)
+	menu_button.pressed.connect(func():village.release_mouse();settings_panel.visible=not settings_panel.visible)
+	village.player.state_changed.connect(update_status)
+	village.player.session_lost.connect(app.close_world_preview)
 	village.camera_mode_changed.connect(on_camera_mode)
 	on_camera_mode(village.camera_mode)
 	build_quest_ui(style)
@@ -216,14 +260,17 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 
 
 func update_status()->void:
-	region_title.text="BOSQUE DO ORVALHO  /  NÍVEL 1–5" if village.map_id=="bosque" else "BRAVAMAR  /  VILA INICIAL"
-	zone_label.text="Bosque • Não PvP" if village.map_id=="bosque" else "Arena • PvP aguardando implementação" if village.player.zone=="arena_future" else "Zona segura"
+	region_title.text="BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
+	zone_label.text="Não PvP" if village.map_id=="bosque" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
 	update_combat()
-	status.text="Servidor conectado" if village.player.online else "Conexão interrompida • volte ao salão"
+	status.text="" if village.player.online else "Conexão interrompida"
+	status.visible=not village.player.online
 	if talk_button!=null:
 		var id:String=village.nearest_npc()
-		talk_button.disabled=id=="" or quest_busy or village.dialog_open
-		prompt_label.text="E · conversar com "+village.npc_catalog[id]["name"] if id!="" else ("Explore o bosque; Bravamar fica a leste." if village.map_id=="bosque" else "Siga a estrada oeste para o Bosque do Orvalho.")
+		talk_button.visible=id!="" and not village.dialog_open
+		talk_button.disabled=quest_busy
+		talk_button.text="E · "+village.npc_catalog[id]["name"] if id!="" else "E · Conversar"
+	refresh_context()
 
 func on_camera_mode(mode:int)->void:
 	app.set_camera_preference(mode)
@@ -278,7 +325,10 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 
 func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_B and not village.dialog_open:
+		if event.keycode==KEY_ESCAPE and settings_panel.visible:
+			settings_panel.hide()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_B and not village.dialog_open:
 			toggle_inventory()
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_H and not village.dialog_open and not journal_panel.visible and not attribute_panel.visible:
@@ -361,7 +411,7 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 	update_status()
 
 func refresh_quest()->void:
-	quest_label.text=str(quest["completed"])+"/3  ·  "+quest["title"]
+	quest_label.text=str(int(quest["completed"]))+"/3 · "+quest["title"]
 	village.set_quest_targets(quest["targets"])
 	var lines:=PackedStringArray()
 	for id in quest["targets"]:
@@ -436,7 +486,7 @@ func attack(kind:String)->void:
 	if village.dialog_open or journal_panel.visible or attribute_panel.visible or inventory_panel.visible or village.player.dead:return
 	if village.selected_mob=="":village.select_nearest()
 	if village.selected_mob=="":
-		combat_feedback.text="Selecione uma criatura com Tab ou clique."
+		notify_hud("Selecione uma criatura com Tab ou clique.")
 		return
 	village.player.start_auto_attack(village.selected_mob,kind)
 
@@ -448,11 +498,11 @@ func update_combat()->void:
 	village.selected["inventory"]=village.inventory.get("items",[])
 	village.selected["equipment"]=village.inventory.get("equipment",{})
 	village.selected["progression"]={"xp":data["xp"],"points":data["points"],"attributes":data["attributes"]}
-	character_label.text=String(village.selected.get("name"))+"  •  Nível "+str(int(data["level"]))+"  •  "+str(int(village.inventory.get("gold",village.selected.get("gold",0))))+" G"
-	hp_text.text="Vida %d/%d   •   Energia %d   •   Mana %d" % [data["hp"],data["max_hp"],data["energy"],data["mana"]]
+	character_label.text="%s · Nv. %d · %d G"%[village.selected.get("name"),data["level"],village.inventory.get("gold",0)]
+	hp_text.text="HP %d/%d  ·  EN %d  ·  MP %d" % [data["hp"],data["max_hp"],data["energy"],data["mana"]]
 	hp_bar.max_value=data["max_hp"]
 	hp_bar.value=data["hp"]
-	xp_text.text="XP %d/%d  •  Pontos livres: %d" % [data["xp"],data["xp_next"],data["points"]]
+	xp_text.text="XP %d/%d  ·  %d pts." % [data["xp"],data["xp_next"],data["points"]]
 	xp_bar.max_value=maxi(1,int(data["xp_next"]))
 	xp_bar.value=data["xp"]
 	var id:String=village.selected_mob
@@ -460,27 +510,30 @@ func update_combat()->void:
 		var m:Dictionary=village.mob_states[id]
 		var d:float=village.player.authority.distance_to(Vector2(m["x"],m["z"]))
 		target_text.text="%s · %d/%d HP · %.1fm" % [m["name"],m["hp"],m["max_hp"],d]
-	else:target_text.text="Tab / clique: selecionar criatura"
+	else:target_text.text=""
+	target_text.visible=village.map_id=="bosque" and village.mob_states.has(id)
+	basic_button.visible=village.map_id=="bosque"
+	cut_button.visible=basic_button.visible
+	attrs_button.text="C · Atrib. +" if int(data["points"])>0 else "C · Atrib."
 	basic_button.disabled=village.map_id!="bosque" or data["dead"] or village.inventory.get("equipment",{}).get("weapon","")=="" or not village.mob_states.has(id)
 	stop_button.visible=village.player.auto_target!=""
 	if stop_button.visible:target_text.text+=" • "+village.player.auto_status
 	cut_button.disabled=basic_button.disabled or int(data["energy"])<12 or int(data.get("cut_cd_ms",0))>0
-	cut_button.text="Corte %.1fs" % (float(data.get("cut_cd_ms",0))/1000.0) if int(data.get("cut_cd_ms",0))>0 else "Corte (1)"
+	cut_button.text="1 · %.1fs" % (float(data.get("cut_cd_ms",0))/1000.0) if int(data.get("cut_cd_ms",0))>0 else "1 · Corte"
 	respawn_button.visible=data["dead"]
 	respawn_button.disabled=int(data.get("respawn_ms",0))>0
 	respawn_button.text="Renascer %.1fs" % (float(data.get("respawn_ms",0))/1000.0) if respawn_button.disabled else "Renascer"
-	if data["dead"]:combat_feedback.text="Você foi derrotado. Aguarde 3 segundos e renasça em Bravamar."
+	if data["dead"]:notify_hud("Derrotado · Renasça em Bravamar.",4000)
 	elif int(data["kill_event"])!=last_kill:
 		var rewards:=PackedStringArray()
 		for drop in data.get("loot",[]):
 			rewards.append("%d× %s" %[drop["quantity"],item_catalog.get(drop["item_id"],{}).get("name",drop["item_id"])])
 		if int(data.get("loot_gold",0))>0:rewards.append("+%d G"%data["loot_gold"])
-		combat_feedback.text="+%d XP · %s" %[data["reward"],", ".join(rewards)]
-		if int(data.get("loot_lost",0))>0:combat_feedback.text+=" · bolsa cheia"
+		notify_hud("+%d XP · %s%s" %[data["reward"],", ".join(rewards)," · bolsa cheia" if int(data.get("loot_lost",0))>0 else ""],3800)
 	elif int(data.get("heal_event",0))!=last_heal:
-		combat_feedback.text="+%d HP · Poção consumida"%data["heal"]
+		notify_hud("+%d HP · Poção consumida"%data["heal"])
 	elif int(data["hurt_event"])!=last_hurt:
-		combat_feedback.text="Você recebeu %d de dano." % data["damage"]
+		notify_hud("−%d HP" % data["damage"],1500)
 	last_kill=data["kill_event"]
 	last_hurt=data["hurt_event"]
 	last_heal=data.get("heal_event",0)
@@ -575,7 +628,7 @@ func refresh_inventory()->void:
 	var data:Dictionary=village.inventory
 	var cd:int=data.get("potion_cd_ms",0)
 	var count:=item_quantity("potion_health")
-	potion_button.text="Poção %ds ×%d"%[ceili(cd/1000.0),count] if cd>0 else "Poção (H) ×%d"%count
+	potion_button.text="H · %ds ×%d"%[ceili(cd/1000.0),count] if cd>0 else "H · Poção ×%d"%count
 	potion_button.disabled=count<=0 or cd>0 or village.player.dead or village.combat.get("hp",0)>=village.combat.get("max_hp",0)
 	inventory_title.text="BOLSA  •  %d/40 slots  •  %.2f/80 kg  •  %d G"%[data["slots"],float(data["weight_g"])/1000,data["gold"]]
 	var equipment:Dictionary=data["equipment"]
@@ -641,6 +694,69 @@ func refresh_inventory()->void:
 
 
 func show_item_feedback(message:String)->void:
-	combat_feedback.text=message
+	notify_hud(message)
 	if inventory_panel!=null and inventory_panel.visible:inventory_notice.text=message
 	if dialog_panel!=null and dialog_panel.visible:dialog_notice.text=message
+
+func hud_panel(style:StyleBoxFlat,preset:Control.LayoutPreset)->PanelContainer:
+	var panel:=PanelContainer.new()
+	panel.add_theme_stylebox_override("panel",style)
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(preset)
+	hud_panels.append(panel)
+	return panel
+
+func hud_button(text:String,tip:String)->Button:
+	var b:=Button.new()
+	b.text=text
+	b.tooltip_text=tip
+	b.focus_mode=Control.FOCUS_NONE
+	b.custom_minimum_size.y=26
+	b.add_theme_font_size_override("font_size",12)
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color(.14,.23,.18,.88)
+	style.set_corner_radius_all(4)
+	style.content_margin_left=7
+	style.content_margin_right=7
+	style.content_margin_top=3
+	style.content_margin_bottom=3
+	b.add_theme_stylebox_override("normal",style)
+	var hover:=style.duplicate() as StyleBoxFlat
+	hover.bg_color=Color(.25,.36,.27,.95)
+	b.add_theme_stylebox_override("hover",hover)
+	b.add_theme_color_override("font_color",Color("#e9e8db"))
+	b.pressed.connect(func():app.click_sound.play())
+	return b
+
+func notify_hud(message:String,duration:int=2600)->void:
+	if combat_feedback==null:return
+	combat_feedback.text=message
+	feedback_until=Time.get_ticks_msec()+duration
+	refresh_context()
+
+func refresh_context()->void:
+	if context_hud==null:return
+	combat_feedback.visible=not combat_feedback.text.is_empty() and Time.get_ticks_msec()<feedback_until
+	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible
+
+func _process(_delta:float)->void:
+	if context_hud!=null:
+		refresh_context()
+		fit_bottom(action_hud,12.0)
+		if context_hud.visible:fit_bottom(context_hud,62.0)
+
+func fit_bottom(panel:PanelContainer,bottom:float)->void:
+	# Reset to actual minimum after context/actions disappear, without full-width containers.
+	var extent:=panel.get_combined_minimum_size()
+	if not panel.size.is_equal_approx(extent) or not is_equal_approx(panel.offset_left,-extent.x*.5):
+		panel.offset_left=-extent.x*.5
+		panel.offset_right=extent.x*.5
+		panel.offset_top=-bottom-extent.y
+		panel.offset_bottom=-bottom
+
+func is_hud_point(point:Vector2)->bool:
+	for panel in hud_panels:
+		if panel.is_visible_in_tree() and panel.get_global_rect().has_point(point):return true
+	for panel in [dialog_panel,journal_panel,attribute_panel,inventory_panel]:
+		if is_instance_valid(panel) and panel.is_visible_in_tree() and panel.get_global_rect().has_point(point):return true
+	return false

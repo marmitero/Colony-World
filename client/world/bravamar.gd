@@ -341,6 +341,7 @@ func _input(event:InputEvent)->void:
 		update_camera()
 		return
 	if event is InputEventMouseButton:
+		if event.pressed and get_parent().has_method("is_hud_point") and get_parent().is_hud_point(event.position):return
 		if event.button_index==MOUSE_BUTTON_RIGHT:
 			if event.pressed:
 				look_drag=true
@@ -349,13 +350,11 @@ func _input(event:InputEvent)->void:
 			return
 		if not event.pressed:return
 		if event.button_index==MOUSE_BUTTON_LEFT and is_instance_valid(player):
-			var area:=get_viewport().get_visible_rect().size
-			if event.position.y>150 and event.position.y<area.y-130:
-				var id:=mob_at_screen(event.position)
-				if id!="":
-					select_mob(id)
-					get_viewport().set_input_as_handled()
-					return
+			var id:=mob_at_screen(event.position)
+			if id!="":
+				select_mob(id)
+				get_viewport().set_input_as_handled()
+				return
 		if event.button_index==MOUSE_BUTTON_WHEEL_UP:
 			if camera_mode==0:zoom=maxf(12,zoom-2)
 			elif camera_mode==1:third_distance=maxf(2.5,third_distance-.5)
@@ -363,18 +362,16 @@ func _input(event:InputEvent)->void:
 			if camera_mode==0:zoom=minf(35,zoom+2)
 			elif camera_mode==1:third_distance=minf(10,third_distance+.5)
 		elif event.button_index==MOUSE_BUTTON_LEFT and camera_mode==0 and is_instance_valid(player):
-			var area:=get_viewport().get_visible_rect().size
-			if event.position.y>100 and event.position.y<area.y-110:
-				var ray:=camera.project_ray_origin(event.position)
-				var dir:=camera.project_ray_normal(event.position)
-				if absf(dir.y)>.001:
-					var t:=-ray.y/dir.y
-					var point:=ray+dir*t
-					var dest:=Vector2(point.x,point.z)
-					if t>0:
-						if player.walkable(dest):
-							player.cancel_auto_attack()
-							player.target=dest
+			var ray:=camera.project_ray_origin(event.position)
+			var dir:=camera.project_ray_normal(event.position)
+			if absf(dir.y)>.001:
+				var t:=-ray.y/dir.y
+				var point:=ray+dir*t
+				var dest:=Vector2(point.x,point.z)
+				if t>0:
+					if player.walkable(dest):
+						player.cancel_auto_attack()
+						player.target=dest
 		update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_TAB:

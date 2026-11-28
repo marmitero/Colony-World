@@ -87,3 +87,5 @@ Bolsa B: 40 slots/80 kg, ícones, raridade, requisitos, equipar/desequipar, peso
 
 ### Diagnóstico de materiais
 A atualização de P0.9 elimina overrides de materiais do avatar e mantém variantes em cache. O renderer Compatibility permanece habilitado. Teste opcional no Godot local: `GODOT_EXE.exe --path client --script res://material_smoke.gd` (após importar o projeto). Confira `build/godot-game.log` se o erro persistir.
+
+**HUD provisória compacta:** vida/XP no canto esquerdo, região/menu no direito, atalhos embaixo. Menu contém câmera, rótulos, ajuda, missão e retorno ao salão. Ataques aparecem no bosque; alvo e interação são contextuais.

@@ -73,6 +73,30 @@ func run() -> void:
 		fail("world anchors and exits");return
 	if world.village.instances!=776 or world.village.instances!=world.village.layout["placements"].size() or world.village.collision_count!=270:
 		fail("world instances");return
+	await process_frame
+	await process_frame
+	var view_size:Vector2=world.size
+	var hp_rect:Rect2=world.player_hud.get_global_rect()
+	var loc_rect:Rect2=world.location_hud.get_global_rect()
+	var action_rect:Rect2=world.action_hud.get_global_rect()
+	print("CW_HUD_RECTS viewport=",view_size," player=",hp_rect," location=",loc_rect," action=",action_rect)
+	if hp_rect.size.x>320 or hp_rect.size.y>100 or loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>55:
+		fail("HUD not compact");return
+	for rect in [hp_rect,loc_rect,action_rect]:
+		if not Rect2(Vector2.ZERO,view_size).encloses(rect):fail("HUD outside viewport "+str(rect));return
+	if world.settings_panel.visible or world.basic_button.visible or world.cut_button.visible or world.status.visible:
+		fail("city HUD clutter");return
+	if world.is_hud_point(view_size*.5) or not world.is_hud_point(hp_rect.get_center()):
+		fail("HUD click exclusion");return
+	world.menu_button.pressed.emit()
+	await process_frame
+	if not world.settings_panel.visible:fail("menu");return
+	world.menu_button.pressed.emit()
+	if world.settings_panel.visible:fail("menu close");return
+	world.notify_hud("Teste de aviso",80)
+	await create_timer(.2).timeout
+	if world.combat_feedback.visible:fail("notice expiration");return
+	print("CW_P09_CLEAN_HUD_OK")
 	world.village.set_focus(Vector3(0,0,-1),24)
 	var wheel:=InputEventMouseButton.new()
 	wheel.button_index=MOUSE_BUTTON_WHEEL_UP
