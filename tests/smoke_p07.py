@@ -22,9 +22,13 @@ with tempfile.TemporaryDirectory() as base:
  env=os.environ.copy();env["CW_DATA_DIR"]=base;env["CW_ADDR"]="127.0.0.1:3000"
  p=start(env)
  try:
-  r=subprocess.run([godot,"--headless","--path",str(client),"--script","res://auth_smoke.gd"],capture_output=True,text=True,timeout=100)
+  try:
+   r=subprocess.run([godot,"--headless","--path",str(client),"--script","res://auth_smoke.gd"],capture_output=True,text=True,timeout=100)
+  except subprocess.TimeoutExpired as ex:
+   print(ex.stdout,ex.stderr,flush=True)
+   raise
   print(r.stdout,r.stderr)
-  assert r.returncode==0 and "CW_P07_UI_EXPLORATION_OK" in r.stdout and "SCRIPT ERROR" not in r.stderr
+  assert r.returncode==0 and "CW_P07_UI_EXPLORATION_OK" in r.stdout and "SCRIPT ERROR" not in r.stderr and "CW_ASSET_MISSING" not in r.stderr
  finally:stop(p)
  # Assert file persisted no plaintext or token, then authenticate after a new process.
  b=(pathlib.Path(base)/"accounts-v1.json").read_text()

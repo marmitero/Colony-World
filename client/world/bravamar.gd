@@ -92,7 +92,24 @@ func _ready()->void:
 		elif p["kind"]=="building" and p.has("service") and not String(p["service"]).begins_with("home"):
 			add_marker(p["label"],model.position+Vector3(0,6.5,0),Color("#e0e5c8"),22)
 	for e in layout["exits"]:
-		add_marker("↗ "+e["label"]+" · "+e["level"],Vector3(e["x"],2.6,e["z"]),Color("#d4e8b4"),32)
+		if e["id"]=="ferrugem":
+			add_marker("🔒 "+e["label"]+" · "+e["level"]+" · futuro",Vector3(e["x"],2.6,e["z"]),Color("#b6b6b6"),25)
+		else:
+			var gate:=Vector3(e["x"],0,e["z"])
+			add_marker("↗ "+e["label"]+" · "+e["level"]+"\nATRAVESSE OU PRESSIONE E",gate+Vector3(0,3.1,0),Color("#fbe6a5"),32)
+			if map_id=="bravamar":
+				place({"asset":"arch","kind":"portal","x":gate.x,"y":0,"z":gate.z,"rotation":90,"scale":1.0})
+			var ring:=MeshInstance3D.new()
+			var mesh:=TorusMesh.new()
+			mesh.inner_radius=1.65
+			mesh.outer_radius=1.86
+			ring.mesh=mesh
+			var glow:=StandardMaterial3D.new()
+			glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			glow.albedo_color=Color("#e4c77a")
+			ring.material_override=glow
+			ring.position=gate+Vector3(0,.12,0)
+			add_child(ring)
 	if map_id=="bravamar":
 		add_marker("ARENA  ·  PvP futuro",Vector3(0,2.8,-1),Color("#ffd0a1"),34)
 		add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
@@ -128,8 +145,8 @@ func _ready()->void:
 	camera=Camera3D.new()
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.near=.08
-	camera.current=true
 	add_child(camera)
+	camera.make_current()
 	set_camera_mode(camera_mode)
 	print("CW_P05_WORLD_READY placements=",instances," npc=",anchors.size()," exits=",layout["exits"].size())
 
@@ -161,8 +178,13 @@ func place(p:Dictionary)->Node3D:
 	var path:="res://world/assets/"+id+".glb"
 	if map_id=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+id+".glb"
-	var scene:=load(path) as PackedScene
-	var node:=scene.instantiate() as Node3D
+	var scene:=load(path) as PackedScene if ResourceLoader.exists(path) else null
+	var node:Node3D
+	if scene==null:
+		push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
+		node=Node3D.new()
+	else:
+		node=scene.instantiate() as Node3D
 	add_child(node)
 	node.position=Vector3(p["x"],p["y"],p["z"])
 	node.rotation_degrees.y=p["rotation"]
@@ -289,7 +311,12 @@ func _input(event:InputEvent)->void:
 					var t:=-ray.y/dir.y
 					var point:=ray+dir*t
 					var dest:=Vector2(point.x,point.z)
-					if t>0 and player.walkable(dest):player.target=dest
+					if t>0:
+						# Click beyond the open gate approaches its trigger, not the void.
+						for e in layout["exits"]:
+							if e["id"]!="ferrugem" and absf(dest.y-float(e["z"]))<=4 and ((map_id=="bravamar" and dest.x<=float(e["x"])) or (map_id=="bosque" and dest.x>=float(e["x"]))):
+								dest=Vector2(e["x"],e["z"])
+						if player.walkable(dest):player.target=dest
 		update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_F5:
@@ -340,3 +367,9 @@ func near_portal()->String:
 		if player.authority.distance_to(Vector2(e["x"],e["z"]))<=3.0:
 			return e["id"]
 	return ""
+
+
+func portal_distance(id:String)->float:
+	for e in layout["exits"]:
+		if e["id"]==id:return player.authority.distance_to(Vector2(e["x"],e["z"]))
+	return INF

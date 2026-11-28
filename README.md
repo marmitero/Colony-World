@@ -73,4 +73,4 @@ P0.4 aprovada. P0.5 aprovada pelo usuário em 28/11/2026: [relatório](docs/p0/P
 
 ## P0.7 — Bosque do Orvalho
 
-Primeiro mapa de exploração non-PvP (níveis 1–5), acessível pela saída oeste de Bravamar (E ao se aproximar). Quatro espécies, quatro famílias de recursos, moinho e trilhas. [Relatório e roteiro de testes](docs/p0/P0.7.md). Entregue para aprovação.
+Primeiro mapa de exploração non-PvP (níveis 1–5), acessível atravessando o portão dourado na saída oeste de Bravamar (ou E ao se aproximar). Quatro espécies, quatro famílias de recursos, moinho e trilhas. [Relatório e roteiro de testes](docs/p0/P0.7.md). Entregue para aprovação.

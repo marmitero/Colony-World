@@ -21,6 +21,7 @@ var sent:=0
 var received:=0
 signal state_changed
 signal session_lost
+signal map_changed(state:Dictionary)
 
 func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	world=w
@@ -133,6 +134,10 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var data:Variant=JSON.parse_string(body.get_string_from_utf8())
 	if not data is Dictionary or data.get("character_id")!=character.get("id"):
 		online=false;state_changed.emit();return
+	if data.get("map","bravamar")!=world.map_id:
+		set_physics_process(false)
+		map_changed.emit(data)
+		return
 	received+=1
 	authority=Vector2(data["x"],data["z"])
 	zone=data.get("zone","safe")

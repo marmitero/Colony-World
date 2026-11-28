@@ -64,9 +64,9 @@ try {
         if (-not $ready) { throw "Servidor nao respondeu. Verifique build\server.err.log e a porta 3000." }
     }
     Write-Host "Servidor local conectado. Preparando cliente..."
-    $import = Start-Process -FilePath $godot -ArgumentList @("--headless", "--editor", "--import", "--path", ('"{0}"' -f $client)) -Wait -PassThru -WindowStyle Hidden
-    if ($import.ExitCode -ne 0) { throw "Falha ao importar o cliente Godot." }
-    $game = Start-Process -FilePath $godot -ArgumentList @("--path", ('"{0}"' -f $client)) -Wait -PassThru
+    $import = Start-Process -FilePath $godot -ArgumentList @("--headless", "--editor", "--import", "--path", ('"{0}"' -f $client)) -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $build "godot-import.out.log") -RedirectStandardError (Join-Path $build "godot-import.err.log")
+    if ($import.ExitCode -ne 0) { throw "Falha ao importar o cliente Godot. Confira build\godot-import.err.log." }
+    $game = Start-Process -FilePath $godot -ArgumentList @("--path", ('"{0}"' -f $client), "--log-file", ('"{0}"' -f (Join-Path $build "godot-game.log"))) -Wait -PassThru
     if ($game.ExitCode -ne 0) { throw "Cliente finalizado com erro: $($game.ExitCode)" }
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red

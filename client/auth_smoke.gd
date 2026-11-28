@@ -71,7 +71,7 @@ func run() -> void:
 	app.set_camera_preference(0)
 	if not is_instance_valid(world) or world.village.anchors.size()!=12 or world.village.layout["exits"].size()!=2:
 		fail("world anchors and exits");return
-	if world.village.instances!=world.village.layout["placements"].size() or world.village.collision_count!=126:
+	if world.village.instances!=world.village.layout["placements"].size()+1 or world.village.collision_count!=126:
 		fail("world instances");return
 	world.village.set_focus(Vector3(0,0,-1),24)
 	var wheel:=InputEventMouseButton.new()
@@ -186,7 +186,7 @@ func run() -> void:
 	if player.interaction_locked:
 		fail("journal release");return
 	# Cross town on confirmed movement ticks and use both portal directions.
-	for waypoint in [Vector2(0,-8),Vector2(-31,-4),Vector2(-44,-3)]:
+	for waypoint in [Vector2(0,-8),Vector2(-31,-4),Vector2(-42.8,-3)]:
 		for i in range(100):
 			if player.authority.distance_to(waypoint)<.55:break
 			player.test_direction=(waypoint-player.authority).normalized()
@@ -194,9 +194,10 @@ func run() -> void:
 		player.test_direction=Vector2.ZERO
 		if player.authority.distance_to(waypoint)>1:
 			fail("route "+str(player.authority));return
-	if world.village.near_portal()!="bosque":
+	if world.village.portal_distance("bosque")>4.1:
 		fail("west gate");return
-	world.travel("bosque")
+	# Move through the highlighted portal without using E.
+	player.test_direction=Vector2(-1,0)
 	for i in range(100):
 		await create_timer(.1).timeout
 		if is_instance_valid(app.world_preview) and app.world_preview.village.map_id=="bosque":break
@@ -204,20 +205,33 @@ func run() -> void:
 	if not is_instance_valid(world) or world.village.map_id!="bosque":
 		fail("enter forest");return
 	player=world.village.player
+	if not world.village.camera.is_current() or world.village.instances!=334 or world.village.collision_count!=156:
+		fail("destination scene/camera");return
+	var before:Vector2=player.authority
+	player.test_direction=Vector2(-1,0)
+	await create_timer(1.5).timeout
+	player.test_direction=Vector2.ZERO
+	await create_timer(.25).timeout
+	if player.authority.x>=before.x-3:
+		fail("forest inward traversal");return
 	if player.zone!="safe" or world.village.anchors.size()!=0 or player.walkable(Vector2(-22.5,22)) or player.walkable(Vector2(0,46)):
 		fail("forest bounds");return
 	world.village.set_camera_mode(1)
 	world.village.set_camera_mode(2)
 	world.village.set_camera_mode(0)
-	for i in range(40):
-		if world.village.near_portal()=="bravamar":break
+	for i in range(100):
+		if player.authority.x>=40.15:break
 		player.test_direction=Vector2(1,0)
 		await create_timer(.1).timeout
 	player.test_direction=Vector2.ZERO
-	await create_timer(.25).timeout
-	if world.village.near_portal()!="bravamar":
+	await create_timer(.2).timeout
+	if not is_instance_valid(world) or world.travel_pending or world.village.near_portal()!="bravamar":
 		fail("forest gate");return
-	world.travel("bravamar")
+	# Return uses the explicit E action.
+	var return_key:=InputEventKey.new()
+	return_key.keycode=KEY_E
+	return_key.pressed=true
+	Input.parse_input_event(return_key)
 	for i in range(100):
 		await create_timer(.1).timeout
 		if is_instance_valid(app.world_preview) and app.world_preview.village.map_id=="bravamar":break
