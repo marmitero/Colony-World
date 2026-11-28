@@ -5,6 +5,22 @@ var app:Control
 var status:Label
 var zone_label:Label
 var region_title:Label
+var character_label:Label
+var hp_bar:ProgressBar
+var xp_bar:ProgressBar
+var hp_text:Label
+var xp_text:Label
+var target_text:Label
+var combat_feedback:Label
+var basic_button:Button
+var cut_button:Button
+var respawn_button:Button
+var attribute_panel:PanelContainer
+var attribute_values:Dictionary={}
+var attribute_buttons:Dictionary={}
+var attribute_summary:Label
+var last_kill:=0
+var last_hurt:=0
 var camera_choice:OptionButton
 var settings_panel:PanelContainer
 var control_hint:Label
@@ -57,7 +73,22 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	row.add_child(titlebox)
 	region_title=app.label("",22,Color("#ead2a3"))
 	titlebox.add_child(region_title)
-	titlebox.add_child(app.label(String(character.get("name"))+"  •  Nível "+str(character.get("level"))+"  •  "+str(character.get("gold"))+" G",14))
+	character_label=app.label(String(character.get("name"))+"  •  Nível "+str(character.get("level"))+"  •  "+str(character.get("gold"))+" G",14)
+	titlebox.add_child(character_label)
+	hp_text=app.label("",14,Color("#f0b0a2"))
+	titlebox.add_child(hp_text)
+	hp_bar=ProgressBar.new()
+	hp_bar.custom_minimum_size=Vector2(220,9)
+	hp_bar.show_percentage=false
+	hp_bar.add_theme_stylebox_override("fill",bar_style(Color("#b44142")))
+	titlebox.add_child(hp_bar)
+	xp_text=app.label("",13,Color("#e5ca85"))
+	titlebox.add_child(xp_text)
+	xp_bar=ProgressBar.new()
+	xp_bar.custom_minimum_size=Vector2(220,7)
+	xp_bar.show_percentage=false
+	xp_bar.add_theme_stylebox_override("fill",bar_style(Color("#c4a353")))
+	titlebox.add_child(xp_bar)
 	zone_label=app.label("Zona segura",14,Color("#a8d89b"))
 	titlebox.add_child(zone_label)
 	quest_label=app.label("Carregando missão…",14,Color("#ffdb80"))
@@ -94,6 +125,26 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	journal.pressed.connect(toggle_journal)
 	prompt_label=app.label("",14,Color("#ffdb80"))
 	box.add_child(prompt_label)
+	var combat_row:=HBoxContainer.new()
+	box.add_child(combat_row)
+	target_text=app.label("Sem alvo",14,Color("#f2dfa0"))
+	target_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	combat_row.add_child(target_text)
+	basic_button=app.button("Ataque (F)")
+	basic_button.pressed.connect(func():attack("basic"))
+	combat_row.add_child(basic_button)
+	cut_button=app.button("Corte (1)")
+	cut_button.pressed.connect(func():attack("cut"))
+	combat_row.add_child(cut_button)
+	var attrs:Button=app.button("Atributos (C)")
+	attrs.pressed.connect(toggle_attributes)
+	combat_row.add_child(attrs)
+	respawn_button=app.button("Renascer")
+	respawn_button.pressed.connect(func():village.player.action("/v1/world/respawn",{}))
+	combat_row.add_child(respawn_button)
+	respawn_button.hide()
+	combat_feedback=app.label("",14,Color("#ecd4a0"))
+	box.add_child(combat_feedback)
 	village.player.state_changed.connect(update_status)
 	village.player.session_lost.connect(app.close_world_preview)
 	var marker:Button=app.button("Rótulos")
@@ -118,6 +169,10 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	village.camera_mode_changed.connect(on_camera_mode)
 	on_camera_mode(village.camera_mode)
 	build_quest_ui(style)
+	build_attributes(style)
+	village.attack_requested.connect(attack)
+	village.target_changed.connect(update_combat)
+	village.player.action_feedback.connect(func(message):combat_feedback.text=message)
 	village.npc_requested.connect(interact)
 	quest_http=HTTPRequest.new()
 	quest_http.timeout=6
@@ -130,6 +185,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 func update_status()->void:
 	region_title.text="BOSQUE DO ORVALHO  /  NÍVEL 1–5" if village.map_id=="bosque" else "BRAVAMAR  /  VILA INICIAL"
 	zone_label.text="Bosque • Não PvP" if village.map_id=="bosque" else "Arena • PvP aguardando implementação" if village.player.zone=="arena_future" else "Zona segura"
+	update_combat()
 	status.text="Servidor conectado" if village.player.online else "Conexão interrompida • volte ao salão"
 	if talk_button!=null:
 		var id:String=village.nearest_npc()
@@ -190,12 +246,15 @@ func _input(event:InputEvent)->void:
 		if event.keycode==KEY_ESCAPE and village.dialog_open and not quest_busy:
 			close_dialog()
 			get_viewport().set_input_as_handled()
-		elif event.keycode==KEY_J and not village.dialog_open:
+		elif event.keycode==KEY_C and not village.dialog_open:
+			toggle_attributes()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_J and not village.dialog_open and not attribute_panel.visible:
 			toggle_journal()
 			get_viewport().set_input_as_handled()
 
 func toggle_journal()->void:
-	if village.dialog_open:return
+	if village.dialog_open or attribute_panel.visible:return
 	village.release_mouse()
 	journal_panel.visible=not journal_panel.visible
 	village.player.interaction_locked=journal_panel.visible
@@ -203,7 +262,7 @@ func toggle_journal()->void:
 	village.enabled=not journal_panel.visible
 
 func interact(id:String,action:String="talk")->void:
-	if quest_busy or id=="" or journal_panel.visible:return
+	if quest_busy or id=="" or journal_panel.visible or attribute_panel.visible or village.player.dead:return
 	active_npc=id
 	village.release_mouse()
 	village.dialog_open=true
@@ -269,3 +328,96 @@ func close_dialog()->void:
 	village.dialog_open=false
 	village.player.interaction_locked=false
 	update_status()
+
+func bar_style(c:Color)->StyleBoxFlat:
+	var box:=StyleBoxFlat.new()
+	box.bg_color=c
+	box.set_corner_radius_all(3)
+	return box
+
+func build_attributes(style:StyleBoxFlat)->void:
+	attribute_panel=PanelContainer.new()
+	attribute_panel.add_theme_stylebox_override("panel",style)
+	add_child(attribute_panel)
+	attribute_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	attribute_panel.offset_left=-270
+	attribute_panel.offset_right=270
+	attribute_panel.offset_top=-175
+	var box:=VBoxContainer.new()
+	box.add_theme_constant_override("separation",7)
+	attribute_panel.add_child(box)
+	box.add_child(app.label("ATRIBUTOS  /  CAÇADOR",22,Color("#ead2a3")))
+	attribute_summary=app.label("",15)
+	box.add_child(attribute_summary)
+	var names:Dictionary={"strength":"FOR · Força / dano físico","agility":"AGI · Agilidade / crítico","intelligence":"INT · Inteligência / magia futura","vitality":"VIT · Vitalidade / vida e defesa","spirit":"ESP · Espírito / mana e resistência"}
+	for key in names:
+		var row:=HBoxContainer.new()
+		box.add_child(row)
+		var title:Label=app.label(names[key],14)
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		var val:Label=app.label("10",15,Color("#a8d89b"))
+		row.add_child(val)
+		attribute_values[key]=val
+		var plus:Button=app.button("+")
+		plus.pressed.connect(func():village.player.action("/v1/world/attributes",{"attribute":key}))
+		row.add_child(plus)
+		attribute_buttons[key]=plus
+	var close:Button=app.button("Fechar (C)")
+	close.pressed.connect(toggle_attributes)
+	box.add_child(close)
+	attribute_panel.hide()
+
+func toggle_attributes()->void:
+	if village.dialog_open or journal_panel.visible:return
+	village.release_mouse()
+	attribute_panel.visible=not attribute_panel.visible
+	village.enabled=not attribute_panel.visible
+	village.player.interaction_locked=attribute_panel.visible
+	update_combat()
+
+func attack(kind:String)->void:
+	if village.dialog_open or journal_panel.visible or attribute_panel.visible or village.player.dead:return
+	if village.selected_mob=="":village.select_nearest()
+	if village.selected_mob=="":
+		combat_feedback.text="Selecione uma criatura com Tab ou clique."
+		return
+	village.player.action("/v1/world/attack",{"target":village.selected_mob,"kind":kind})
+
+func update_combat()->void:
+	if target_text==null or attribute_panel==null or village.combat.is_empty():return
+	var data:Dictionary=village.combat
+	village.selected["level"]=data["level"]
+	village.selected["progression"]={"xp":data["xp"],"points":data["points"],"attributes":data["attributes"]}
+	character_label.text=String(village.selected.get("name"))+"  •  Nível "+str(int(data["level"]))+"  •  "+str(village.selected.get("gold"))+" G"
+	hp_text.text="Vida %d/%d   •   Energia %d   •   Mana %d" % [data["hp"],data["max_hp"],data["energy"],data["mana"]]
+	hp_bar.max_value=data["max_hp"]
+	hp_bar.value=data["hp"]
+	xp_text.text="XP %d/%d  •  Pontos livres: %d" % [data["xp"],data["xp_next"],data["points"]]
+	xp_bar.max_value=maxi(1,int(data["xp_next"]))
+	xp_bar.value=data["xp"]
+	var id:String=village.selected_mob
+	var in_range:=false
+	if village.mob_states.has(id):
+		var m:Dictionary=village.mob_states[id]
+		var d:float=village.player.authority.distance_to(Vector2(m["x"],m["z"]))
+		target_text.text="%s · %d/%d HP · %.1fm" % [m["name"],m["hp"],m["max_hp"],d]
+		in_range=d<=2.1 and int(m["hp"])>0
+	else:target_text.text="Tab / clique: selecionar criatura"
+	basic_button.disabled=village.map_id!="bosque" or data["dead"] or not in_range or int(data.get("basic_cd_ms",0))>0
+	cut_button.disabled=basic_button.disabled or int(data["energy"])<12 or int(data.get("cut_cd_ms",0))>0
+	cut_button.text="Corte %.1fs" % (float(data.get("cut_cd_ms",0))/1000.0) if int(data.get("cut_cd_ms",0))>0 else "Corte (1)"
+	respawn_button.visible=data["dead"]
+	respawn_button.disabled=int(data.get("respawn_ms",0))>0
+	respawn_button.text="Renascer %.1fs" % (float(data.get("respawn_ms",0))/1000.0) if respawn_button.disabled else "Renascer"
+	if data["dead"]:combat_feedback.text="Você foi derrotado. Aguarde 3 segundos e renasça em Bravamar."
+	elif int(data["kill_event"])!=last_kill:
+		combat_feedback.text="+%d XP de Caçador" % data["reward"]
+	elif int(data["hurt_event"])!=last_hurt:
+		combat_feedback.text="Você recebeu %d de dano." % data["damage"]
+	last_kill=data["kill_event"]
+	last_hurt=data["hurt_event"]
+	attribute_summary.text="Nível %d  •  %d pontos livres  •  ATQ %d  •  DEF %d\nCrítico %.1f%%  •  Vida máxima %d" % [data["level"],data["points"],data["attack"],data["armor"],100*float(data["crit"]),data["max_hp"]]
+	for key in attribute_values:
+		attribute_values[key].text=str(int(data["attributes"][key]))
+		attribute_buttons[key].disabled=int(data["points"])<=0 or int(data["attributes"][key])>=120 or data["dead"]

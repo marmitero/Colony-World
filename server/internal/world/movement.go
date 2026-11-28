@@ -189,3 +189,12 @@ func (s *Service) Walkable(x, z float64) bool {
 	}
 	return s.geom.Walkable(x, z)
 }
+
+// Defeat recovery is not regional travel.
+func (s *Service) Respawn(id string) Position {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := s.initial(id)
+	s.states[id] = v
+	return v.Position
+}

@@ -1,0 +1,343 @@
+package world
+
+import (
+	"colony.world/server/internal/auth"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"math"
+	"math/rand/v2"
+	"time"
+)
+
+//go:embed mobs.json
+var mobData []byte
+var ErrCombat = errors.New("combat action unavailable")
+
+type Spawn struct {
+	ID      string  `json:"id"`
+	Species string  `json:"species"`
+	Name    string  `json:"name"`
+	Level   int     `json:"level"`
+	X       float64 `json:"x"`
+	Z       float64 `json:"z"`
+}
+type Mob struct {
+	Spawn
+	HP                 int    `json:"hp"`
+	MaxHP              int    `json:"max_hp"`
+	State              string `json:"state"`
+	Event              int    `json:"event"`
+	Hit                int    `json:"hit"`
+	homeX, homeZ       float64
+	aggro              bool
+	nextAttack, deadAt time.Time
+}
+type CombatView struct {
+	Level       int             `json:"level"`
+	XP          int             `json:"xp"`
+	XPNext      int             `json:"xp_next"`
+	Points      int             `json:"points"`
+	Attributes  auth.Attributes `json:"attributes"`
+	HP          int             `json:"hp"`
+	MaxHP       int             `json:"max_hp"`
+	Mana        int             `json:"mana"`
+	Energy      int             `json:"energy"`
+	Attack      int             `json:"attack"`
+	Armor       int             `json:"armor"`
+	Crit        float64         `json:"crit"`
+	Dead        bool            `json:"dead"`
+	AttackEvent int             `json:"attack_event"`
+	HurtEvent   int             `json:"hurt_event"`
+	Damage      int             `json:"damage"`
+	KillEvent   int             `json:"kill_event"`
+	Reward      int             `json:"reward"`
+	Mobs        []Mob           `json:"mobs"`
+	BasicCD     int64           `json:"basic_cd_ms"`
+	CutCD       int64           `json:"cut_cd_ms"`
+	RespawnMS   int64           `json:"respawn_ms"`
+}
+type Snapshot struct {
+	Position
+	Combat CombatView `json:"combat"`
+}
+type encounter struct {
+	mobs                                              []Mob
+	hp                                                float64
+	maxHP                                             int
+	energy                                            float64
+	last, lastFight, nextAttack, nextSkill, deadAt    time.Time
+	attackEvent, hurtEvent, damage, killEvent, reward int
+}
+type Combat struct {
+	movement *Service
+	spawns   []Spawn
+	players  map[string]*encounter
+	now      func() time.Time
+}
+
+// Calls serialized by transport world mutex; instances deliberately private until P0.12.
+func NewCombat(m *Service) *Combat {
+	var list []Spawn
+	if e := json.Unmarshal(mobData, &list); e != nil {
+		panic(e)
+	}
+	return &Combat{movement: m, spawns: list, players: map[string]*encounter{}, now: time.Now}
+}
+func mobHP(s Spawn) int {
+	n := float64(s.Level)
+	factor := 1.0
+	if s.Species == "bee" {
+		factor = .65
+	}
+	if s.Species == "pig" {
+		factor = 1.5
+	}
+	return int(math.Round((120 + 25*n + 1.7*n*n) * factor))
+}
+func (c *Combat) get(ch auth.Character) *encounter {
+	e := c.players[ch.ID]
+	if e == nil {
+		e = &encounter{hp: float64(ch.MaxHP()), maxHP: ch.MaxHP(), energy: 100, last: c.now()}
+		for _, s := range c.spawns {
+			hp := mobHP(s)
+			e.mobs = append(e.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z})
+		}
+		c.players[ch.ID] = e
+	}
+	if ch.MaxHP() != e.maxHP {
+		e.hp = math.Min(float64(ch.MaxHP()), e.hp+float64(ch.MaxHP()-e.maxHP))
+		e.maxHP = ch.MaxHP()
+	}
+	return e
+}
+func distance(x, z, a, b float64) float64 { return math.Hypot(x-a, z-b) }
+func damage(raw, def float64, level int, crit bool) int {
+	m := math.Min(.65, def/(def+100+4*float64(level)))
+	if crit {
+		raw *= 1.5
+	}
+	return max(1, int(math.Round(raw*(1-m))))
+}
+func (c *Combat) clear(x, z, a, b float64) bool {
+	n := max(1, int(math.Ceil(distance(x, z, a, b)/.3)))
+	for i := 1; i < n; i++ {
+		f := float64(i) / float64(n)
+		if !c.movement.Walkable(x+(a-x)*f, z+(b-z)*f) {
+			return false
+		}
+	}
+	return true
+}
+func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
+	e := c.get(ch)
+	now := c.now()
+	dt := math.Max(0, math.Min(.16, now.Sub(e.last).Seconds()))
+	e.last = now
+	if e.hp <= 0 {
+		return e
+	}
+	e.energy = math.Min(100, e.energy+12*dt)
+	if now.Sub(e.lastFight) > 8*time.Second {
+		e.hp = math.Min(float64(e.maxHP), e.hp+float64(e.maxHP)*.01*dt)
+	}
+	for i := range e.mobs {
+		m := &e.mobs[i]
+		if m.HP <= 0 {
+			if now.Sub(m.deadAt) >= time.Duration(30+5*m.Level)*time.Second {
+				m.HP = m.MaxHP
+				m.X = m.homeX
+				m.Z = m.homeZ
+				m.State = "idle"
+				m.aggro = false
+				m.Event++
+				m.Hit = 0
+			}
+			continue
+		}
+		d := distance(m.X, m.Z, pos.X, pos.Z)
+		if pos.Map == "bosque" && (m.Species == "slime" || m.Species == "bee") && d < 4.2 && c.clear(m.X, m.Z, pos.X, pos.Z) {
+			m.aggro = true
+		}
+		if m.aggro && (pos.Map != "bosque" || distance(m.homeX, m.homeZ, pos.X, pos.Z) > 12) {
+			m.aggro = false
+			m.State = "return"
+		}
+		if m.aggro {
+			e.lastFight = now
+			if d > 1.65 {
+				m.State = "chase"
+				if d > 0 {
+					step := math.Min(d-1.5, 2.5*dt)
+					x, z := m.X+(pos.X-m.X)/d*step, m.Z+(pos.Z-m.Z)/d*step
+					if c.movement.Walkable(x, z) {
+						m.X = x
+						m.Z = z
+					}
+				}
+			} else if !now.Before(m.nextAttack) && c.clear(m.X, m.Z, pos.X, pos.Z) {
+				raw := 10 + 2.2*float64(m.Level)
+				cd := 2200 * time.Millisecond
+				if m.Species == "bee" {
+					raw *= .8
+					cd = 1650 * time.Millisecond
+				}
+				if m.Species == "pig" {
+					raw *= .85
+				}
+				hit := damage(raw, ch.Defense(), m.Level, false)
+				e.hp = math.Max(0, e.hp-float64(hit))
+				e.hurtEvent++
+				e.damage = hit
+				m.nextAttack = now.Add(cd)
+				m.State = "attack"
+				m.Event++
+				if e.hp <= 0 {
+					e.deadAt = now
+					break
+				}
+			} else if m.State != "attack" || now.Sub(m.nextAttack) > -1700*time.Millisecond {
+				m.State = "idle"
+			}
+		} else if distance(m.X, m.Z, m.homeX, m.homeZ) > .05 {
+			m.State = "return"
+			d := distance(m.X, m.Z, m.homeX, m.homeZ)
+			step := math.Min(d, 3.5*dt)
+			x, z := m.X+(m.homeX-m.X)/d*step, m.Z+(m.homeZ-m.Z)/d*step
+			if c.movement.Walkable(x, z) {
+				m.X = x
+				m.Z = z
+			} else {
+				m.X = m.homeX
+				m.Z = m.homeZ
+			}
+			m.HP = m.MaxHP
+		} else {
+			m.State = "idle"
+			m.HP = m.MaxHP
+		}
+	}
+	return e
+}
+func (c *Combat) view(ch auth.Character, pos Position, e *encounter) Snapshot {
+	p := ch.Progress()
+	now := c.now()
+	respawn := int64(0)
+	if e.hp <= 0 {
+		respawn = max(0, e.deadAt.Add(3*time.Second).Sub(now).Milliseconds())
+	}
+	return Snapshot{pos, CombatView{Level: ch.Level, XP: p.XP, XPNext: auth.XPRequired(ch.Level), Points: p.Points, Attributes: p.Attributes, HP: int(math.Ceil(e.hp)), MaxHP: e.maxHP, Mana: ch.MaxMana(), Energy: int(e.energy), Attack: int(math.Round(ch.SwordPower())), Armor: int(math.Round(ch.Defense())), Crit: ch.CritChance(), Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent, Damage: e.damage, KillEvent: e.killEvent, Reward: e.reward, Mobs: append([]Mob{}, e.mobs...), BasicCD: max(0, e.nextAttack.Sub(now).Milliseconds()), CutCD: max(0, e.nextSkill.Sub(now).Milliseconds()), RespawnMS: respawn}}
+}
+func (c *Combat) State(ch auth.Character) Snapshot {
+	p := c.movement.State(ch.ID)
+	return c.view(ch, p, c.tick(ch, p))
+}
+func (c *Combat) Move(ch auth.Character, in Input) (Snapshot, error) {
+	p := c.movement.State(ch.ID)
+	e := c.tick(ch, p)
+	if e.hp <= 0 {
+		in = Input{}
+	}
+	p, err := c.movement.Move(ch.ID, in)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return c.view(ch, p, e), nil
+}
+func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int) (auth.Character, error)) (Snapshot, error) {
+	pos := c.movement.State(ch.ID)
+	e := c.tick(ch, pos)
+	now := c.now()
+	if e.hp <= 0 || pos.Map != "bosque" || now.Before(e.nextAttack) {
+		return c.view(ch, pos, e), ErrCombat
+	}
+	coef := 1.0
+	switch kind {
+	case "basic":
+	case "cut":
+		if now.Before(e.nextSkill) || e.energy < 12 {
+			return c.view(ch, pos, e), ErrCombat
+		}
+		coef = 1.5
+	default:
+		return c.view(ch, pos, e), ErrCombat
+	}
+	for i := range e.mobs {
+		m := &e.mobs[i]
+		if m.ID != id {
+			continue
+		}
+		if m.HP <= 0 || distance(pos.X, pos.Z, m.X, m.Z) > 2.1 || !c.clear(pos.X, pos.Z, m.X, m.Z) {
+			return c.view(ch, pos, e), ErrCombat
+		}
+		// Initial sword is a server-owned starter item; no client damage or reward values.
+		hasSword := false
+		for _, item := range ch.Inventory {
+			if item.ItemID == "weapon_wood_sword" && item.Quantity > 0 {
+				hasSword = true
+			}
+		}
+		if !hasSword {
+			return c.view(ch, pos, e), ErrCombat
+		}
+		hit := damage(ch.SwordPower()*coef*(.95+.1*rand.Float64()), 4+2*float64(m.Level), ch.Level, rand.Float64() < ch.CritChance())
+		if hit >= m.HP {
+			reward := ch.KillXP(m.Level)
+			if ch.Level >= 50 {
+				reward = 0
+			}
+			next, err := award(m.Level)
+			if err != nil {
+				return c.view(ch, pos, e), err
+			}
+			ch = next
+			e.killEvent++
+			e.reward = reward
+			m.HP = 0
+			m.deadAt = now
+			m.State = "dead"
+			m.aggro = false
+		} else {
+			m.HP -= hit
+			m.aggro = true
+			m.State = "hit"
+		}
+		m.Event++
+		m.Hit = hit
+		e.attackEvent++
+		e.lastFight = now
+		e.nextAttack = now.Add(900 * time.Millisecond)
+		if kind == "cut" {
+			e.energy -= 12
+			e.nextSkill = now.Add(5 * time.Second)
+		}
+		e = c.get(ch)
+		return c.view(ch, pos, e), nil
+	}
+	return c.view(ch, pos, e), ErrCombat
+}
+func (c *Combat) Respawn(ch auth.Character) (Snapshot, error) {
+	e := c.get(ch)
+	now := c.now()
+	if e.hp > 0 || now.Sub(e.deadAt) < 3*time.Second {
+		return c.view(ch, c.movement.State(ch.ID), e), ErrCombat
+	}
+	p := c.movement.Respawn(ch.ID)
+	e.hp = float64(e.maxHP)
+	e.energy = 100
+	e.last = now
+	e.lastFight = time.Time{}
+	e.nextAttack = now
+	e.nextSkill = now
+	for i := range e.mobs {
+		m := &e.mobs[i]
+		if m.HP > 0 {
+			m.X = m.homeX
+			m.Z = m.homeZ
+			m.HP = m.MaxHP
+			m.State = "idle"
+			m.aggro = false
+		}
+	}
+	return c.view(ch, p, e), nil
+}

@@ -18,6 +18,12 @@ var running:=false
 var authority:=Vector2.ZERO
 var zone:="safe"
 var online:=true
+var dead:=false
+var attack_event:=0
+var hurt_event:=0
+var action_until:=0
+var action_clip:=""
+var weapon:Node3D
 var walk_clip:="Idle"
 var sent:=0
 var received:=0
@@ -45,6 +51,20 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	visual=AvatarVisual.create(c.get("appearance",{}))
 	add_child(visual)
 	AvatarVisual.play(visual,"Idle",0)
+	for n in visual.find_children("*","Skeleton3D",true,false):
+		var skeleton:=n as Skeleton3D
+		var bone:=skeleton.find_bone("Weapon.R")
+		if bone<0:bone=skeleton.find_bone("Fist.R")
+		if bone<0:continue
+		var socket:=BoneAttachment3D.new()
+		socket.bone_idx=bone
+		skeleton.add_child(socket)
+		weapon=preload("res://world/combat_assets/wood_sword.glb").instantiate() as Node3D
+		socket.add_child(weapon)
+		var factor:=socket.global_transform.basis.get_scale().length()/sqrt(3.0)
+		weapon.scale=Vector3.ONE/maxf(.001,factor)
+		weapon.hide()
+		break
 	position=Vector3(state["x"],0,state["z"])
 	authority=Vector2(position.x,position.z)
 	zone=state.get("zone","safe")
@@ -87,7 +107,7 @@ func _physics_process(delta:float)->void:
 	if Input.is_physical_key_pressed(KEY_S):d.y+=1
 	if Input.is_physical_key_pressed(KEY_A):d.x-=1
 	if Input.is_physical_key_pressed(KEY_D):d.x+=1
-	if interaction_locked:
+	if interaction_locked or dead or Time.get_ticks_msec()<action_until and action_clip.begins_with("Attack"):
 		desired=Vector2.ZERO
 		target=null
 	elif test_direction!=Vector2.ZERO:
@@ -122,8 +142,19 @@ func _physics_process(delta:float)->void:
 		visual.rotation.y=lerp_angle(visual.rotation.y,atan2(actual.x,actual.y),minf(delta*15,1))
 		walk_clip="Run" if running else "Walk"
 	else:walk_clip="Idle"
-	AvatarVisual.play(visual,walk_clip)
+	if dead:
+		if action_clip!="Death":play_action("Death",300000)
+	elif Time.get_ticks_msec()>=action_until:
+		if is_instance_valid(weapon):weapon.hide()
+		action_clip=""
+		AvatarVisual.play(visual,walk_clip)
 	clock+=delta
+	if not busy and queued_path!="":
+		var path:=queued_path
+		var body:=queued_body
+		queued_path=""
+		action(path,body)
+		return
 	if clock>=.1 and not busy:
 		clock=0
 		send()
@@ -134,8 +165,29 @@ func send()->void:
 	var err:=http.request("http://127.0.0.1:3000/v1/world/move",headers,HTTPClient.METHOD_POST,body)
 	if err!=OK:busy=false;online=false;state_changed.emit()
 	else:sent+=1
+var request_action:=""
+var queued_path:=""
+var queued_body:Dictionary={}
+signal action_feedback(message:String)
+func action(path:String,body:Dictionary)->void:
+	if not online:return
+	if busy:
+		queued_path=path
+		queued_body=body
+		return
+	request_action=path
+	busy=true
+	var e:=http.request("http://127.0.0.1:3000"+path,PackedStringArray(["Content-Type: application/json","Authorization: Bearer "+token]),HTTPClient.METHOD_POST,JSON.stringify(body))
+	if e!=OK:busy=false;request_action="";action_feedback.emit("Não foi possível enviar a ação.")
 func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteArray)->void:
 	busy=false
+	var action_path:=request_action
+	request_action=""
+	if action_path!="" and code==409:
+		var rejected:Variant=JSON.parse_string(body.get_string_from_utf8())
+		if rejected is Dictionary and rejected.has("state"):world.apply_combat(rejected["state"]["combat"])
+		action_feedback.emit("Ação indisponível: verifique alcance, recarga ou pontos.")
+		return
 	if result!=HTTPRequest.RESULT_SUCCESS or code!=200:
 		online=false
 		state_changed.emit()
@@ -145,13 +197,14 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	if not data is Dictionary or data.get("character_id")!=character.get("id"):
 		online=false;state_changed.emit();return
 	world.map_id=data.get("map","bravamar")
+	world.apply_combat(data.get("combat",{}))
 	received+=1
 	authority=Vector2(data["x"],data["z"])
 	zone=data.get("zone","safe")
 	var local:=Vector2(position.x,position.z)
 	var error:=authority-local
 	# Prediction is visual only; correct from authoritative response, including blocked motion.
-	if error.length()>.6 or desired==Vector2.ZERO:
+	if action_path=="/v1/world/respawn" or error.length()>.6 or desired==Vector2.ZERO:
 		position.x=authority.x
 		position.z=authority.y
 	elif error.length()>.12:
@@ -160,3 +213,35 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 			position.x=correction.x
 			position.z=correction.y
 	state_changed.emit()
+
+func play_action(clip:String,duration:int)->void:
+	action_clip=clip
+	action_until=Time.get_ticks_msec()+duration
+	for a in visual.find_children("*","AnimationPlayer",true,false):
+		var ap:=a as AnimationPlayer
+		if ap.has_animation(clip):
+			ap.get_animation(clip).loop_mode=Animation.LOOP_NONE
+			ap.play(clip,.05)
+
+func apply_combat(data:Dictionary)->void:
+	var was_dead:=dead
+	dead=data.get("dead",false)
+	if dead and not was_dead:
+		play_action("Death",300000)
+		if is_instance_valid(weapon):weapon.hide()
+	elif was_dead and not dead:
+		action_clip=""
+		action_until=0
+		if is_instance_valid(weapon):weapon.hide()
+		AvatarVisual.play(visual,"Idle")
+	if not dead and int(data.get("attack_event",0))!=attack_event:
+		attack_event=data["attack_event"]
+		play_action("Attack" if attack_event%2 else "Attack2",650)
+		if is_instance_valid(weapon):weapon.show()
+		if world.mob_states.has(world.selected_mob):
+			var m:Dictionary=world.mob_states[world.selected_mob]
+			var d:=Vector2(m["x"],m["z"])-authority
+			if d.length()>.1:visual.rotation.y=atan2(d.x,d.y)
+	elif not dead and int(data.get("hurt_event",0))!=hurt_event and Time.get_ticks_msec()>=action_until:
+		play_action("RecieveHit",350)
+	hurt_event=data.get("hurt_event",0)

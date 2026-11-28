@@ -10,7 +10,7 @@ func wait_for_idle(app: Node) -> bool:
 	return false
 
 func fail(message: String) -> void:
-	push_error("P07_SMOKE_FAIL "+message)
+	push_error("P08_SMOKE_FAIL "+message)
 	quit(1)
 
 func run() -> void:
@@ -90,7 +90,7 @@ func run() -> void:
 	if world.village.azimuth!=angle-15:
 		fail("camera rotate");return
 	var player=world.village.player
-	if not is_instance_valid(player) or not player.walkable(Vector2(0,13.8)) or player.walkable(Vector2(0,50)):
+	if not is_instance_valid(player) or not is_instance_valid(player.weapon) or player.weapon.visible or not player.walkable(Vector2(0,13.8)) or player.walkable(Vector2(0,50)):
 		fail("collision geometry");return
 	var initial:Vector2=player.authority
 	player.test_direction=Vector2(0,-1)
@@ -212,11 +212,47 @@ func run() -> void:
 				world.village.set_camera_mode(mode)
 				await process_frame
 				if not original_camera.is_current():fail("camera");return
+	# Re-enter the forest, defeat three real mobs, and allocate a point via UI.
+	for waypoint in [Vector2(-60,-3),Vector2(-68,5)]:
+		for i in range(100):
+			if player.authority.distance_to(waypoint)<.6:break
+			player.test_direction=(waypoint-player.authority).normalized()
+			await create_timer(.1).timeout
+		player.test_direction=Vector2.ZERO
+		if player.authority.distance_to(waypoint)>1.2:fail("combat approach");return
+	for mob_id in ["creature_004","creature_005","creature_006"]:
+		for i in range(80):
+			var m:Dictionary=world.village.mob_states[mob_id]
+			if int(m["hp"])<=0:break
+			var gap:Vector2=Vector2(float(m["x"]),float(m["z"]))-player.authority
+			if gap.length()>1.95:
+				player.test_direction=gap.normalized()
+				await create_timer(.15).timeout
+			else:
+				player.test_direction=Vector2.ZERO
+				world.village.select_mob(mob_id)
+				world.attack("cut" if i==0 else "basic")
+				await create_timer(.95).timeout
+			if player.dead:fail("unexpected defeat");return
+		player.test_direction=Vector2.ZERO
+		if int(world.village.mob_states[mob_id]["hp"])>0:fail("mob not defeated "+mob_id);return
+	if int(world.village.combat["level"])<2 or int(world.village.combat["points"])<5:
+		fail("level up "+str(world.village.combat));return
+	world.toggle_attributes()
+	if not world.attribute_panel.visible:fail("attributes panel");return
+	world.attribute_buttons["strength"].pressed.emit()
+	for i in range(30):
+		await create_timer(.1).timeout
+		if int(world.village.combat["attributes"]["strength"])==11:break
+	if int(world.village.combat["attributes"]["strength"])!=11 or int(world.village.combat["points"])!=4:
+		fail("attribute allocation");return
+	world.toggle_attributes()
+	print("CW_P08_COMBAT_LEVELUP_OK")
 	print("CW_P07_CONTINUOUS_WORLD_OK")
 	world.village.toggle_markers()
 	app.close_world_preview()
 	await process_frame
-	if not screen.visible or app.world_preview!=null:
+	if not screen.visible or app.world_preview!=null or int(screen.slots[2]["level"])!=2:
 		fail("return to selection");return
 	screen.focus(5)
 	screen.change("delete")
@@ -228,7 +264,7 @@ func run() -> void:
 	app.logout()
 	if not await wait_for_idle(app) or app.session_token!="" or not app.auth_form.visible:
 		fail("logout");return
-	print("CW_P07_UI_EXPLORATION_OK")
+	print("CW_P08_UI_COMBAT_OK")
 	app.sound.stop()
 	app.ambience.stop()
 	app.click_sound.stop()

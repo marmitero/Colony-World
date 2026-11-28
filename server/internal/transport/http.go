@@ -8,10 +8,11 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 const ProtocolVersion = 1
-const Phase = "P0.7"
+const Phase = "P0.8"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -28,11 +29,13 @@ type credentials struct {
 func NewHandler(s *auth.Service) http.Handler {
 	mux := http.NewServeMux()
 	movement := world.New()
+	combat := world.NewCombat(movement)
+	var worldMu sync.Mutex
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, Health{"colony-world", "ok", Phase, ProtocolVersion, "local_file"})
 	})
 	mux.HandleFunc("GET /v1/hello", func(w http.ResponseWriter, r *http.Request) {
-		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "exploration", "gameplay": true})
+		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "combat", "gameplay": true})
 	})
 	mux.HandleFunc("POST /v1/auth/register", func(w http.ResponseWriter, r *http.Request) {
 		var c credentials
@@ -118,7 +121,9 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
-		write(w, 200, movement.State(c.ID))
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		write(w, 200, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/move", func(w http.ResponseWriter, r *http.Request) {
 		c, e := s.Selected(bearer(r))
@@ -130,12 +135,85 @@ func NewHandler(s *auth.Service) http.Handler {
 		if !decode(w, r, &input) {
 			return
 		}
-		pos, e := movement.Move(c.ID, input)
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e = s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		pos, e := combat.Move(c, input)
 		if e != nil {
 			write(w, 400, map[string]string{"error": "invalid_movement"})
 			return
 		}
 		write(w, 200, pos)
+	})
+	mux.HandleFunc("POST /v1/world/attack", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Target string `json:"target"`
+			Kind   string `json:"kind"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		state, e := combat.Attack(c, input.Target, input.Kind, func(level int) (auth.Character, error) { return s.AwardKill(bearer(r), c.ID, level) })
+		if e != nil {
+			if errors.Is(e, world.ErrCombat) {
+				write(w, 409, map[string]any{"error": "combat_unavailable", "state": state})
+				return
+			}
+			authError(w, e)
+			return
+		}
+		write(w, 200, state)
+	})
+	mux.HandleFunc("POST /v1/world/attributes", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Attribute string `json:"attribute"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		if combat.State(c).Combat.Dead {
+			write(w, 409, map[string]string{"error": "combat_unavailable"})
+			return
+		}
+		c, e = s.Allocate(bearer(r), c.ID, input.Attribute)
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		write(w, 200, combat.State(c))
+	})
+	mux.HandleFunc("POST /v1/world/respawn", func(w http.ResponseWriter, r *http.Request) {
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		state, e := combat.Respawn(c)
+		if e != nil {
+			write(w, 409, map[string]string{"error": "combat_unavailable"})
+			return
+		}
+		write(w, 200, state)
 	})
 	mux.HandleFunc("POST /v1/world/travel", func(w http.ResponseWriter, r *http.Request) {
 		write(w, 410, map[string]string{"error": "walk_between_regions"})
@@ -228,6 +306,8 @@ func authError(w http.ResponseWriter, err error) {
 		status, code = 404, "character_missing"
 	case errors.Is(err, auth.ErrDeletionPending):
 		status, code = 409, "deletion_pending"
+	case errors.Is(err, auth.ErrAttribute):
+		status, code = 409, "attribute_unavailable"
 	case errors.Is(err, auth.ErrTutorialAction):
 		status, code = 409, "invalid_tutorial_action"
 	case errors.Is(err, auth.ErrLimited):

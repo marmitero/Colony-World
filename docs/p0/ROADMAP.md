@@ -10,8 +10,8 @@ P00 aprovada em 27/11/2026. Cada etapa exige código, teste, registro e aprovaç
 | P0.4 ✅ aprovada | Vila Bravamar: direção artística original, NPCs e arena delimitada |
 | P0.5 ✅ aprovada | Avatar, câmera e movimento; validação de estado |
 | P0.6 ✅ aprovada | NPCs, diálogo e tutorial |
-| P0.7 ⏳ entregue | Bosque do Orvalho; mundo contínuo, novos inimigos e recursos |
-| P0.8 | Combate, XP e atributos; regras autoritativas |
+| P0.7 ✅ aprovada | Bosque do Orvalho; mundo contínuo, novos inimigos e recursos |
+| P0.8 ⏳ entregue | Combate, XP e atributos; regras autoritativas |
 | P0.9 | Inventário, equipamentos e consumíveis |
 | P0.10 | Coleta, ferramentas iniciais, nós e respawn |
 | P0.11 | Desfiladeiro Ferrugem |

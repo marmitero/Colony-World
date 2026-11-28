@@ -220,7 +220,7 @@ func refresh()->void:
 		if c is Dictionary:
 			if c.has("delete_at"):suffix=" • Pendente"
 			elif c.get("id")==selected_id:suffix=" • Selecionado"
-		slot_buttons[i].text="%02d  %s%s%s"%[i+1,"▸ " if focus_slot==i+1 else "",c.get("name")+"  ·  Nv. 1" if c is Dictionary else "Vazio",suffix]
+		slot_buttons[i].text="%02d  %s%s%s"%[i+1,"▸ " if focus_slot==i+1 else "",c.get("name")+"  ·  Nv. "+str(int(c.get("level",1))) if c is Dictionary else "Vazio",suffix]
 	var active:Variant=slots[focus_slot-1]
 	form.visible=active==null or editing
 	name_field.visible=not editing

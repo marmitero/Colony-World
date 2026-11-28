@@ -31,7 +31,7 @@ func TestAPILifecycle(t *testing.T) {
 	}
 	w := call("GET", "/healthz", "", "", 200)
 	var health Health
-	if json.Unmarshal(w.Body.Bytes(), &health) != nil || health.Database != "local_file" || health.Phase != "P0.7" {
+	if json.Unmarshal(w.Body.Bytes(), &health) != nil || health.Database != "local_file" || health.Phase != "P0.8" {
 		t.Fatal(w.Body.String())
 	}
 	call("GET", "/v1/hello", "", "", 200)
@@ -99,6 +99,9 @@ func TestWorldRequiresSelectedCharacter(t *testing.T) {
 	call("POST", "/v1/characters/"+id+"/select", "", login.Token, 200)
 	call("GET", "/v1/world/state", "", login.Token, 200)
 	call("GET", "/v1/world/quests", "", login.Token, 200)
+	call("POST", "/v1/world/attack", `{"target":"creature_004","kind":"basic"}`, login.Token, 409)
+	call("POST", "/v1/world/attributes", `{"attribute":"strength"}`, login.Token, 409)
+	call("POST", "/v1/world/respawn", "{}", login.Token, 409)
 	call("POST", "/v1/world/travel", `{"destination":"bosque"}`, login.Token, 410)
 	call("POST", "/v1/world/interact", `{"npc_id":"maia","action":"accept"}`, login.Token, 409)
 	call("POST", "/v1/world/interact", `{"npc_id":"unknown","action":"talk"}`, login.Token, 404)

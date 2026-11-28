@@ -25,6 +25,16 @@ var markers:Array[Label3D]=[]
 var anchors:Dictionary={}
 var npc_catalog:Dictionary={}
 var npc_markers:Dictionary={}
+var mob_nodes:Dictionary={}
+var mob_markers:Dictionary={}
+var mob_events:Dictionary={}
+var mob_anim_until:Dictionary={}
+var mob_states:Dictionary={}
+var selected_mob:=""
+var target_ring:MeshInstance3D
+var combat:Dictionary={}
+signal attack_requested(kind:String)
+signal target_changed
 var dialog_open:=false
 signal npc_requested(id:String)
 var instances:=0
@@ -87,7 +97,9 @@ func _ready()->void:
 		var model:=place(p)
 		if p["kind"]=="boat":boats.append(model)
 		if p["kind"]=="creature":
+			mob_nodes[p["id"]]=model
 			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,1.6,0),Color("#e5c9a2"),25)
+			mob_markers[p["id"]]=markers[-1]
 			for item in model.find_children("*","AnimationPlayer",true,false):
 				var ap:=item as AnimationPlayer
 				for clip in ap.get_animation_list():
@@ -135,6 +147,7 @@ func _ready()->void:
 		player=Player.new()
 		add_child(player)
 		player.setup(self,selected,state,session_token)
+		apply_combat(state.get("combat",{}))
 		var mark:=Label3D.new()
 		mark.text=String(selected.get("name","Viajante"))
 		mark.font_size=32
@@ -151,6 +164,17 @@ func _ready()->void:
 	add_child(camera)
 	camera.make_current()
 	set_camera_mode(camera_mode)
+	target_ring=MeshInstance3D.new()
+	var ring_mesh:=TorusMesh.new()
+	ring_mesh.inner_radius=.62
+	ring_mesh.outer_radius=.72
+	target_ring.mesh=ring_mesh
+	var ring_mat:=StandardMaterial3D.new()
+	ring_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.albedo_color=Color("#f2c56b")
+	target_ring.material_override=ring_mat
+	add_child(target_ring)
+	target_ring.hide()
 	print("CW_P05_WORLD_READY placements=",instances," npc=",anchors.size()," exits=",layout["exits"].size())
 
 func make_surface(data:Dictionary)->void:
@@ -286,6 +310,23 @@ func _process(delta:float)->void:
 			boats[i].position.y=-.12+sin(elapsed*.8+i)*.08
 			boats[i].rotation.z=sin(elapsed*.7+i)*.025
 	if not enabled:return
+	for id in mob_nodes:
+		var node:Node3D=mob_nodes[id]
+		if mob_states.has(id):
+			var m:Dictionary=mob_states[id]
+			node.position.x=lerpf(node.position.x,float(m["x"]),minf(delta*12,1))
+			node.position.z=lerpf(node.position.z,float(m["z"]),minf(delta*12,1))
+			mob_markers[id].position=node.position+Vector3(0,1.6,0)
+			if m["hp"]<=0 and Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):
+				node.hide()
+				mob_markers[id].hide()
+			elif m["hp"]>0 and Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):
+				mob_clip(node,m["species"],m["state"])
+	if is_instance_valid(target_ring):
+		target_ring.visible=selected_mob!="" and mob_nodes.has(selected_mob)
+		if target_ring.visible:
+			var chosen:Node3D=mob_nodes[selected_mob]
+			target_ring.position=Vector3(chosen.position.x,.08,chosen.position.z)
 	if is_instance_valid(player):
 		focus=focus.lerp(player.position,minf(delta*9,1))
 		update_camera()
@@ -304,6 +345,14 @@ func _input(event:InputEvent)->void:
 			else:release_mouse()
 			return
 		if not event.pressed:return
+		if event.button_index==MOUSE_BUTTON_LEFT and is_instance_valid(player):
+			var area:=get_viewport().get_visible_rect().size
+			if event.position.y>150 and event.position.y<area.y-130:
+				var id:=mob_at_screen(event.position)
+				if id!="":
+					select_mob(id)
+					get_viewport().set_input_as_handled()
+					return
 		if event.button_index==MOUSE_BUTTON_WHEEL_UP:
 			if camera_mode==0:zoom=maxf(12,zoom-2)
 			elif camera_mode==1:third_distance=maxf(2.5,third_distance-.5)
@@ -323,7 +372,14 @@ func _input(event:InputEvent)->void:
 						if player.walkable(dest):player.target=dest
 		update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_F5:
+		if event.keycode==KEY_TAB:
+			select_nearest()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_F or event.keycode==KEY_1:
+			if selected_mob=="":select_nearest()
+			attack_requested.emit("basic" if event.keycode==KEY_F else "cut")
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_F5:
 			set_camera_mode((camera_mode+1)%3)
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_ESCAPE:release_mouse()
@@ -359,3 +415,107 @@ func set_quest_targets(targets:Array)->void:
 		var mark:Label3D=npc_markers[id]
 		mark.text=("! " if id in targets else "")+npc["name"]+" · "+npc["role"]
 		mark.modulate=Color("#ffdb80") if id in targets else Color(npc["color"])
+
+func apply_combat(data:Dictionary)->void:
+	if data.is_empty():return
+	combat=data
+	for m in data["mobs"]:
+		var id:String=m["id"]
+		if not mob_nodes.has(id):continue
+		var node:Node3D=mob_nodes[id]
+		var mark:Label3D=mob_markers[id]
+		var old:Dictionary=mob_states.get(id,{})
+		var was_dead:bool=not old.is_empty() and int(old.get("hp",1))<=0
+		var dead:bool=int(m["hp"])<=0
+		if not dead:
+			node.show()
+			if was_dead:
+				node.rotation.x=0
+				mark.show()
+				node.position.x=m["x"]
+				node.position.z=m["z"]
+		if old.is_empty() or int(m["event"])!=int(mob_events.get(id,-1)):
+			mob_events[id]=m["event"]
+			var action:String=m["state"]
+			if action in ["hit","attack","dead"]:
+				mob_anim_until[id]=Time.get_ticks_msec()+850
+				mob_clip(node,m["species"],action)
+				if action in ["hit","dead"] and int(m["hit"])>0:
+					float_damage(node.position,int(m["hit"]))
+					if action=="dead" and m["species"]=="pig":
+						create_tween().tween_property(node,"rotation:x",PI*.5,.55)
+				if action=="attack" and is_instance_valid(player):
+					var d:=player.position-node.position
+					node.rotation.y=atan2(d.x,d.z)
+		if not old.is_empty() and m["state"] in ["chase","return"]:
+			var d:=Vector2(float(m["x"])-float(old["x"]),float(m["z"])-float(old["z"]))
+			if d.length()>.025:node.rotation.y=atan2(d.x,d.y)
+		mob_states[id]=m
+		mark.text=("%s%s · Nv. %s\n%s/%s" % ["▶ " if id==selected_mob else "",m["name"],m["level"],m["hp"],m["max_hp"]])
+		mark.modulate=Color("#ffd76e") if id==selected_mob else Color("#e5c9a2")
+		if dead and old.is_empty():node.hide();mark.hide()
+		if id==selected_mob and dead:selected_mob=""
+	if is_instance_valid(player):player.apply_combat(data)
+
+func mob_clip(node:Node3D,species:String,action:String)->void:
+	var clips:Dictionary={
+		"slime":{"idle":"Slime_Idle","chase":"Slime_Walk","return":"Slime_Walk","attack":"Slime_Attack","hit":"Slime_Idle","dead":"Slime_Death"},
+		"deer":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_InPlace","hit":"HitRecieve","dead":"Death"},
+		"bee":{"idle":"Flying","chase":"Flying","return":"Flying","attack":"Bite_Front","hit":"Flying","dead":"Death"},
+		"pig":{"idle":"Idle","chase":"Jump","return":"Jump","attack":"Jump","hit":"Idle","dead":"Idle"}}
+	var clip:String=clips[species].get(action,clips[species]["idle"])
+	for a in node.find_children("*","AnimationPlayer",true,false):
+		var ap:=a as AnimationPlayer
+		if ap.has_animation(clip):
+			var once:bool=action in ["attack","hit","dead"]
+			ap.get_animation(clip).loop_mode=Animation.LOOP_NONE if once else Animation.LOOP_LINEAR
+			if ap.current_animation!=clip or (once and not ap.is_playing()):ap.play(clip,.1)
+
+func select_mob(id:String)->void:
+	if mob_states.has(id) and int(mob_states[id]["hp"])>0:
+		selected_mob=id
+		target_changed.emit()
+
+func select_nearest()->void:
+	if map_id!="bosque":return
+	var nearest:=""
+	var best:=14.0
+	for id in mob_states:
+		var m:Dictionary=mob_states[id]
+		if int(m["hp"])<=0:continue
+		var d:float=player.authority.distance_to(Vector2(m["x"],m["z"]))
+		if d<best:best=d;nearest=id
+	selected_mob=nearest
+	target_changed.emit()
+
+func mob_at_screen(point:Vector2)->String:
+	if map_id!="bosque":return ""
+	var best:=40.0
+	var result:=""
+	for id in mob_states:
+		var m:Dictionary=mob_states[id]
+		if int(m["hp"])<=0:continue
+		if player.authority.distance_to(Vector2(m["x"],m["z"]))>14:continue
+		var node:Node3D=mob_nodes[id]
+		var p:=node.position+Vector3(0,.65,0)
+		if camera.is_position_behind(p):continue
+		var d:=camera.unproject_position(p).distance_to(point)
+		if d<best:best=d;result=id
+	return result
+
+
+func float_damage(pos:Vector3,amount:int)->void:
+	var label:=Label3D.new()
+	label.text=str(amount)
+	label.font_size=42
+	label.pixel_size=.009
+	label.modulate=Color("#ffd6a0")
+	label.outline_size=7
+	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test=true
+	label.position=pos+Vector3(0,1.7,0)
+	add_child(label)
+	var tween:=create_tween().set_parallel(true)
+	tween.tween_property(label,"position:y",label.position.y+.8,.75)
+	tween.tween_property(label,"modulate:a",0.0,.75)
+	tween.chain().tween_callback(label.queue_free)

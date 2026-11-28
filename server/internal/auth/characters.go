@@ -33,17 +33,18 @@ type ItemStack struct {
 	Quantity int    `json:"quantity"`
 }
 type Character struct {
-	ID         string            `json:"id"`
-	Slot       int               `json:"slot"`
-	Name       string            `json:"name"`
-	Appearance Appearance        `json:"appearance"`
-	Level      int               `json:"level"`
-	City       string            `json:"city"`
-	Gold       int               `json:"gold"`
-	Inventory  []ItemStack       `json:"inventory"`
-	CreatedAt  time.Time         `json:"created_at"`
-	DeleteAt   *time.Time        `json:"delete_at,omitempty"`
-	Tutorial   *TutorialProgress `json:"tutorial,omitempty"`
+	ID          string            `json:"id"`
+	Slot        int               `json:"slot"`
+	Name        string            `json:"name"`
+	Appearance  Appearance        `json:"appearance"`
+	Level       int               `json:"level"`
+	City        string            `json:"city"`
+	Gold        int               `json:"gold"`
+	Inventory   []ItemStack       `json:"inventory"`
+	CreatedAt   time.Time         `json:"created_at"`
+	DeleteAt    *time.Time        `json:"delete_at,omitempty"`
+	Progression *Progression      `json:"progression,omitempty"`
+	Tutorial    *TutorialProgress `json:"tutorial,omitempty"`
 }
 type Roster struct {
 	Slots      [5]*Character `json:"slots"`
@@ -110,7 +111,7 @@ func (s *Service) loadCharacters() error {
 				continue
 			}
 			key := strings.ToLower(c.Name)
-			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) {
+			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) {
 				return errors.New("invalid character record")
 			}
 			ids[c.ID] = true

@@ -30,3 +30,7 @@ Health/hello phase=P0.7, mode=exploration. Estado e movimento incluem map=bravam
 
 ### Complemento P0.7 — mundo contínuo
 Coordinates in /v1/world/state and /v1/world/move are global and continuous. Bravamar retains its original coordinates; forest local positions are translated by (-95,-3). Region changes at global x=-47.5 only, with no relocation, no scene reload. The legacy /v1/world/travel route now returns HTTP 410 walk_between_regions. The server selects collision geometry from the global coordinate, not from a client-provided region. Region configuration in client/world/regions.json and server/internal/world/regions.json is identical.
+
+
+## P0.8 — combate PvE
+Health/hello phase=P0.8, mode=combat. State and move return previous global position fields plus combat snapshot (level, xp, xp_next, points, attributes, hp/max_hp, mana, energy, attack, armor, crit, dead, event counters, cooldowns and 19 private encounter mobs). POST /v1/world/attack {target,kind:basic|cut}; POST /v1/world/attributes {attribute:strength|agility|intelligence|vitality|spirit}; POST /v1/world/respawn {}. Server owns range, line of sight, cooldown, damage, XP, attribute costs, state and respawn. 409 combat_unavailable or attribute_unavailable; attack rejection includes fresh state. No client-provided harm or reward values. Only forest PvE; no PvP or loot. XP and stats saved atomically in characters-v1.json; encounters/health/position in memory until P0.13. Per-character monsters until multiplayer P0.12. Legacy travel remains 410. Migration 006 prepared.

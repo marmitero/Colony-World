@@ -38,7 +38,7 @@ P0 iniciada após aprovação da P00.
 1. Baixe e extraia o repositório.
 2. Instale **Go 1.24+** uma vez e disponibilize **Godot 4.7.2** (executável na raiz, em tools/godot/GODOT_EXE.exe, no PATH ou variável GODOT_EXE).
 3. Dê duplo clique em `jogar.bat`. Ele compila e inicia o servidor local, importa o projeto Godot, abre o cliente e encerra apenas o servidor que iniciou ao fechar.
-4. Na P0.7, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
+4. Na P0.8, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
 
 Não há downloads automáticos, scripts de instalação nem credenciais versionadas.
 
@@ -73,4 +73,9 @@ P0.4 aprovada. P0.5 aprovada pelo usuário em 28/11/2026: [relatório](docs/p0/P
 
 ## P0.7 — Bosque do Orvalho
 
-Primeiro mapa de exploração non-PvP (níveis 1–5), conectado fisicamente a Bravamar por uma estrada a oeste: basta caminhar, sem portal, carregamento ou teletransporte. As duas regiões são carregadas juntas na entrada inicial no mundo. Quatro espécies, quatro famílias de recursos, moinho e trilhas. [Relatório e roteiro de testes](docs/p0/P0.7.md). Entregue para aprovação.
+Primeiro mapa de exploração non-PvP (níveis 1–5), conectado fisicamente a Bravamar por uma estrada a oeste: basta caminhar, sem portal, carregamento ou teletransporte. As duas regiões são carregadas juntas na entrada inicial no mundo. Quatro espécies, quatro famílias de recursos, moinho e trilhas. [Relatório e roteiro de testes](docs/p0/P0.7.md). Aprovada pelo usuário.
+
+
+## P0.8 — Combate e progressão
+
+Primeiro combate PvE autoritativo no Bosque do Orvalho. Tab/clique seleciona alvo, F usa ataque básico de espada, 1 usa Corte, C abre atributos. HP, energia, mana, XP, nível, pontos e alvos no HUD; derrota e renascimento em Bravamar. XP e atributos persistem por personagem. Mundo contínuo e três câmeras mantidos. [Relatório, balanceamento e roteiro](docs/p0/P0.8.md). Entregue para aprovação.
