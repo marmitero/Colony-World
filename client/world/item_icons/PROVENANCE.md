@@ -1,0 +1,11 @@
+# P0.9 — Ícones
+Atlas PNG 640×384, 15 células 128×128 na ordem de client/world/items.json; Blender 4.3.2 e composição Pillow. Quaternius CC0, arquivos de origem e evidência em assets/source/quaternius; fontes preservadas.
+- Picareta, machado, poção: derivados homologados P00 (Q12/Q03 conforme manifesto P00).
+- Espadas: Q22 Sword.fbx, derivados madeira P0.8 e ferro P0.9, mesmo pivô de empunhadura.
+- Q03: Armor_Leather, Armor_Metal, Potion4_Filled (lodo), Pouch (representação provisória de couro bruto), Gold_Ingots (derivado de cor cera), Bone, Crystal2 (essência), Crystal4 (resina).
+- Q14: Steak (carne), Jar_Large (mel).
+Tintas dos recursos ajustadas para iconografia; modelos fonte intactos, sem novos packs proprietários. Ícones não são novos meshes no mundo. Script tools/p09/render_icons.py e assemble_icons.py permitem reprodução.
+
+Atlas SHA256 0e142aacb2644927e8d39e845da8ba563c63223c890c0c51b990aedafd1eb4ad
+
+Iron sword GLB SHA256 c0bc5f80015eec99dd3dde63a90762a3396c694b925ea93e301f8c7f3b6e418f

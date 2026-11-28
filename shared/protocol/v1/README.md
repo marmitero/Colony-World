@@ -37,3 +37,7 @@ Health/hello phase=P0.8, mode=combat. State and move return previous global posi
 
 ### P0.8 — rotina de combate
 Mob snapshot adds heading radians (world +Z forward) and state=patrol. Client auto-approach uses existing movement directions and issues ordinary attack requests only when in range and cooldown ready. No new command accepting position, damage or rewards. Server mob patrol uses bounded accessible goals and independently validates attacks. Slime interval 1467ms.
+
+
+## P0.9 — inventário
+Health/hello phase=P0.9, mode=inventory. Position/combat snapshots add inventory {items,equipment,gold,weight_g,max_weight_g,slots,max_slots,move_factor,potion_cd_ms}; combat adds loot, loot_gold, loot_lost, heal_event, heal. POST /v1/world/equipment {slot,item} (empty item unequips); POST /v1/world/potion {}; POST /v1/world/buy {npc,item} (one unit, server price and proximity). 409 inventory_unavailable / potion_unavailable. Starter accounts unchanged; absent equipment maps to starter kit if owned. Server owns caps, requirements, stock offers, XP/loot and durable cooldown, atomic roster update. No selling, player market or trading. Migration 007 prepared.

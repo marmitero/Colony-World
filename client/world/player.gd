@@ -24,6 +24,7 @@ var hurt_event:=0
 var action_until:=0
 var action_clip:=""
 var weapon:Node3D
+var iron_weapon:Node3D
 var auto_target:=""
 var auto_first:="basic"
 var auto_status:=""
@@ -75,6 +76,10 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 		var factor:=socket.global_transform.basis.get_scale().length()/sqrt(3.0)
 		weapon.scale=Vector3.ONE/maxf(.001,factor)
 		weapon.hide()
+		iron_weapon=preload("res://world/combat_assets/iron_sword.glb").instantiate() as Node3D
+		socket.add_child(iron_weapon)
+		iron_weapon.scale=weapon.scale
+		iron_weapon.hide()
 		break
 	position=Vector3(state["x"],0,state["z"])
 	authority=Vector2(position.x,position.z)
@@ -124,7 +129,7 @@ func _physics_process(delta:float)->void:
 		if action_clip.begins_with("Attack"):
 			action_until=0
 			action_clip=""
-			if is_instance_valid(weapon):weapon.hide()
+			hide_weapons()
 	if interaction_locked or dead:
 		cancel_auto_attack()
 		desired=Vector2.ZERO
@@ -144,7 +149,7 @@ func _physics_process(delta:float)->void:
 		desired=auto_step()
 	else:desired=Vector2.ZERO
 	running=Input.is_physical_key_pressed(KEY_SHIFT)
-	var speed:=6.0 if running else 4.5
+	var speed:=(6.0 if running else 4.5)*float(world.inventory.get("move_factor",1.0))
 	var prev:=position
 	var step:=desired*speed*delta
 	var p:=Vector2(position.x,position.z)
@@ -166,7 +171,7 @@ func _physics_process(delta:float)->void:
 	if dead:
 		if action_clip!="Death":play_action("Death",300000)
 	elif Time.get_ticks_msec()>=action_until:
-		if is_instance_valid(weapon):weapon.hide()
+		hide_weapons()
 		action_clip=""
 		AvatarVisual.play(visual,walk_clip)
 	clock+=delta
@@ -206,8 +211,11 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	request_action=""
 	if action_path!="" and code==409:
 		var rejected:Variant=JSON.parse_string(body.get_string_from_utf8())
-		if rejected is Dictionary and rejected.has("state"):world.apply_combat(rejected["state"]["combat"])
-		action_feedback.emit("Ação indisponível: verifique alcance, recarga ou pontos.")
+		if rejected is Dictionary and rejected.has("state"):
+			world.inventory=rejected["state"].get("inventory",world.inventory)
+			world.apply_combat(rejected["state"]["combat"])
+		action_feedback.emit("Ação indisponível: confira requisitos, ouro, espaço, vida ou recarga.")
+		state_changed.emit()
 		return
 	if result!=HTTPRequest.RESULT_SUCCESS or code!=200:
 		online=false
@@ -218,6 +226,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	if not data is Dictionary or data.get("character_id")!=character.get("id"):
 		online=false;state_changed.emit();return
 	world.map_id=data.get("map","bravamar")
+	world.inventory=data.get("inventory",world.inventory)
 	world.apply_combat(data.get("combat",{}))
 	received+=1
 	authority=Vector2(data["x"],data["z"])
@@ -234,6 +243,9 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 			position.x=correction.x
 			position.z=correction.y
 	state_changed.emit()
+	if action_path=="/v1/world/equipment":action_feedback.emit("Equipamento atualizado.")
+	elif action_path=="/v1/world/buy":action_feedback.emit("Compra concluída. Item adicionado à bolsa.")
+	elif action_path=="/v1/world/potion":action_feedback.emit("Poção consumida. Vida recuperada.")
 
 func play_action(clip:String,duration:int)->void:
 	action_clip=clip
@@ -250,16 +262,16 @@ func apply_combat(data:Dictionary)->void:
 	if dead:cancel_auto_attack()
 	if dead and not was_dead:
 		play_action("Death",300000)
-		if is_instance_valid(weapon):weapon.hide()
+		hide_weapons()
 	elif was_dead and not dead:
 		action_clip=""
 		action_until=0
-		if is_instance_valid(weapon):weapon.hide()
+		hide_weapons()
 		AvatarVisual.play(visual,"Idle")
 	if not dead and int(data.get("attack_event",0))!=attack_event:
 		attack_event=data["attack_event"]
 		play_action("Attack" if attack_event%2 else "Attack2",650)
-		if is_instance_valid(weapon):weapon.show()
+		show_equipped_weapon()
 		if world.mob_states.has(world.selected_mob):
 			var m:Dictionary=world.mob_states[world.selected_mob]
 			var d:=Vector2(m["x"],m["z"])-authority
@@ -334,7 +346,7 @@ func route_to(a:Vector2,b:Vector2)->PackedVector2Array:
 	return PackedVector2Array()
 
 func auto_step()->Vector2:
-	if dead or interaction_locked or world.map_id!="bosque" or auto_target!=world.selected_mob or not world.mob_states.has(auto_target):
+	if dead or interaction_locked or world.map_id!="bosque" or world.inventory.get("equipment",{}).get("weapon","")=="" or auto_target!=world.selected_mob or not world.mob_states.has(auto_target):
 		cancel_auto_attack()
 		return Vector2.ZERO
 	var mob:Dictionary=world.mob_states[auto_target]
@@ -377,3 +389,13 @@ func auto_step()->Vector2:
 	while not auto_path.is_empty() and pos.distance_to(auto_path[0])<.3:auto_path.remove_at(0)
 	if auto_path.is_empty():return Vector2.ZERO
 	return (auto_path[0]-pos).normalized()
+
+
+func hide_weapons()->void:
+	if is_instance_valid(weapon):weapon.hide()
+	if is_instance_valid(iron_weapon):iron_weapon.hide()
+func show_equipped_weapon()->void:
+	hide_weapons()
+	var id:String=world.inventory.get("equipment",{}).get("weapon","")
+	if id=="weapon_iron_sword" and is_instance_valid(iron_weapon):iron_weapon.show()
+	elif id=="weapon_wood_sword" and is_instance_valid(weapon):weapon.show()

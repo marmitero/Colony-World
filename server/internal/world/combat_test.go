@@ -14,7 +14,10 @@ func TestCombatLifecycle(t *testing.T) {
 	c.now = m.now
 	ch := auth.Character{ID: "a", Level: 1, Inventory: []auth.ItemStack{{ItemID: "weapon_wood_sword", Quantity: 1}}}
 	awardCount := 0
-	award := func(level int) (auth.Character, error) { awardCount++; return ch, nil }
+	award := func(level int, species string) (auth.KillResult, error) {
+		awardCount++
+		return auth.KillResult{Character: ch}, nil
+	}
 	if _, e := c.Attack(ch, c.spawns[0].ID, "basic", award); e != ErrCombat {
 		t.Fatal("city attack", e)
 	}
@@ -133,5 +136,29 @@ func TestPatrolAndSlimeTiming(t *testing.T) {
 	c.State(ch)
 	if e.hurtEvent <= hurt {
 		t.Fatal("slime did not attack again")
+	}
+}
+
+func TestPotionValidation(t *testing.T) {
+	m := New()
+	c := NewCombat(m)
+	now := time.Now()
+	c.now = func() time.Time { return now }
+	m.now = c.now
+	ch := auth.Character{ID: "heal", Level: 1}
+	calls := 0
+	consume := func() (auth.Character, error) { calls++; return ch, nil }
+	if _, e := c.Potion(ch, consume); e != ErrCombat || calls != 0 {
+		t.Fatal("full hp")
+	}
+	enc := c.get(ch)
+	enc.hp = 80
+	got, e := c.Potion(ch, consume)
+	if e != nil || got.Combat.HP != 140 || got.Combat.Heal != 60 || calls != 1 {
+		t.Fatal(got, e)
+	}
+	enc.hp = 0
+	if _, e = c.Potion(ch, consume); e != ErrCombat || calls != 1 {
+		t.Fatal("dead")
 	}
 }

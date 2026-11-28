@@ -18,7 +18,7 @@
     "z": -9.3,
     "color": "#ac8370",
     "bio": "Ferreiro de família mineira.",
-    "dialog": "O aço começa nas mãos de quem minera. Eu trabalho madeira, minério e couro para fazer ferramentas, armas e estruturas. As oficinas e reparos serão habilitados na fase de produção.",
+    "dialog": "O aço começa nas mãos de quem minera. Eu trabalho madeira, minério e couro para fazer ferramentas, armas e estruturas. As oficinas e reparos serão habilitados na fase de produção. Tenho uma espada reforçada T1 à venda; saqueie ouro no bosque e aumente FOR para equipá-la.",
     "asset": "npc_warrior"
   },
   {
@@ -29,7 +29,7 @@
     "z": 11.8,
     "color": "#b9c6d9",
     "bio": "Armeira e antiga escolta.",
-    "dialog": "Uma boa proteção não depende só de força. Couro, tecido e metal de qualidade mantêm aventureiros seguros. A venda de armaduras estará disponível quando o comércio for ativado.",
+    "dialog": "Uma boa proteção não depende só de força. Couro, tecido e metal mantêm aventureiros seguros. Tenho couro e metal T1 no estoque inicial; confira os requisitos.",
     "asset": "npc_ranger"
   },
   {
@@ -40,7 +40,7 @@
     "z": 2.2,
     "color": "#a7c2a5",
     "bio": "Boticário e cozinheiro do cais.",
-    "dialog": "Ervas, frutas, água e carne têm valor. Preparadores fazem poções, refeições e bebidas; suas receitas ajudarão exploradores e trabalhadores. A produção será ativada depois.",
+    "dialog": "Ervas, frutas, água e carne têm valor. Preparadores fazem poções, refeições e bebidas; suas receitas ajudarão exploradores e trabalhadores. A produção será ativada depois. Também vendo poções de vida T1 por 4 G.",
     "asset": "npc_wizard"
   },
   {

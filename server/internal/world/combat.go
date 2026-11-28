@@ -38,34 +38,53 @@ type Mob struct {
 	nextAttack, deadAt    time.Time
 }
 type CombatView struct {
-	Level       int             `json:"level"`
-	XP          int             `json:"xp"`
-	XPNext      int             `json:"xp_next"`
-	Points      int             `json:"points"`
-	Attributes  auth.Attributes `json:"attributes"`
-	HP          int             `json:"hp"`
-	MaxHP       int             `json:"max_hp"`
-	Mana        int             `json:"mana"`
-	Energy      int             `json:"energy"`
-	Attack      int             `json:"attack"`
-	Armor       int             `json:"armor"`
-	Crit        float64         `json:"crit"`
-	Dead        bool            `json:"dead"`
-	AttackEvent int             `json:"attack_event"`
-	HurtEvent   int             `json:"hurt_event"`
-	Damage      int             `json:"damage"`
-	KillEvent   int             `json:"kill_event"`
-	Reward      int             `json:"reward"`
-	Mobs        []Mob           `json:"mobs"`
-	BasicCD     int64           `json:"basic_cd_ms"`
-	CutCD       int64           `json:"cut_cd_ms"`
-	RespawnMS   int64           `json:"respawn_ms"`
+	Level       int              `json:"level"`
+	XP          int              `json:"xp"`
+	XPNext      int              `json:"xp_next"`
+	Points      int              `json:"points"`
+	Attributes  auth.Attributes  `json:"attributes"`
+	HP          int              `json:"hp"`
+	MaxHP       int              `json:"max_hp"`
+	Mana        int              `json:"mana"`
+	Energy      int              `json:"energy"`
+	Attack      int              `json:"attack"`
+	Armor       int              `json:"armor"`
+	Crit        float64          `json:"crit"`
+	Dead        bool             `json:"dead"`
+	AttackEvent int              `json:"attack_event"`
+	HurtEvent   int              `json:"hurt_event"`
+	Damage      int              `json:"damage"`
+	KillEvent   int              `json:"kill_event"`
+	Reward      int              `json:"reward"`
+	Mobs        []Mob            `json:"mobs"`
+	BasicCD     int64            `json:"basic_cd_ms"`
+	CutCD       int64            `json:"cut_cd_ms"`
+	Loot        []auth.ItemStack `json:"loot"`
+	LootGold    int              `json:"loot_gold"`
+	LootLost    int              `json:"loot_lost"`
+	HealEvent   int              `json:"heal_event"`
+	Heal        int              `json:"heal"`
+	RespawnMS   int64            `json:"respawn_ms"`
+}
+type InventoryView struct {
+	Items      []auth.ItemStack `json:"items"`
+	Equipment  auth.Equipment   `json:"equipment"`
+	Gold       int              `json:"gold"`
+	Weight     int              `json:"weight_g"`
+	MaxWeight  int              `json:"max_weight_g"`
+	Slots      int              `json:"slots"`
+	MaxSlots   int              `json:"max_slots"`
+	MoveFactor float64          `json:"move_factor"`
+	PotionCD   int64            `json:"potion_cd_ms"`
 }
 type Snapshot struct {
 	Position
-	Combat CombatView `json:"combat"`
+	Combat    CombatView    `json:"combat"`
+	Inventory InventoryView `json:"inventory"`
 }
 type encounter struct {
+	loot                                              []auth.ItemStack
+	lootGold, lootLost, healEvent, heal               int
 	mobs                                              []Mob
 	hp                                                float64
 	maxHP                                             int
@@ -102,7 +121,7 @@ func mobHP(s Spawn) int {
 func (c *Combat) get(ch auth.Character) *encounter {
 	e := c.players[ch.ID]
 	if e == nil {
-		e = &encounter{hp: float64(ch.MaxHP()), maxHP: ch.MaxHP(), energy: 100, last: c.now()}
+		e = &encounter{hp: float64(ch.MaxHP()), maxHP: ch.MaxHP(), energy: float64(ch.MaxEnergy()), last: c.now()}
 		for _, s := range c.spawns {
 			hp := mobHP(s)
 			e.mobs = append(e.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z, nextPatrol: c.now().Add(time.Duration(1+rand.IntN(4)) * time.Second)})
@@ -141,7 +160,7 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 	if e.hp <= 0 {
 		return e
 	}
-	e.energy = math.Min(100, e.energy+12*dt)
+	e.energy = math.Min(float64(ch.MaxEnergy()), e.energy+12*dt)
 	if now.Sub(e.lastFight) > 8*time.Second {
 		e.hp = math.Min(float64(e.maxHP), e.hp+float64(e.maxHP)*.01*dt)
 	}
@@ -235,7 +254,7 @@ func (c *Combat) view(ch auth.Character, pos Position, e *encounter) Snapshot {
 	if e.hp <= 0 {
 		respawn = max(0, e.deadAt.Add(3*time.Second).Sub(now).Milliseconds())
 	}
-	return Snapshot{pos, CombatView{Level: ch.Level, XP: p.XP, XPNext: auth.XPRequired(ch.Level), Points: p.Points, Attributes: p.Attributes, HP: int(math.Ceil(e.hp)), MaxHP: e.maxHP, Mana: ch.MaxMana(), Energy: int(e.energy), Attack: int(math.Round(ch.SwordPower())), Armor: int(math.Round(ch.Defense())), Crit: ch.CritChance(), Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent, Damage: e.damage, KillEvent: e.killEvent, Reward: e.reward, Mobs: append([]Mob{}, e.mobs...), BasicCD: max(0, e.nextAttack.Sub(now).Milliseconds()), CutCD: max(0, e.nextSkill.Sub(now).Milliseconds()), RespawnMS: respawn}}
+	return Snapshot{pos, CombatView{Level: ch.Level, XP: p.XP, XPNext: auth.XPRequired(ch.Level), Points: p.Points, Attributes: p.Attributes, HP: int(math.Ceil(e.hp)), MaxHP: e.maxHP, Mana: ch.MaxMana(), Energy: int(e.energy), Attack: int(math.Round(ch.SwordPower())), Armor: int(math.Round(ch.Defense())), Crit: ch.CritChance(), Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent, Damage: e.damage, KillEvent: e.killEvent, Reward: e.reward, Mobs: append([]Mob{}, e.mobs...), BasicCD: max(0, e.nextAttack.Sub(now).Milliseconds()), CutCD: max(0, e.nextSkill.Sub(now).Milliseconds()), RespawnMS: respawn, Loot: append([]auth.ItemStack{}, e.loot...), LootGold: e.lootGold, LootLost: e.lootLost, HealEvent: e.healEvent, Heal: e.heal}, InventoryView{Items: append([]auth.ItemStack{}, ch.Inventory...), Equipment: ch.Equipped(), Gold: ch.Gold, Weight: ch.Weight(), MaxWeight: auth.BagGrams, Slots: len(ch.Inventory), MaxSlots: auth.BagSlots, MoveFactor: ch.MoveFactor(), PotionCD: ch.PotionCooldown(now)}}
 }
 func (c *Combat) State(ch auth.Character) Snapshot {
 	p := c.movement.State(ch.ID)
@@ -247,13 +266,13 @@ func (c *Combat) Move(ch auth.Character, in Input) (Snapshot, error) {
 	if e.hp <= 0 {
 		in = Input{}
 	}
-	p, err := c.movement.Move(ch.ID, in)
+	p, err := c.movement.moveWithFactor(ch.ID, in, ch.MoveFactor())
 	if err != nil {
 		return Snapshot{}, err
 	}
 	return c.view(ch, p, e), nil
 }
-func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int) (auth.Character, error)) (Snapshot, error) {
+func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, string) (auth.KillResult, error)) (Snapshot, error) {
 	pos := c.movement.State(ch.ID)
 	e := c.tick(ch, pos)
 	now := c.now()
@@ -279,27 +298,24 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int) (aut
 		if m.HP <= 0 || distance(pos.X, pos.Z, m.X, m.Z) > 2.1 || !c.clear(pos.X, pos.Z, m.X, m.Z) {
 			return c.view(ch, pos, e), ErrCombat
 		}
-		// Initial sword is a server-owned starter item; no client damage or reward values.
-		hasSword := false
-		for _, item := range ch.Inventory {
-			if item.ItemID == "weapon_wood_sword" && item.Quantity > 0 {
-				hasSword = true
-			}
-		}
-		if !hasSword {
+		if _, ok := ch.Weapon(); !ok {
 			return c.view(ch, pos, e), ErrCombat
 		}
+
 		hit := damage(ch.SwordPower()*coef*(.95+.1*rand.Float64()), 4+2*float64(m.Level), ch.Level, rand.Float64() < ch.CritChance())
 		if hit >= m.HP {
 			reward := ch.KillXP(m.Level)
 			if ch.Level >= 50 {
 				reward = 0
 			}
-			next, err := award(m.Level)
+			next, err := award(m.Level, m.Species)
 			if err != nil {
 				return c.view(ch, pos, e), err
 			}
-			ch = next
+			ch = next.Character
+			e.loot = next.Loot
+			e.lootGold = next.Gold
+			e.lootLost = next.Lost
 			e.killEvent++
 			e.reward = reward
 			m.HP = 0
@@ -333,7 +349,7 @@ func (c *Combat) Respawn(ch auth.Character) (Snapshot, error) {
 	}
 	p := c.movement.Respawn(ch.ID)
 	e.hp = float64(e.maxHP)
-	e.energy = 100
+	e.energy = float64(ch.MaxEnergy())
 	e.last = now
 	e.lastFight = time.Time{}
 	e.nextAttack = now
@@ -419,4 +435,21 @@ func (c *Combat) patrol(m *Mob, now time.Time, dt float64) {
 		m.State = "idle"
 		m.nextPatrol = now.Add(2 * time.Second)
 	}
+}
+
+func (c *Combat) Potion(ch auth.Character, consume func() (auth.Character, error)) (Snapshot, error) {
+	pos := c.movement.State(ch.ID)
+	e := c.tick(ch, pos)
+	if e.hp <= 0 || e.hp >= float64(e.maxHP) || ch.PotionCooldown(c.now()) > 0 {
+		return c.view(ch, pos, e), ErrCombat
+	}
+	next, err := consume()
+	if err != nil {
+		return c.view(ch, pos, e), err
+	}
+	old := e.hp
+	e.hp = math.Min(float64(e.maxHP), e.hp+float64(e.maxHP)*.2+20)
+	e.heal = int(math.Round(e.hp - old))
+	e.healEvent++
+	return c.view(next, pos, e), nil
 }

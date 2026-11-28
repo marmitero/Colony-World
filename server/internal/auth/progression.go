@@ -41,10 +41,24 @@ func XPRequired(level int) int {
 	}
 	return int(math.Round((90*math.Pow(float64(level), 1.43) + 110) * k))
 }
-func (c Character) MaxHP() int          { return 100 + 12*(c.Level-1) + 10*c.Progress().Attributes.Vitality }
-func (c Character) MaxMana() int        { return 40 + 3*(c.Level-1) + 6*c.Progress().Attributes.Spirit }
-func (c Character) Defense() float64    { return .8 * float64(c.Progress().Attributes.Vitality) }
-func (c Character) SwordPower() float64 { return 10 + 1.6*float64(c.Progress().Attributes.Strength) }
+func (c Character) MaxHP() int { return 100 + 12*(c.Level-1) + 10*c.Progress().Attributes.Vitality }
+func (c Character) MaxMana() int {
+	base := 40 + 3*(c.Level-1) + 6*c.Progress().Attributes.Spirit
+	if c.Equipped().Chest == "armor_leather" {
+		return int(math.Round(float64(base) * 1.02))
+	}
+	return base
+}
+func (c Character) Defense() float64 {
+	return .8*float64(c.Progress().Attributes.Vitality) + c.ArmorItem().Armor
+}
+func (c Character) SwordPower() float64 {
+	weapon, ok := c.Weapon()
+	if !ok {
+		return 0
+	}
+	return weapon.Power + 1.6*float64(c.Progress().Attributes.Strength)
+}
 func (c Character) CritChance() float64 {
 	return math.Min(.25, .05+.0012*float64(c.Progress().Attributes.Agility-10))
 }
@@ -74,6 +88,7 @@ func (s *Service) mutateProgress(token, id string, fn func(*Character, *Progress
 			continue
 		}
 		next := *c
+		next.Inventory = append([]ItemStack{}, c.Inventory...)
 		p := c.Progress()
 		if e = fn(&next, &p); e != nil {
 			return Character{}, e
@@ -89,22 +104,22 @@ func (s *Service) mutateProgress(token, id string, fn func(*Character, *Progress
 	}
 	return Character{}, ErrCharacterMissing
 }
+func awardXP(c *Character, p *Progression, level int) {
+	if c.Level >= 50 {
+		return
+	}
+	p.XP += c.KillXP(level)
+	for c.Level < 50 && p.XP >= XPRequired(c.Level) {
+		p.XP -= XPRequired(c.Level)
+		c.Level++
+		p.Points += 5
+	}
+	if c.Level == 50 {
+		p.XP = 0
+	}
+}
 func (s *Service) AwardKill(token, id string, mobLevel int) (Character, error) {
-	return s.mutateProgress(token, id, func(c *Character, p *Progression) error {
-		if c.Level >= 50 {
-			return nil
-		}
-		p.XP += c.KillXP(mobLevel)
-		for c.Level < 50 && p.XP >= XPRequired(c.Level) {
-			p.XP -= XPRequired(c.Level)
-			c.Level++
-			p.Points += 5
-		}
-		if c.Level == 50 {
-			p.XP = 0
-		}
-		return nil
-	})
+	return s.mutateProgress(token, id, func(c *Character, p *Progression) error { awardXP(c, p, mobLevel); return nil })
 }
 func (s *Service) Allocate(token, id, attribute string) (Character, error) {
 	return s.mutateProgress(token, id, func(c *Character, p *Progression) error {

@@ -10,7 +10,7 @@ func wait_for_idle(app: Node) -> bool:
 	return false
 
 func fail(message: String) -> void:
-	push_error("P08_SMOKE_FAIL "+message)
+	push_error("P09_SMOKE_FAIL "+message)
 	quit(1)
 
 func run() -> void:
@@ -92,6 +92,23 @@ func run() -> void:
 	var player=world.village.player
 	if not is_instance_valid(player) or not is_instance_valid(player.weapon) or player.weapon.visible or not player.walkable(Vector2(0,13.8)) or player.walkable(Vector2(0,50)):
 		fail("collision geometry");return
+	# Open the actual inventory panel, verify 40 slots, and equip through its action.
+	world.toggle_inventory()
+	if not world.inventory_panel.visible or world.inventory_grid.get_child_count()!=40 or world.item_quantity("potion_health")!=2:
+		fail("inventory starter");return
+	world.inventory_selection="weapon_wood_sword"
+	world.refresh_inventory()
+	world.inventory_equip.pressed.emit()
+	for i in range(40):
+		await create_timer(.1).timeout
+		if world.village.inventory["equipment"]["weapon"]=="":break
+	if world.village.inventory["equipment"]["weapon"]!="":fail("unequip");return
+	world.inventory_equip.pressed.emit()
+	for i in range(40):
+		await create_timer(.1).timeout
+		if world.village.inventory["equipment"]["weapon"]=="weapon_wood_sword":break
+	if world.village.inventory["equipment"]["weapon"]!="weapon_wood_sword":fail("equip");return
+	world.toggle_inventory()
 	var initial:Vector2=player.authority
 	player.test_direction=Vector2(0,-1)
 	await create_timer(1.2).timeout
@@ -258,6 +275,21 @@ func run() -> void:
 			if player.auto_target=="":fail("auto interrupted "+mob_id);return
 		if int(world.village.mob_states[mob_id]["hp"])>0 or int(world.village.combat["attack_event"])<attacks+2:fail("auto attack failed "+mob_id);return
 		if player.auto_target!="":fail("auto should stop on kill");return
+		if mob_id=="creature_004":
+			if world.item_quantity("slime_essence")<1:fail("loot");return
+			if int(world.village.combat["hp"])>=int(world.village.combat["max_hp"]):
+				fail("potion fixture has no damage");return
+			var old_heal:int=world.village.combat["heal_event"]
+			world.use_potion()
+			for j in range(40):
+				await create_timer(.1).timeout
+				if int(world.village.combat["heal_event"])>old_heal:break
+			if world.item_quantity("potion_health")!=1 or int(world.village.inventory["potion_cd_ms"])<=0 or int(world.village.combat["heal_event"])<=old_heal:
+				fail("potion use");return
+			world.use_potion()
+			await create_timer(.4).timeout
+			if world.item_quantity("potion_health")!=1:fail("potion cooldown");return
+
 	print("CW_P08_AUTO_COMBAT_OK")
 	if int(world.village.combat["level"])<2 or int(world.village.combat["points"])<5:
 		fail("level up "+str(world.village.combat));return
@@ -271,6 +303,8 @@ func run() -> void:
 		fail("attribute allocation");return
 	world.toggle_attributes()
 	print("CW_P08_COMBAT_LEVELUP_OK")
+	if world.item_quantity("slime_essence")<3:fail("loot totals");return
+	print("CW_P09_ITEMS_OK")
 	print("CW_P07_CONTINUOUS_WORLD_OK")
 	world.village.toggle_markers()
 	app.close_world_preview()
@@ -287,7 +321,7 @@ func run() -> void:
 	app.logout()
 	if not await wait_for_idle(app) or app.session_token!="" or not app.auth_form.visible:
 		fail("logout");return
-	print("CW_P08_UI_COMBAT_OK")
+	print("CW_P09_UI_INVENTORY_OK")
 	app.sound.stop()
 	app.ambience.stop()
 	app.click_sound.stop()

@@ -15,6 +15,7 @@ services:
       - ./migrations/004_avatar_appearance.sql:/docker-entrypoint-initdb.d/004_avatar_appearance.sql:ro
       - ./migrations/005_tutorial_progress.sql:/docker-entrypoint-initdb.d/005_tutorial_progress.sql:ro
       - ./migrations/006_combat_progression.sql:/docker-entrypoint-initdb.d/006_combat_progression.sql:ro
+      - ./migrations/007_inventory_equipment.sql:/docker-entrypoint-initdb.d/007_inventory_equipment.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U colony_dev -d colony_world"]
       interval: 5s

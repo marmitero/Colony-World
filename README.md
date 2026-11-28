@@ -38,7 +38,7 @@ P0 iniciada após aprovação da P00.
 1. Baixe e extraia o repositório.
 2. Instale **Go 1.24+** uma vez e disponibilize **Godot 4.7.2** (executável na raiz, em tools/godot/GODOT_EXE.exe, no PATH ou variável GODOT_EXE).
 3. Dê duplo clique em `jogar.bat`. Ele compila e inicia o servidor local, importa o projeto Godot, abre o cliente e encerra apenas o servidor que iniciou ao fechar.
-4. Na P0.8, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
+4. Na P0.9, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
 
 Não há downloads automáticos, scripts de instalação nem credenciais versionadas.
 
@@ -78,4 +78,9 @@ Primeiro mapa de exploração non-PvP (níveis 1–5), conectado fisicamente a B
 
 ## P0.8 — Combate e progressão
 
-Primeiro combate PvE autoritativo no Bosque do Orvalho. Tab/clique seleciona alvo, F aproxima e inicia ataques automáticos de espada, 1 usa Corte, Esc/WASD/clique no chão cancelam, C abre atributos. HP, energia, mana, XP, nível, pontos e alvos no HUD; derrota e renascimento em Bravamar. XP e atributos persistem por personagem. Mundo contínuo e três câmeras mantidos. [Relatório, balanceamento e roteiro](docs/p0/P0.8.md). Entregue para aprovação.
+Primeiro combate PvE autoritativo no Bosque do Orvalho. Tab/clique seleciona alvo, F aproxima e inicia ataques automáticos de espada, 1 usa Corte, Esc/WASD/clique no chão cancelam, C abre atributos. HP, energia, mana, XP, nível, pontos e alvos no HUD; derrota e renascimento em Bravamar. XP e atributos persistem por personagem. Mundo contínuo e três câmeras mantidos. [Relatório, balanceamento e roteiro](docs/p0/P0.8.md). Aprovada pelo usuário.
+
+
+## P0.9 — Inventário, equipamentos e consumíveis
+
+Bolsa B: 40 slots/80 kg, ícones, raridade, requisitos, equipar/desequipar, peso e materiais. H usa poção de vida T1 (45s). Derrotas geram XP, materiais e chance de ouro no servidor. Estoque inicial em Tovan, Elara e Nilo, sem mercado entre jogadores. [Relatório e balanceamento](docs/p0/P0.9.md). Entregue para aprovação.

@@ -33,6 +33,7 @@ var mob_states:Dictionary={}
 var selected_mob:=""
 var target_ring:MeshInstance3D
 var combat:Dictionary={}
+var inventory:Dictionary={}
 signal attack_requested(kind:String)
 signal target_changed
 var dialog_open:=false
@@ -146,6 +147,7 @@ func _ready()->void:
 	if not selected.is_empty() and not state.is_empty():
 		player=Player.new()
 		add_child(player)
+		inventory=state.get("inventory",{})
 		player.setup(self,selected,state,session_token)
 		apply_combat(state.get("combat",{}))
 		var mark:=Label3D.new()

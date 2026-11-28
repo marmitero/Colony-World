@@ -100,7 +100,8 @@ func (s *Service) State(id string) Position {
 	}
 	return v.Position
 }
-func (s *Service) Move(id string, in Input) (Position, error) {
+func (s *Service) Move(id string, in Input) (Position, error) { return s.moveWithFactor(id, in, 1) }
+func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if math.IsNaN(in.DX) || math.IsNaN(in.DZ) || math.IsInf(in.DX, 0) || math.IsInf(in.DZ, 0) || math.Hypot(in.DX, in.DZ) > 1.01 {
@@ -117,6 +118,7 @@ func (s *Service) Move(id string, in Input) (Position, error) {
 	if in.Run {
 		speed = 6
 	}
+	speed *= factor
 	dx, dz := in.DX*dt*speed, in.DZ*dt*speed
 	len := math.Hypot(dx, dz)
 	steps := int(math.Ceil(len / .12))

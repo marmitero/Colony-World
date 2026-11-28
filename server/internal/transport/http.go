@@ -12,7 +12,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P0.8"
+const Phase = "P0.9"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -35,7 +35,7 @@ func NewHandler(s *auth.Service) http.Handler {
 		write(w, 200, Health{"colony-world", "ok", Phase, ProtocolVersion, "local_file"})
 	})
 	mux.HandleFunc("GET /v1/hello", func(w http.ResponseWriter, r *http.Request) {
-		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "combat", "gameplay": true})
+		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "inventory", "gameplay": true})
 	})
 	mux.HandleFunc("POST /v1/auth/register", func(w http.ResponseWriter, r *http.Request) {
 		var c credentials
@@ -123,6 +123,11 @@ func NewHandler(s *auth.Service) http.Handler {
 		}
 		worldMu.Lock()
 		defer worldMu.Unlock()
+		c, e = s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
 		write(w, 200, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/move", func(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +169,9 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
-		state, e := combat.Attack(c, input.Target, input.Kind, func(level int) (auth.Character, error) { return s.AwardKill(bearer(r), c.ID, level) })
+		state, e := combat.Attack(c, input.Target, input.Kind, func(level int, species string) (auth.KillResult, error) {
+			return s.AwardKillLoot(bearer(r), c.ID, level, species)
+		})
 		if e != nil {
 			if errors.Is(e, world.ErrCombat) {
 				write(w, 409, map[string]any{"error": "combat_unavailable", "state": state})
@@ -194,6 +201,82 @@ func NewHandler(s *auth.Service) http.Handler {
 			return
 		}
 		c, e = s.Allocate(bearer(r), c.ID, input.Attribute)
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		write(w, 200, combat.State(c))
+	})
+	mux.HandleFunc("POST /v1/world/equipment", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Slot string `json:"slot"`
+			Item string `json:"item"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		if combat.State(c).Combat.Dead {
+			authError(w, auth.ErrInventory)
+			return
+		}
+		c, e = s.Equip(bearer(r), c.ID, input.Item, input.Slot)
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		write(w, 200, combat.State(c))
+	})
+	mux.HandleFunc("POST /v1/world/potion", func(w http.ResponseWriter, r *http.Request) {
+		var input struct{}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		state, e := combat.Potion(c, func() (auth.Character, error) { return s.ConsumeHealth(bearer(r), c.ID) })
+		if e != nil {
+			if errors.Is(e, world.ErrCombat) {
+				write(w, 409, map[string]any{"error": "potion_unavailable", "state": state})
+				return
+			}
+			authError(w, e)
+			return
+		}
+		write(w, 200, state)
+	})
+	mux.HandleFunc("POST /v1/world/buy", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			NPC  string `json:"npc"`
+			Item string `json:"item"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		n, ok := world.NPCByID(input.NPC)
+		if !ok || !movement.NearNPC(c.ID, n) || combat.State(c).Combat.Dead {
+			authError(w, auth.ErrInventory)
+			return
+		}
+		c, e = s.Buy(bearer(r), c.ID, input.NPC, input.Item)
 		if e != nil {
 			authError(w, e)
 			return
@@ -306,6 +389,8 @@ func authError(w http.ResponseWriter, err error) {
 		status, code = 404, "character_missing"
 	case errors.Is(err, auth.ErrDeletionPending):
 		status, code = 409, "deletion_pending"
+	case errors.Is(err, auth.ErrInventory):
+		status, code = 409, "inventory_unavailable"
 	case errors.Is(err, auth.ErrAttribute):
 		status, code = 409, "attribute_unavailable"
 	case errors.Is(err, auth.ErrTutorialAction):
