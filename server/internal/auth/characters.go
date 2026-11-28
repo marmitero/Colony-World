@@ -40,6 +40,7 @@ type Character struct {
 	Level         int               `json:"level"`
 	City          string            `json:"city"`
 	Gold          int               `json:"gold"`
+	Gatherer      *Profession       `json:"gatherer,omitempty"`
 	Equipment     *Equipment        `json:"equipment,omitempty"`
 	PotionReadyAt *time.Time        `json:"potion_ready_at,omitempty"`
 	Inventory     []ItemStack       `json:"inventory"`
@@ -113,7 +114,7 @@ func (s *Service) loadCharacters() error {
 				continue
 			}
 			key := strings.ToLower(c.Name)
-			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) || !validInventory(c) {
+			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) || !validInventory(c) || !validGatherer(c) {
 				return errors.New("invalid character record")
 			}
 			ids[c.ID] = true

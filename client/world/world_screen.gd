@@ -10,6 +10,13 @@ var context_hud:PanelContainer
 var hud_panels:Array[Control]=[]
 var feedback_until:=0
 var attrs_button:Button
+var gather_row:HBoxContainer
+var gather_label:Label
+var gather_button:Button
+var single_button:Button
+var gather_bar:ProgressBar
+var last_gather_event:=0
+var last_gather_active:=""
 var menu_button:Button
 var zone_label:Label
 var region_title:Label
@@ -193,6 +200,27 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	talk_button.pressed.connect(func():interact(village.nearest_npc()))
 	context_box.add_child(talk_button)
 	talk_button.hide()
+	gather_label=app.label("",12,Color("#c3e6a2"))
+	gather_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	context_box.add_child(gather_label)
+	gather_label.hide()
+	gather_row=HBoxContainer.new()
+	gather_row.alignment=BoxContainer.ALIGNMENT_CENTER
+	context_box.add_child(gather_row)
+	gather_button=hud_button("G · Coletar","Coleta contínua; G cancela")
+	gather_button.pressed.connect(func():start_gather(true))
+	gather_row.add_child(gather_button)
+	single_button=hud_button("T · 1 carga","Coleta manual única")
+	single_button.pressed.connect(func():start_gather(false))
+	gather_row.add_child(single_button)
+	gather_row.hide()
+	gather_bar=ProgressBar.new()
+	gather_bar.custom_minimum_size=Vector2(190,5)
+	gather_bar.show_percentage=false
+	gather_bar.max_value=6000
+	gather_bar.add_theme_stylebox_override("fill",bar_style(Color("#a5ce76")))
+	context_box.add_child(gather_bar)
+	gather_bar.hide()
 	prompt_label=app.label("",11,Color("#ffdb80"))
 	context_box.add_child(prompt_label)
 	prompt_label.hide()
@@ -251,6 +279,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	village.player.auto_changed.connect(update_combat)
 	village.player.action_feedback.connect(show_item_feedback)
 	village.npc_requested.connect(interact)
+	village.gather_requested.connect(start_gather)
 	quest_http=HTTPRequest.new()
 	quest_http.timeout=6
 	add_child(quest_http)
@@ -270,12 +299,13 @@ func update_status()->void:
 		talk_button.visible=id!="" and not village.dialog_open
 		talk_button.disabled=quest_busy
 		talk_button.text="E · "+village.npc_catalog[id]["name"] if id!="" else "E · Conversar"
+	update_gather_hud()
 	refresh_context()
 
 func on_camera_mode(mode:int)->void:
 	app.set_camera_preference(mode)
 	camera_choice.select(mode)
-	control_hint.text="F5: trocar visão  •  WASD / clique: mover  •  Shift: correr  •  Q/E: girar (E perto de NPC: falar)  •  Rodinha: zoom" if mode==0 else "F5: trocar visão  •  WASD: mover  •  Shift: correr  •  Botão direito + mouse: olhar  •  Q/E: girar (E perto de NPC: falar)"
+	control_hint.text="F5: trocar visão  •  WASD / clique: mover  •  Shift: correr  •  Q/E: girar (E perto de NPC: falar)  •  Rodinha: zoom · G coleta / T uma carga" if mode==0 else "F5: trocar visão  •  WASD: mover  •  Shift: correr  •  Botão direito + mouse: olhar  •  Q/E: girar (E perto de NPC: falar) · G coleta / T uma carga"
 
 func build_quest_ui(style:StyleBoxFlat)->void:
 	dialog_panel=PanelContainer.new()
@@ -350,6 +380,7 @@ func _input(event:InputEvent)->void:
 func toggle_journal()->void:
 	if village.dialog_open or attribute_panel.visible or inventory_panel.visible:return
 	village.player.cancel_auto_attack()
+	village.player.cancel_gather()
 	village.release_mouse()
 	journal_panel.visible=not journal_panel.visible
 	village.player.interaction_locked=journal_panel.visible
@@ -360,6 +391,7 @@ func interact(id:String,action:String="talk")->void:
 	if quest_busy or id=="" or journal_panel.visible or attribute_panel.visible or inventory_panel.visible or village.player.dead:return
 	active_npc=id
 	village.player.cancel_auto_attack()
+	village.player.cancel_gather()
 	village.release_mouse()
 	village.dialog_open=true
 	village.player.interaction_locked=true
@@ -476,6 +508,7 @@ func build_attributes(style:StyleBoxFlat)->void:
 func toggle_attributes()->void:
 	if village.dialog_open or journal_panel.visible or inventory_panel.visible:return
 	village.player.cancel_auto_attack()
+	village.player.cancel_gather()
 	village.release_mouse()
 	attribute_panel.visible=not attribute_panel.visible
 	village.enabled=not attribute_panel.visible
@@ -539,6 +572,7 @@ func update_combat()->void:
 	last_heal=data.get("heal_event",0)
 	refresh_inventory()
 	attribute_summary.text="Nível %d  •  %d pontos livres  •  ATQ %d  •  DEF %d\nCrítico %.1f%%  •  Vida máxima %d" % [data["level"],data["points"],data["attack"],data["armor"],100*float(data["crit"]),data["max_hp"]]
+	attribute_summary.text+="\nColetor Nv. %d • XP %d/%d"%[village.gathering.get("level",1),village.gathering.get("xp",0),village.gathering.get("xp_next",70)]
 	for key in attribute_values:
 		attribute_values[key].text=str(int(data["attributes"][key]))
 		attribute_buttons[key].disabled=int(data["points"])<=0 or int(data["attributes"][key])>=120 or data["dead"]
@@ -599,6 +633,7 @@ func build_inventory(style:StyleBoxFlat)->void:
 func toggle_inventory()->void:
 	if village.dialog_open or journal_panel.visible or attribute_panel.visible:return
 	village.player.cancel_auto_attack()
+	village.player.cancel_gather()
 	village.release_mouse()
 	inventory_panel.visible=not inventory_panel.visible
 	village.enabled=not inventory_panel.visible
@@ -737,7 +772,7 @@ func notify_hud(message:String,duration:int=2600)->void:
 func refresh_context()->void:
 	if context_hud==null:return
 	combat_feedback.visible=not combat_feedback.text.is_empty() and Time.get_ticks_msec()<feedback_until
-	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible
+	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible or gather_label.visible
 
 func _process(_delta:float)->void:
 	if context_hud!=null:
@@ -760,3 +795,50 @@ func is_hud_point(point:Vector2)->bool:
 	for panel in [dialog_panel,journal_panel,attribute_panel,inventory_panel]:
 		if is_instance_valid(panel) and panel.is_visible_in_tree() and panel.get_global_rect().has_point(point):return true
 	return false
+
+
+func start_gather(continuous:bool)->void:
+	if village.dialog_open or journal_panel.visible or attribute_panel.visible or inventory_panel.visible or village.player.dead:return
+	if village.gathering.get("active","")!="" or village.player.gathering_requested:
+		village.player.cancel_gather()
+		return
+	var id:String=village.nearest_resource()
+	if id=="":
+		notify_hud("Aproxime-se de uma árvore, jazida ou planta.")
+		return
+	var r:Dictionary=village.resource_states[id]
+	if int(r["charges"])<=0 or r.get("reserved",false):
+		notify_hud("Recurso esgotado ou ocupado.")
+		return
+	village.player.start_gather(id,continuous)
+
+func update_gather_hud()->void:
+	if gather_label==null:return
+	var data:Dictionary=village.gathering
+	if data.is_empty():return
+	var active:String=data.get("active","")
+	var id:String=active if active!="" else village.nearest_resource()
+	var show:bool=id!="" and not village.dialog_open and village.map_id=="bosque" and not village.player.dead
+	gather_label.visible=show
+	gather_row.visible=show
+	gather_bar.visible=show and active!=""
+	if show and village.resource_states.has(id):
+		var r:Dictionary=village.resource_states[id]
+		gather_label.text="%s · %d/%d • Coletor Nv. %d (%d/%d XP)" %[r["name"],r["charges"],r["capacity"],data["level"],data["xp"],data["xp_next"]]
+		if active!="":
+			gather_label.text+=" · %.1fs"%(float(data["remaining_ms"])/1000.0)
+			gather_bar.max_value=r["interval_ms"]
+			gather_bar.value=float(r["interval_ms"])-float(data["remaining_ms"])
+		elif int(r["charges"])==0:gather_label.text+=" · volta em %ds"%ceili(float(r["remaining_ms"])/1000)
+		elif r.get("reserved",false):gather_label.text+=" · ocupado"
+		gather_button.text="G · Parar" if active!="" else "G · Coletar"
+		gather_button.disabled=active=="" and (int(r["charges"])==0 or r.get("reserved",false))
+		single_button.visible=active==""
+		single_button.disabled=gather_button.disabled
+	if int(data.get("event",0))!=last_gather_event:
+		var item:Dictionary=item_catalog.get(data["item"],{})
+		notify_hud("+%d %s · +%d XP Coletor"%[data["quantity"],item.get("name",data["item"]),data["reward_xp"]],3000)
+	elif last_gather_active!="" and active=="" and data.get("notice","")!="":
+		notify_hud(data["notice"])
+	last_gather_event=data.get("event",0)
+	last_gather_active=active

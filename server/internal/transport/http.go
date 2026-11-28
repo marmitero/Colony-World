@@ -12,7 +12,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P0.9"
+const Phase = "P0.10"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -31,11 +31,22 @@ func NewHandler(s *auth.Service) http.Handler {
 	movement := world.New()
 	combat := world.NewCombat(movement)
 	var worldMu sync.Mutex
+	gather := world.NewGather(movement)
+	writeState := func(w http.ResponseWriter, r *http.Request, st world.Snapshot) {
+		ch, err := s.Selected(bearer(r))
+		if err != nil {
+			authError(w, err)
+			return
+		}
+		v := gather.View(ch, bearer(r))
+		st.Gather = &v
+		write(w, 200, st)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, Health{"colony-world", "ok", Phase, ProtocolVersion, "local_file"})
 	})
 	mux.HandleFunc("GET /v1/hello", func(w http.ResponseWriter, r *http.Request) {
-		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "inventory", "gameplay": true})
+		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "gathering", "gameplay": true})
 	})
 	mux.HandleFunc("POST /v1/auth/register", func(w http.ResponseWriter, r *http.Request) {
 		var c credentials
@@ -70,6 +81,11 @@ func NewHandler(s *auth.Service) http.Handler {
 		write(w, 200, a)
 	})
 	mux.HandleFunc("POST /v1/auth/logout", func(w http.ResponseWriter, r *http.Request) {
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		if c, err := s.Selected(bearer(r)); err == nil {
+			gather.Stop(c.ID, "Sessão encerrada.")
+		}
 		s.Logout(bearer(r))
 		w.WriteHeader(204)
 	})
@@ -95,6 +111,11 @@ func NewHandler(s *auth.Service) http.Handler {
 	})
 	for _, action := range []string{"select", "delete", "cancel_delete"} {
 		mux.HandleFunc("POST /v1/characters/{id}/"+action, func(w http.ResponseWriter, r *http.Request) {
+			worldMu.Lock()
+			defer worldMu.Unlock()
+			if c, err := s.Selected(bearer(r)); err == nil {
+				gather.Stop(c.ID, "Sessão encerrada.")
+			}
 			roster, e := s.ChangeCharacter(bearer(r), r.PathValue("id"), action)
 			if e != nil {
 				authError(w, e)
@@ -128,7 +149,8 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
-		write(w, 200, combat.State(c))
+		gather.Stop(c.ID, "Sessão encerrada.")
+		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/move", func(w http.ResponseWriter, r *http.Request) {
 		c, e := s.Selected(bearer(r))
@@ -152,7 +174,16 @@ func NewHandler(s *auth.Service) http.Handler {
 			write(w, 400, map[string]string{"error": "invalid_movement"})
 			return
 		}
-		write(w, 200, pos)
+		next, err := gather.Step(c, pos.Position, pos.Combat, bearer(r), input.DX != 0 || input.DZ != 0, func(n world.Resource, continuous bool) (auth.GatherResult, error) {
+			return s.AwardGather(bearer(r), c.ID, n.Item, n.Tool, continuous)
+		})
+		if err != nil {
+			gather.Stop(c.ID, "Coleta interrompida.")
+		}
+		if err == nil && next.Gatherer != c.Gatherer {
+			pos = combat.State(next)
+		}
+		writeState(w, r, pos)
 	})
 	mux.HandleFunc("POST /v1/world/attack", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
@@ -169,6 +200,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
+		gather.Stop(c.ID, "Coleta interrompida.")
 		state, e := combat.Attack(c, input.Target, input.Kind, func(level int, species string) (auth.KillResult, error) {
 			return s.AwardKillLoot(bearer(r), c.ID, level, species)
 		})
@@ -180,7 +212,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
-		write(w, 200, state)
+		writeState(w, r, state)
 	})
 	mux.HandleFunc("POST /v1/world/attributes", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
@@ -200,12 +232,13 @@ func NewHandler(s *auth.Service) http.Handler {
 			write(w, 409, map[string]string{"error": "combat_unavailable"})
 			return
 		}
+		gather.Stop(c.ID, "Coleta interrompida.")
 		c, e = s.Allocate(bearer(r), c.ID, input.Attribute)
 		if e != nil {
 			authError(w, e)
 			return
 		}
-		write(w, 200, combat.State(c))
+		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/equipment", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
@@ -226,12 +259,13 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, auth.ErrInventory)
 			return
 		}
+		gather.Stop(c.ID, "Coleta interrompida.")
 		c, e = s.Equip(bearer(r), c.ID, input.Item, input.Slot)
 		if e != nil {
 			authError(w, e)
 			return
 		}
-		write(w, 200, combat.State(c))
+		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/potion", func(w http.ResponseWriter, r *http.Request) {
 		var input struct{}
@@ -245,6 +279,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
+		gather.Stop(c.ID, "Coleta interrompida.")
 		state, e := combat.Potion(c, func() (auth.Character, error) { return s.ConsumeHealth(bearer(r), c.ID) })
 		if e != nil {
 			if errors.Is(e, world.ErrCombat) {
@@ -254,7 +289,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
-		write(w, 200, state)
+		writeState(w, r, state)
 	})
 	mux.HandleFunc("POST /v1/world/buy", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
@@ -281,7 +316,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
-		write(w, 200, combat.State(c))
+		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/respawn", func(w http.ResponseWriter, r *http.Request) {
 		worldMu.Lock()
@@ -291,12 +326,52 @@ func NewHandler(s *auth.Service) http.Handler {
 			authError(w, e)
 			return
 		}
+		gather.Stop(c.ID, "Coleta interrompida.")
 		state, e := combat.Respawn(c)
 		if e != nil {
 			write(w, 409, map[string]string{"error": "combat_unavailable"})
 			return
 		}
-		write(w, 200, state)
+		writeState(w, r, state)
+	})
+	mux.HandleFunc("POST /v1/world/gather", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Node       string `json:"node"`
+			Continuous bool   `json:"continuous"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		st := combat.State(c)
+		if e = gather.Start(c, st.Position, st.Combat, bearer(r), input.Node, input.Continuous); e != nil {
+			v := gather.View(c, bearer(r))
+			st.Gather = &v
+			write(w, 409, map[string]any{"error": "gather_unavailable", "state": st})
+			return
+		}
+		writeState(w, r, st)
+	})
+	mux.HandleFunc("POST /v1/world/gather_stop", func(w http.ResponseWriter, r *http.Request) {
+		var input struct{}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		gather.Stop(c.ID, "Coleta interrompida.")
+		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/travel", func(w http.ResponseWriter, r *http.Request) {
 		write(w, 410, map[string]string{"error": "walk_between_regions"})

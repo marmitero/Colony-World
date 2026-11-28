@@ -25,6 +25,11 @@ var action_until:=0
 var action_clip:=""
 var weapon:Node3D
 var iron_weapon:Node3D
+var axe_tool:Node3D
+var pickaxe_tool:Node3D
+var work_at:=0
+var gather_cancel_pending:=false
+var gathering_requested:=false
 var auto_target:=""
 var auto_first:="basic"
 var auto_status:=""
@@ -80,6 +85,13 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 		socket.add_child(iron_weapon)
 		iron_weapon.scale=weapon.scale
 		iron_weapon.hide()
+		axe_tool=preload("res://world/gather_assets/axe.glb").instantiate() as Node3D
+		pickaxe_tool=preload("res://world/gather_assets/pickaxe.glb").instantiate() as Node3D
+		socket.add_child(axe_tool)
+		socket.add_child(pickaxe_tool)
+		axe_tool.scale=weapon.scale
+		pickaxe_tool.scale=weapon.scale
+		hide_tools()
 		break
 	position=Vector3(state["x"],0,state["z"])
 	authority=Vector2(position.x,position.z)
@@ -125,12 +137,14 @@ func _physics_process(delta:float)->void:
 	if Input.is_physical_key_pressed(KEY_D):d.x+=1
 	var manual:bool=d!=Vector2.ZERO or test_direction!=Vector2.ZERO or target is Vector2
 	if manual and not interaction_locked and not dead:
+		cancel_gather()
 		if auto_target!="":cancel_auto_attack()
 		if action_clip.begins_with("Attack"):
 			action_until=0
 			action_clip=""
 			hide_weapons()
 	if interaction_locked or dead:
+		cancel_gather()
 		cancel_auto_attack()
 		desired=Vector2.ZERO
 		target=null
@@ -168,9 +182,13 @@ func _physics_process(delta:float)->void:
 		visual.rotation.y=lerp_angle(visual.rotation.y,atan2(actual.x,actual.y),minf(delta*15,1))
 		walk_clip="Run" if running else "Walk"
 	else:walk_clip="Idle"
-	if dead:
+	if not dead and not manual and not interaction_locked and not gather_cancel_pending and world.gathering.get("active","")!="":
+		play_work()
+	elif dead:
+		hide_tools()
 		if action_clip!="Death":play_action("Death",300000)
 	elif Time.get_ticks_msec()>=action_until:
+		hide_tools()
 		hide_weapons()
 		action_clip=""
 		AvatarVisual.play(visual,walk_clip)
@@ -209,10 +227,12 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	busy=false
 	var action_path:=request_action
 	request_action=""
+	if action_path=="/v1/world/gather":gathering_requested=false
 	if action_path!="" and code==409:
 		var rejected:Variant=JSON.parse_string(body.get_string_from_utf8())
 		if rejected is Dictionary and rejected.has("state"):
 			world.inventory=rejected["state"].get("inventory",world.inventory)
+			world.apply_gather(rejected["state"].get("gather",world.gathering))
 			world.apply_combat(rejected["state"]["combat"])
 		action_feedback.emit("Ação indisponível: confira requisitos, ouro, espaço, vida ou recarga.")
 		state_changed.emit()
@@ -227,6 +247,10 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		online=false;state_changed.emit();return
 	world.map_id=data.get("map","bravamar")
 	world.inventory=data.get("inventory",world.inventory)
+	world.apply_gather(data.get("gather",{}))
+	if world.gathering.get("active","")=="":
+		gather_cancel_pending=false
+		hide_tools()
 	world.apply_combat(data.get("combat",{}))
 	received+=1
 	authority=Vector2(data["x"],data["z"])
@@ -281,6 +305,7 @@ func apply_combat(data:Dictionary)->void:
 	hurt_event=data.get("hurt_event",0)
 
 func start_auto_attack(id:String,kind:String="basic")->void:
+	cancel_gather()
 	if dead or interaction_locked or world.map_id!="bosque" or not world.mob_states.has(id):return
 	var mob:Dictionary=world.mob_states[id]
 	if int(mob["hp"])<=0:return
@@ -399,3 +424,45 @@ func show_equipped_weapon()->void:
 	var id:String=world.inventory.get("equipment",{}).get("weapon","")
 	if id=="weapon_iron_sword" and is_instance_valid(iron_weapon):iron_weapon.show()
 	elif id=="weapon_wood_sword" and is_instance_valid(weapon):weapon.show()
+
+
+func start_gather(id:String,continuous:bool)->void:
+	if dead or interaction_locked or gathering_requested or id=="":return
+	cancel_auto_attack()
+	target=null
+	desired=Vector2.ZERO
+	gather_cancel_pending=false
+	gathering_requested=true
+	work_at=0
+	action("/v1/world/gather",{"node":id,"continuous":continuous})
+
+func cancel_gather()->void:
+	if gather_cancel_pending:return
+	if world==null or (world.gathering.get("active","")=="" and not gathering_requested):return
+	gather_cancel_pending=true
+	gathering_requested=false
+	hide_tools()
+	action_until=0
+	action_clip=""
+	if queued_path=="/v1/world/gather":
+		queued_path=""
+		queued_body={}
+	action("/v1/world/gather_stop",{})
+
+func hide_tools()->void:
+	if is_instance_valid(axe_tool):axe_tool.hide()
+	if is_instance_valid(pickaxe_tool):pickaxe_tool.hide()
+
+func play_work()->void:
+	var id:String=world.gathering.get("active","")
+	if not world.resource_states.has(id):return
+	var resource:Dictionary=world.resource_states[id]
+	var gap:=Vector2(resource["x"],resource["z"])-authority
+	if gap.length()>.1:visual.rotation.y=atan2(gap.x,gap.y)
+	hide_weapons()
+	var tool:String=resource["tool"]
+	if is_instance_valid(axe_tool):axe_tool.visible=tool=="axe"
+	if is_instance_valid(pickaxe_tool):pickaxe_tool.visible=tool=="pickaxe"
+	if Time.get_ticks_msec()>=work_at:
+		play_action("PickUp" if tool=="hand" else "Attack",850)
+		work_at=Time.get_ticks_msec()+1350

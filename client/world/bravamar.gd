@@ -34,6 +34,13 @@ var selected_mob:=""
 var target_ring:MeshInstance3D
 var combat:Dictionary={}
 var inventory:Dictionary={}
+var gathering:Dictionary={}
+var resource_nodes:Dictionary={}
+var resource_markers:Dictionary={}
+var resource_depleted:Dictionary={}
+var resource_states:Dictionary={}
+var labels_enabled:=true
+signal gather_requested(continuous:bool)
 signal attack_requested(kind:String)
 signal target_changed
 var dialog_open:=false
@@ -109,7 +116,19 @@ func _ready()->void:
 						ap.play(clip)
 						break
 		elif p["kind"]=="resource":
+			resource_nodes[p["id"]]=model
+			if p["asset"] in ["pine","rock"]:
+				var exhausted:Node3D
+				if p["asset"]=="pine":exhausted=preload("res://world/gather_assets/stump.glb").instantiate()
+				else:exhausted=preload("res://menu_assets/rock.glb").instantiate()
+				add_child(exhausted)
+				exhausted.position=model.position
+				exhausted.rotation=model.rotation
+				exhausted.scale=model.scale
+				exhausted.hide()
+				resource_depleted[p["id"]]=exhausted
 			add_marker(p["label"],model.position+Vector3(0,1.1,0),Color("#c3e6a2"),20)
+			resource_markers[p["id"]]=markers[-1]
 		elif p["kind"]=="landmark":
 			add_marker(p["label"],model.position+Vector3(0,3,0),Color("#f4e3a7"),26)
 		if p["kind"]=="npc":
@@ -148,8 +167,10 @@ func _ready()->void:
 		player=Player.new()
 		add_child(player)
 		inventory=state.get("inventory",{})
+		gathering=state.get("gather",{})
 		player.setup(self,selected,state,session_token)
 		apply_combat(state.get("combat",{}))
+		apply_gather(gathering)
 		var mark:=Label3D.new()
 		mark.text=String(selected.get("name","Viajante"))
 		mark.font_size=32
@@ -211,6 +232,7 @@ func make_surface(data:Dictionary)->void:
 func place(p:Dictionary)->Node3D:
 	var id:=String(p["asset"])
 	var path:="res://world/assets/"+id+".glb"
+	if p.get("kind")=="resource" and id=="rock":path="res://world/gather_assets/copper_vein.glb"
 	if p.get("region")=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+id+".glb"
 	var scene:=load(path) as PackedScene if ResourceLoader.exists(path) else null
@@ -331,6 +353,9 @@ func _process(delta:float)->void:
 			var chosen:Node3D=mob_nodes[selected_mob]
 			target_ring.position=Vector3(chosen.position.x,.08,chosen.position.z)
 	if is_instance_valid(player):
+		for id in resource_markers:
+			var n:Node3D=resource_nodes[id]
+			resource_markers[id].visible=labels_enabled and player.position.distance_to(n.position)<15
 		focus=focus.lerp(player.position,minf(delta*9,1))
 		update_camera()
 func _input(event:InputEvent)->void:
@@ -374,7 +399,10 @@ func _input(event:InputEvent)->void:
 						player.target=dest
 		update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_TAB:
+		if event.keycode==KEY_G or event.keycode==KEY_T:
+			gather_requested.emit(event.keycode==KEY_G)
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_TAB:
 			select_nearest()
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_F or event.keycode==KEY_1:
@@ -386,7 +414,9 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_ESCAPE:
 			release_mouse()
-			if is_instance_valid(player):player.cancel_auto_attack()
+			if is_instance_valid(player):
+				player.cancel_auto_attack()
+				player.cancel_gather()
 		elif event.keycode==KEY_Q:azimuth-=15
 		elif event.keycode==KEY_E:
 			var id:=nearest_npc()
@@ -398,7 +428,8 @@ func _input(event:InputEvent)->void:
 func _exit_tree()->void:
 	release_mouse()
 func toggle_markers()->void:
-	for m in markers:m.visible=not m.visible
+	labels_enabled=not labels_enabled
+	for m in markers:m.visible=labels_enabled
 
 
 func nearest_npc()->String:
@@ -528,3 +559,34 @@ func float_damage(pos:Vector3,amount:int)->void:
 
 func mob_heading(m:Dictionary)->float:
 	return float(m.get("heading",0.0))-(PI/2.0 if m["species"]=="slime" else 0.0)
+
+
+func apply_gather(data:Dictionary)->void:
+	if data.is_empty():return
+	gathering=data
+	for r in data.get("nodes",[]):
+		var id:String=r["id"]
+		if not resource_nodes.has(id):continue
+		resource_states[id]=r
+		var depleted:bool=int(r["charges"])==0
+		resource_nodes[id].visible=not depleted
+		if resource_depleted.has(id):resource_depleted[id].visible=depleted
+		var mark:Label3D=resource_markers[id]
+		mark.text="%s · %d/%d"%[r["name"],r["charges"],r["capacity"]]
+		mark.modulate=Color("#c3e6a2")
+		if depleted:
+			mark.text="%s · %ds"%[r["name"],ceili(float(r["remaining_ms"])/1000.0)]
+			mark.modulate=Color("#aaa99b")
+		elif r.get("reserved",false):
+			mark.text+=" · ocupado"
+			mark.modulate=Color("#e8b5a0")
+
+func nearest_resource()->String:
+	if map_id!="bosque" or not is_instance_valid(player):return ""
+	var result:=""
+	var best:=2.8
+	for id in resource_states:
+		var r:Dictionary=resource_states[id]
+		var d:float=player.authority.distance_to(Vector2(r["x"],r["z"]))
+		if d<=best:best=d;result=id
+	return result

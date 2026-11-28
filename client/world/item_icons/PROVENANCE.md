@@ -9,3 +9,6 @@ Tintas dos recursos ajustadas para iconografia; modelos fonte intactos, sem novo
 Atlas SHA256 0e142aacb2644927e8d39e845da8ba563c63223c890c0c51b990aedafd1eb4ad
 
 Iron sword GLB SHA256 c0bc5f80015eec99dd3dde63a90762a3396c694b925ea93e301f8c7f3b6e418f
+
+## P0.10
+Atlas ampliado para 640×512, 19 células, uma vazia. Quatro novas artes renderizadas dos modelos de coleta. Ver gather_assets/PROVENANCE.md. SHA256 atual fb941c3d5533f001ddcf47e7deb8b5598ea2ad8eec6dee5705264f17bec62d9b

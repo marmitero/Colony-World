@@ -41,3 +41,7 @@ Mob snapshot adds heading radians (world +Z forward) and state=patrol. Client au
 
 ## P0.9 — inventário
 Health/hello phase=P0.9, mode=inventory. Position/combat snapshots add inventory {items,equipment,gold,weight_g,max_weight_g,slots,max_slots,move_factor,potion_cd_ms}; combat adds loot, loot_gold, loot_lost, heal_event, heal. POST /v1/world/equipment {slot,item} (empty item unequips); POST /v1/world/potion {}; POST /v1/world/buy {npc,item} (one unit, server price and proximity). 409 inventory_unavailable / potion_unavailable. Starter accounts unchanged; absent equipment maps to starter kit if owned. Server owns caps, requirements, stock offers, XP/loot and durable cooldown, atomic roster update. No selling, player market or trading. Migration 007 prepared.
+
+
+## P0.10 — coleta
+Health/hello fase P0.10, mode=gathering. Snapshot world includes gather {nodes,active,continuous,remaining_ms,level,xp,xp_next,event,item,quantity,reward_xp,notice}. POST /v1/world/gather {node,continuous}; POST /v1/world/gather_stop {}. Server confirms node, equipped tool, proximity, region, capacity, HP, and reservation. Heartbeat movement executes one load after 6s with durable inventory+collector XP; no offline catchup. Shared reservations/charges in process memory; lease 2s and limit 15min. Movement/damage/death/combat/logout/character selection stop session. 409 gather_unavailable with state on invalid start. No direct item or XP input. Migration 008 prepared.

@@ -38,7 +38,7 @@ P0 iniciada após aprovação da P00.
 1. Baixe e extraia o repositório.
 2. Instale **Go 1.24+** uma vez e disponibilize **Godot 4.7.2** (executável na raiz, em tools/godot/GODOT_EXE.exe, no PATH ou variável GODOT_EXE).
 3. Dê duplo clique em `jogar.bat`. Ele compila e inicia o servidor local, importa o projeto Godot, abre o cliente e encerra apenas o servidor que iniciou ao fechar.
-4. Na P0.9, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
+4. Na P0.10, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
 
 Não há downloads automáticos, scripts de instalação nem credenciais versionadas.
 
@@ -83,9 +83,13 @@ Primeiro combate PvE autoritativo no Bosque do Orvalho. Tab/clique seleciona alv
 
 ## P0.9 — Inventário, equipamentos e consumíveis
 
-Bolsa B: 40 slots/80 kg, ícones, raridade, requisitos, equipar/desequipar, peso e materiais. H usa poção de vida T1 (45s). Derrotas geram XP, materiais e chance de ouro no servidor. Estoque inicial em Tovan, Elara e Nilo, sem mercado entre jogadores. [Relatório e balanceamento](docs/p0/P0.9.md). Entregue para aprovação.
+Bolsa B: 40 slots/80 kg, ícones, raridade, requisitos, equipar/desequipar, peso e materiais. H usa poção de vida T1 (45s). Derrotas geram XP, materiais e chance de ouro no servidor. Estoque inicial em Tovan, Elara e Nilo, sem mercado entre jogadores. [Relatório e balanceamento](docs/p0/P0.9.md). Aprovada pelo usuário.
 
 ### Diagnóstico de materiais
 A atualização de P0.9 elimina overrides de materiais do avatar e mantém variantes em cache. O renderer Compatibility permanece habilitado. Teste opcional no Godot local: `GODOT_EXE.exe --path client --script res://material_smoke.gd` (após importar o projeto). Confira `build/godot-game.log` se o erro persistir.
 
 **HUD provisória compacta:** vida/XP no canto esquerdo, região/menu no direito, atalhos embaixo. Menu contém câmera, rótulos, ajuda, missão e retorno ao salão. Ataques aparecem no bosque; alvo e interação são contextuais.
+
+
+## P0.10 — Coleta
+38 nós no Bosque do Orvalho (pinho, cobre, erva e cogumelo). Aproxime-se a 2,8m: T coleta uma carga; G inicia/para coleta contínua, Esc ou movimento cancela. Ferramentas equipadas pela bolsa B; até 6 cargas por nó, 6s por carga, 120s de respawn. Coletor evolui independentemente do Caçador; materiais e XP persistem. [Relatório e testes](docs/p0/P0.10.md). Entregue para aprovação.

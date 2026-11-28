@@ -12,8 +12,8 @@ P00 aprovada em 27/11/2026. Cada etapa exige código, teste, registro e aprovaç
 | P0.6 ✅ aprovada | NPCs, diálogo e tutorial |
 | P0.7 ✅ aprovada | Bosque do Orvalho; mundo contínuo, novos inimigos e recursos |
 | P0.8 ✅ aprovada | Combate, XP e atributos; regras autoritativas |
-| P0.9 ⏳ entregue | Inventário, equipamentos e consumíveis |
-| P0.10 | Coleta, ferramentas iniciais, nós e respawn |
+| P0.9 ✅ aprovada | Inventário, equipamentos e consumíveis |
+| P0.10 ⏳ entregue | Coleta, ferramentas iniciais, nós e respawn |
 | P0.11 | Desfiladeiro Ferrugem |
 | P0.12 | Sincronização multiplayer e dois clientes |
 | P0.13 | Persistência, transações e reconexão |

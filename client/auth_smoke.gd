@@ -10,7 +10,7 @@ func wait_for_idle(app: Node) -> bool:
 	return false
 
 func fail(message: String) -> void:
-	push_error("P09_SMOKE_FAIL "+message)
+	push_error("P10_SMOKE_FAIL "+message)
 	quit(1)
 
 func run() -> void:
@@ -329,6 +329,37 @@ func run() -> void:
 	print("CW_P08_COMBAT_LEVELUP_OK")
 	if world.item_quantity("slime_essence")<3:fail("loot totals");return
 	print("CW_P09_ITEMS_OK")
+	# Approach an existing pine in the continuous world; no teleport.
+	for waypoint in [Vector2(-68,5),Vector2(-60,-3),Vector2(-59.4,5)]:
+		for i in range(120):
+			if player.authority.distance_to(waypoint)<.55:break
+			player.test_direction=(waypoint-player.authority).normalized()
+			await create_timer(.1).timeout
+		player.test_direction=Vector2.ZERO
+		if player.authority.distance_to(waypoint)>1:fail("resource approach "+str(player.authority));return
+	if world.village.nearest_resource()!="resource_023":fail("resource proximity "+world.village.nearest_resource());return
+	var before:int=world.item_quantity("pine_log")
+	world.start_gather(false)
+	for i in range(100):
+		await create_timer(.1).timeout
+		if world.item_quantity("pine_log")>before:break
+	if world.item_quantity("pine_log")<=before or int(world.village.gathering["xp"])!=8 or world.village.gathering["active"]!="":
+		fail("manual gather");return
+	before=world.item_quantity("pine_log")
+	world.start_gather(true)
+	for i in range(100):
+		await create_timer(.1).timeout
+		if world.item_quantity("pine_log")>before:break
+	if world.item_quantity("pine_log")<=before or int(world.village.gathering["xp"])!=14 or world.village.gathering["active"]=="":
+		fail("continuous gather");return
+	player.cancel_gather()
+	for i in range(30):
+		await create_timer(.1).timeout
+		if world.village.gathering["active"]=="":break
+	if world.village.gathering["active"]!="" or int(world.village.resource_states["resource_023"]["charges"])!=4 or int(world.village.combat["level"])!=2:
+		fail("gather cancellation/accounting");return
+	print("CW_P10_GATHER_OK")
+
 	print("CW_P07_CONTINUOUS_WORLD_OK")
 	world.village.toggle_markers()
 	app.close_world_preview()
@@ -345,7 +376,7 @@ func run() -> void:
 	app.logout()
 	if not await wait_for_idle(app) or app.session_token!="" or not app.auth_form.visible:
 		fail("logout");return
-	print("CW_P09_UI_INVENTORY_OK")
+	print("CW_P10_UI_GATHER_OK")
 	app.sound.stop()
 	app.ambience.stop()
 	app.click_sound.stop()
