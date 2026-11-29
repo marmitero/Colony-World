@@ -9,3 +9,4 @@ func (s *Service) MoveToResidenceRegistrar(id string) Position {
 	s.states[id] = entry{Position: p, last: s.now()}
 	return p
 }
+

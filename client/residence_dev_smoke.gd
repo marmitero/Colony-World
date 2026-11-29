@@ -50,3 +50,4 @@ func run()->void:
 	app.queue_free()
 	await create_timer(.3).timeout
 	quit(0)
+

@@ -13,7 +13,8 @@
         "item_id": "pine_log",
         "quantity": 2
       }
-    ]
+    ],
+    "connection": "fence"
   },
   {
     "id": "bench",
@@ -167,6 +168,23 @@
       },
       {
         "item_id": "hide",
+        "quantity": 2
+      }
+    ]
+  },
+  {
+    "id": "wood_floor",
+    "name": "Piso de madeira",
+    "tier": 1,
+    "level": 1,
+    "width": 2,
+    "depth": 2,
+    "asset": "wood_floor",
+    "xp": 20,
+    "connection": "floor",
+    "inputs": [
+      {
+        "item_id": "pine_plank",
         "quantity": 2
       }
     ]

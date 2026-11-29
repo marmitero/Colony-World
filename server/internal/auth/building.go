@@ -12,17 +12,19 @@ const BuildLimit = 64
 var ErrBuilding = errors.New("construction unavailable")
 
 type BuildingRecipe struct {
-	ID     string      `json:"id"`
-	Name   string      `json:"name"`
-	Tier   int         `json:"tier"`
-	Level  int         `json:"level"`
-	Width  int         `json:"width"`
-	Depth  int         `json:"depth"`
-	Asset  string      `json:"asset"`
-	XP     int         `json:"xp"`
-	Inputs []ItemStack `json:"inputs"`
+	Connection string      `json:"connection,omitempty"`
+	ID         string      `json:"id"`
+	Name       string      `json:"name"`
+	Tier       int         `json:"tier"`
+	Level      int         `json:"level"`
+	Width      int         `json:"width"`
+	Depth      int         `json:"depth"`
+	Asset      string      `json:"asset"`
+	XP         int         `json:"xp"`
+	Inputs     []ItemStack `json:"inputs"`
 }
 type Building struct {
+	Creative bool   `json:"creative,omitempty"`
 	ID       int    `json:"id"`
 	Recipe   string `json:"recipe"`
 	X        int    `json:"x"`
@@ -61,13 +63,24 @@ func (b Building) HalfExtents() (float64, float64) {
 	return float64(r.Width) / 2, float64(r.Depth) / 2
 }
 func (b Building) Contains(x, z, margin float64) bool {
+	if buildingRecipes[b.Recipe].Connection == "floor" {
+		return false
+	}
 	hx, hz := b.HalfExtents()
 	return math.Abs(x-float64(b.X)) < hx+margin && math.Abs(z-float64(b.Z)) < hz+margin
 }
 func overlaps(a, b Building) bool {
+	ar, br := buildingRecipes[a.Recipe], buildingRecipes[b.Recipe]
+	if (ar.Connection == "floor") != (br.Connection == "floor") {
+		return false
+	}
+	margin := .2
+	if ar.Connection != "" && ar.Connection == br.Connection {
+		margin = 0
+	}
 	ax, az := a.HalfExtents()
 	bx, bz := b.HalfExtents()
-	return math.Abs(float64(a.X-b.X)) < ax+bx+.2 && math.Abs(float64(a.Z-b.Z)) < az+bz+.2
+	return math.Abs(float64(a.X-b.X)) < ax+bx+margin && math.Abs(float64(a.Z-b.Z)) < az+bz+margin
 }
 func validPlacement(b Building, others []Building) bool {
 	if _, ok := buildingRecipes[b.Recipe]; !ok || b.Rotation < 0 || b.Rotation >= 360 || b.Rotation%90 != 0 || b.X < -16 || b.X > 16 || b.Z < -16 || b.Z > 16 {
@@ -78,7 +91,7 @@ func validPlacement(b Building, others []Building) bool {
 		return false
 	}
 	// Reserve the entrance corridor: x +/-2, z 8..16.
-	if math.Abs(float64(b.X)) < hx+2.5 && float64(b.Z)+hz > 8 {
+	if buildingRecipes[b.Recipe].Connection != "floor" && math.Abs(float64(b.X)) < hx+2.5 && float64(b.Z)+hz > 8 {
 		return false
 	}
 	for _, o := range others {
@@ -110,19 +123,23 @@ func (s *Service) ResidenceBuildings(guest, owner string) []Building {
 	}
 	return append([]Building{}, c.Residence.Buildings...)
 }
-func (s *Service) Build(token, id string, b Building) (Character, error) {
+func (s *Service) Build(token, id string, b Building, creative ...bool) (Character, error) {
+	free := len(creative) > 0 && creative[0]
+	b.Creative = free
 	return s.mutateProgress(token, id, func(c *Character, _ *Progression) error {
 		if c.Residence == nil || len(c.Residence.Buildings) >= BuildLimit || !validPlacement(b, c.Residence.Buildings) {
 			return ErrBuilding
 		}
 		recipe := buildingRecipes[b.Recipe]
 		p := c.Career("builder")
-		if p.Level < recipe.Level {
+		if !free && p.Level < recipe.Level {
 			return ErrBuilding
 		}
-		for _, i := range recipe.Inputs {
-			if !c.remove(i.ItemID, i.Quantity) {
-				return ErrBuilding
+		if !free {
+			for _, i := range recipe.Inputs {
+				if !c.remove(i.ItemID, i.Quantity) {
+					return ErrBuilding
+				}
 			}
 		}
 		r := *c.Residence
@@ -130,7 +147,7 @@ func (s *Service) Build(token, id string, b Building) (Character, error) {
 		b.ID = r.NextBuildingID
 		r.Buildings = append(append([]Building{}, r.Buildings...), b)
 		c.Residence = &r
-		if p.Level < 50 {
+		if !free && p.Level < 50 {
 			p.XP += recipe.XP
 			for p.Level < 50 && p.XP >= XPRequired(p.Level) {
 				p.XP -= XPRequired(p.Level)
@@ -159,6 +176,9 @@ func (s *Service) Dismantle(token, id string, building int) (Character, error) {
 			// Return half of each ingredient rounded down, no XP; reject if bag cannot fit.
 			for _, in := range recipe.Inputs {
 				n := in.Quantity / 2
+				if b.Creative {
+					n = 0
+				}
 				if n > 0 && c.add(in.ItemID, n) != n {
 					return ErrBuilding
 				}

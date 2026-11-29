@@ -37,6 +37,7 @@ with tempfile.TemporaryDirectory() as d:
   t=req("/v1/auth/login",cred)["token"]
   ch=req("/v1/characters",{"slot":1,"name":"Comando","appearance":{"body":"standard","outfit":"earth"}},t,201)["slots"][0]
   req("/v1/characters/"+ch["id"]+"/select",{},t)
+  assert req("/v1/world/dev/creative",{},t,409)["error"]=="development_disabled"
   assert req("/v1/world/dev/residence",{},t,409)["error"]=="development_disabled"
   assert req("/v1/world/residence",{"op":"inspect","name":""},t)["residence"]["gold"]==0
   stop(p);p=start(env,True)
@@ -49,3 +50,4 @@ with tempfile.TemporaryDirectory() as d:
   print("CW_RESIDENCE_DEV_OPT_IN_AND_PERSISTENCE_OK")
  finally:
   if p.poll() is None:stop(p)
+

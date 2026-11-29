@@ -16,3 +16,4 @@ func (s *Service) PrepareResidenceTest(token, id string) (Character, error) {
 		return nil
 	})
 }
+

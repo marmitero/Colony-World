@@ -495,13 +495,18 @@ func _input(event:InputEvent)->void:
 			var t:float=-ray.y/direction.y
 			if t>0:
 				var p:Vector3=ray+direction*t
-				build_x.value=roundf(p.x-1000.0)
-				build_z.value=roundf(p.z)
+				var snapped:Vector2=village.snap_build_position(current_building(),Vector2(p.x-1000.0,p.z))
+				build_x.value=snapped.x
+				build_z.value=snapped.y
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if is_instance_valid(build_panel) and build_panel.visible:
-			if event.keycode==KEY_ESCAPE:
+			if event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SLASH]:
+				close_construction()
+				open_command(event.keycode==KEY_SLASH)
+				get_viewport().set_input_as_handled()
+			elif event.keycode==KEY_ESCAPE:
 				close_construction()
 				get_viewport().set_input_as_handled()
 			elif event.keycode==KEY_F5:
@@ -1434,7 +1439,7 @@ func build_construction_ui(style:StyleBoxFlat)->void:
 	build_notice=app.label("",12,Color("#f2dfa0"))
 	build_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(build_notice)
-	box.add_child(app.label("Estruturas existentes · desmontar recupera metade",11))
+	box.add_child(app.label("Desmontar: metade dos insumos (criativo: zero)",11))
 	build_existing=OptionButton.new()
 	box.add_child(build_existing)
 	build_existing.item_selected.connect(func(_i):build_remove.disabled=build_existing.item_count==0 or build_pending)
@@ -1456,15 +1461,17 @@ func open_construction()->void:
 	village.player.cancel_auto_attack()
 	village.player.cancel_gather()
 	village.dialog_open=true
-	village.player.interaction_locked=true
+	village.build_mode=true
+	village.player.interaction_locked=false
 	build_panel.show()
-	build_notice.text="Prévia verde: posição livre; vermelha: posição inválida."
+	build_notice.text="WASD: mover · botão direito: câmera · clique: posição. Verde: livre; vermelho: inválido."
 	build_signature=""
 	refresh_construction(true)
 
 func close_construction()->void:
 	if not is_instance_valid(build_panel) or not build_panel.visible:return
 	build_panel.hide()
+	village.build_mode=false
 	village.clear_build_preview()
 	village.dialog_open=false
 	village.player.interaction_locked=false
@@ -1494,6 +1501,9 @@ func refresh_construction(force:bool)->void:
 	build_info.text="Construtor Nv.%d · XP %d · +%d XP
 %d×%d m · %d/64 estruturas
 %s"%[career["level"],career["xp"],r["xp"],r["width"],r["depth"],village.buildings.size(),", ".join(ingredients)]
+	if village.player.creative:
+		build_info.text="CRIATIVO · sem materiais, nível ou XP\n"+build_info.text
+		enough=true
 	build_confirm.disabled=not enough or not valid or build_pending or not village.player.online
 	var signature:=JSON.stringify([b,village.buildings,valid])
 	if force or signature!=build_signature:
@@ -1503,6 +1513,7 @@ func refresh_construction(force:bool)->void:
 		build_existing.clear()
 		for existing in village.buildings:
 			var name_:String=village.building_catalog[existing["recipe"]]["name"]
+			if existing.get("creative",false):name_+=" · criativo"
 			build_existing.add_item("%s · (%d,%d)"%[name_,existing["x"],existing["z"]],int(existing["id"]))
 			if int(existing["id"])==chosen:build_existing.select(build_existing.item_count-1)
 	build_remove.disabled=build_existing.item_count==0 or build_pending or not village.player.online
@@ -1539,7 +1550,7 @@ func build_command_ui(style:StyleBoxFlat)->void:
 	command_panel.add_child(box)
 	box.add_child(app.label("CHAT LOCAL · COMANDOS DE TESTE",13,Color("#ead2a3")))
 	command_input=LineEdit.new()
-	command_input.placeholder_text="/residence"
+	command_input.placeholder_text="/residence ou /creative"
 	command_input.custom_minimum_size.x=440
 	box.add_child(command_input)
 	command_input.text_submitted.connect(submit_command)
@@ -1567,5 +1578,8 @@ func submit_command(value:String)->void:
 	close_command()
 	if value.strip_edges().to_lower()=="/residence":
 		village.player.action("/v1/world/dev/residence",{})
+	elif value.strip_edges().to_lower()=="/creative":
+		village.player.action("/v1/world/dev/creative",{})
 	else:
-		notify_hud("Comando desconhecido. Use /residence para o teste local.")
+		notify_hud("Comando desconhecido. Use /residence ou /creative.")
+

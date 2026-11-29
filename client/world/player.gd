@@ -26,6 +26,7 @@ var target:Variant=null
 var desired:=Vector2.ZERO
 var test_direction:=Vector2.ZERO
 var interaction_locked:=false
+var creative:=false
 var running:=false
 var authority:=Vector2.ZERO
 var zone:="safe"
@@ -113,6 +114,7 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	position=Vector3(state["x"],0,state["z"])
 	authority=Vector2(position.x,position.z)
 	zone=state.get("zone","safe")
+	creative=state.get("creative",false)
 	http=HTTPRequest.new()
 	http.timeout=8
 	http.use_threads=true
@@ -317,7 +319,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var action_path:=request_action
 	request_action=""
 	if action_path=="/v1/world/gather":gathering_requested=false
-	if action_path=="/v1/world/dev/residence" and code==409:
+	if action_path in ["/v1/world/dev/residence","/v1/world/dev/creative"] and code==409:
 		action_feedback.emit("Comando de teste indisponível. Inicie pelo jogar.bat com personagem vivo.")
 		state_changed.emit()
 		return
@@ -361,6 +363,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		for m in data.get("combat",{}).get("mobs",[]):world.mob_events[m["id"]]=int(m.get("event",0))
 		resynchronized.emit(data)
 		action_feedback.emit("Conexão restabelecida.")
+	creative=data.get("creative",false)
 	world.careers=data.get("careers",world.careers)
 	world.craft_cd_ms=int(data.get("craft_cd_ms",0))
 	world.refining=data.get("refine",{})
@@ -400,7 +403,9 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		cancel_auto_attack()
 		world.set_focus(position,world.zoom)
 	state_changed.emit()
-	if action_path=="/v1/world/dev/residence":
+	if action_path=="/v1/world/dev/creative":
+		action_feedback.emit("Modo criativo ATIVADO · sem custo ou XP." if creative else "Modo criativo DESATIVADO.")
+	elif action_path=="/v1/world/dev/residence":
 		action_feedback.emit("Teste de residência preparado. Abra R ou fale com Sela.")
 	elif action_path=="/v1/world/building":
 		building_response.emit(true)
@@ -647,3 +652,4 @@ func retry_state()->void:
 		busy=false
 		request_action=""
 		begin_reconnect()
+

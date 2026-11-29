@@ -36,6 +36,7 @@ func NewHandler(s *auth.Service) http.Handler {
 }
 func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 	devResidence := len(development) > 0 && development[0]
+	creative := map[string]string{}
 	mux := http.NewServeMux()
 	movement := world.New()
 	combat := world.NewCombat(movement)
@@ -63,6 +64,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			authError(w, err)
 			return
 		}
+		st.Creative = devResidence && creative[bearer(r)] == ch.ID
 		v := gather.View(ch, bearer(r))
 		st.Gather = &v
 		rv := refiner.View(ch.ID, bearer(r))
@@ -121,7 +123,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 				reject()
 				return
 			}
-			next, e = s.Build(bearer(r), c.ID, in.Building)
+			next, e = s.Build(bearer(r), c.ID, in.Building, devResidence && creative[bearer(r)] == c.ID)
 		case "dismantle":
 			next, e = s.Dismantle(bearer(r), c.ID, in.Building.ID)
 		default:
@@ -137,6 +139,30 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			return
 		}
 		writeState(w, r, combat.State(next))
+	})
+	mux.HandleFunc("POST /v1/world/dev/creative", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{}
+		if !decode(w, r, &in) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		if !devResidence {
+			write(w, 409, map[string]string{"error": "development_disabled"})
+			return
+		}
+		token := bearer(r)
+		if creative[token] == c.ID {
+			delete(creative, token)
+		} else {
+			creative[token] = c.ID
+		}
+		writeState(w, r, combat.State(c))
 	})
 	// Temporary local residential testing, enabled explicitly by the local launcher.
 	mux.HandleFunc("POST /v1/world/dev/residence", func(w http.ResponseWriter, r *http.Request) {
@@ -295,6 +321,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		if c, err := s.Selected(bearer(r)); err == nil {
 			gather.Stop(c.ID, "Sessão encerrada.")
 			refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
+			delete(creative, bearer(r))
 			combat.Leave(c.ID)
 			movement.ExitResidence(c.ID)
 			if err := save(true); err != nil {
@@ -332,6 +359,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		mux.HandleFunc("POST /v1/characters/{id}/"+action, func(w http.ResponseWriter, r *http.Request) {
 			worldMu.Lock()
 			defer worldMu.Unlock()
+			delete(creative, bearer(r))
 			if c, err := s.Selected(bearer(r)); err == nil {
 				gather.Stop(c.ID, "Sessão encerrada.")
 				refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
@@ -372,6 +400,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		}
 		gather.Stop(c.ID, "Sessão encerrada.")
 		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
+		delete(creative, bearer(r))
 		combat.Leave(c.ID)
 		movement.ExitResidence(c.ID)
 		if err := save(true); err != nil {

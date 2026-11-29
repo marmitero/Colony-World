@@ -60,6 +60,7 @@ signal gather_requested(continuous:bool)
 signal attack_requested(kind:String)
 signal target_changed
 var dialog_open:=false
+var build_mode:=false
 signal npc_requested(id:String)
 var instances:=0
 var elapsed:=0.0
@@ -439,7 +440,9 @@ func _process(delta:float)->void:
 		focus=focus.lerp(player.position,minf(delta*9,1))
 		update_camera()
 func _input(event:InputEvent)->void:
-	if not enabled or dialog_open:return
+	if not enabled or (dialog_open and not build_mode):return
+	if build_mode and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:return
+	if build_mode and event is InputEventKey:return
 	if event is InputEventMouseMotion and look_drag:
 		azimuth-=event.relative.x*.18
 		if camera_mode!=0:pitch=clampf(pitch+event.relative.y*.16,-65.0,65.0)
@@ -783,6 +786,7 @@ func residence_walkable(p:Vector2)->bool:
 	var local:=p-Vector2(1000,0)
 	if absf(local.x)>15.65 or absf(local.y)>15.65:return false
 	for b in buildings:
+		if building_connection(b)=="floor":continue
 		var half:=building_half(b)+Vector2(.35,.35)
 		var d:=local-Vector2(b["x"],b["z"])
 		if absf(d.x)<half.x and absf(d.y)<half.y:return false
@@ -792,11 +796,16 @@ func valid_build_preview(b:Dictionary)->bool:
 	var h:=building_half(b)
 	var p:=Vector2(b["x"],b["z"])
 	if absf(p.x)+h.x>15 or absf(p.y)+h.y>15:return false
-	if absf(p.x)<h.x+2.5 and p.y+h.y>8:return false
+	var connection:=building_connection(b)
+	if connection!="floor" and absf(p.x)<h.x+2.5 and p.y+h.y>8:return false
 	for other in buildings:
+		var other_connection:=building_connection(other)
+		if (connection=="floor")!=(other_connection=="floor"):continue
 		var d:=p-Vector2(other["x"],other["z"])
-		var extent:=h+building_half(other)+Vector2(.2,.2)
+		var margin:=0.0 if connection!="" and connection==other_connection else .2
+		var extent:=h+building_half(other)+Vector2(margin,margin)
 		if absf(d.x)<extent.x and absf(d.y)<extent.y:return false
+	if connection=="floor":return true
 	if is_instance_valid(player):
 		var d:Vector2=p-(player.authority-Vector2(1000,0))
 		if absf(d.x)<h.x+.45 and absf(d.y)<h.y+.45:return false
@@ -822,6 +831,9 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 	parent.add_child(wrapper)
 	wrapper.position=Vector3(b["x"],0,b["z"])
 	wrapper.rotation_degrees.y=float(b["rotation"])
+	if building_connection(b)!="":
+		make_connected_piece(wrapper,b,ghost)
+		return wrapper
 	var path:="res://world/assets/"+str(r["asset"])+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+str(r["asset"])+".glb"
 	var model:Node3D=load(path).instantiate()
@@ -869,3 +881,85 @@ func show_build_preview(b:Dictionary)->void:
 	clear_build_preview()
 	if instance_id!="" and is_instance_valid(residence_root) and building_catalog.has(b.get("recipe","")):
 		building_preview=make_building(residence_root,b,true)
+
+func building_connection(b:Dictionary)->String:
+	return str(building_catalog.get(b.get("recipe",""),{}).get("connection",""))
+
+func snap_build_position(b:Dictionary,raw:Vector2)->Vector2:
+	var result:=raw.round()
+	var best:=.85
+	var connection:=building_connection(b)
+	if connection=="":return result
+	var h:=building_half(b)
+	for other in buildings:
+		if building_connection(other)!=connection:continue
+		var q:=Vector2(other["x"],other["z"])
+		var ext:=h+building_half(other)
+		for offset in [Vector2(ext.x,0),Vector2(-ext.x,0),Vector2(0,ext.y),Vector2(0,-ext.y)]:
+			var candidate:Vector2=(q+offset).round()
+			var trial:=b.duplicate()
+			trial["x"]=int(candidate.x)
+			trial["z"]=int(candidate.y)
+			var distance:=raw.distance_to(candidate)
+			if distance<best and valid_build_preview(trial):
+				best=distance
+				result=candidate
+	return result
+
+func piece_box(parent:Node3D,at:Vector3,dimensions:Vector3,color:Color)->MeshInstance3D:
+	var n:=MeshInstance3D.new()
+	var mesh:=BoxMesh.new()
+	mesh.size=dimensions
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=color
+	mat.roughness=.93
+	if color.a<1:mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.material=mat
+	n.mesh=mesh
+	n.position=at
+	parent.add_child(n)
+	return n
+
+func fence_ends(b:Dictionary)->Array[Vector2]:
+	var center:=Vector2(b["x"],b["z"])
+	var axis:=Vector2(0,1) if int(b["rotation"])%180==90 else Vector2(1,0)
+	return [center-axis*1.5,center+axis*1.5]
+
+func make_connected_piece(wrapper:Node3D,b:Dictionary,ghost:bool)->void:
+	var valid:=valid_build_preview(b) if ghost else true
+	var tint:=Color(.36,.85,.55,.48) if valid else Color(.92,.26,.25,.48)
+	if building_connection(b)=="floor":
+		for i in range(5):
+			var color:=tint if ghost else Color("#a77c4d") if i%2==0 else Color("#b58a59")
+			piece_box(wrapper,Vector3(-.8+i*.4,.035,0),Vector3(.4,.07,2),color)
+		return
+	var wood:=tint if ghost else Color("#93663f")
+	var rail:=tint if ghost else Color("#af8051")
+	for y in [.42,.86]:
+		piece_box(wrapper,Vector3(0,y,0),Vector3(3,.14,.16),rail)
+	for x in [-1.5,0,1.5]:
+		piece_box(wrapper,Vector3(x,.59,0),Vector3(.18,1.18,.18),wood)
+	# Join endpoints to adjacent fence center-lines, including perpendicular corners.
+	for end in fence_ends(b):
+		for other in buildings:
+			if building_connection(other)!="fence" or (other["x"]==b["x"] and other["z"]==b["z"]):continue
+			var ends:=fence_ends(other)
+			var nearest:=Geometry2D.get_closest_point_to_segment(end,ends[0],ends[1])
+			var distance:=end.distance_to(nearest)
+			if distance<.01 or distance>.76:continue
+			var a:Vector3=wrapper.to_local(Vector3(1000+end.x,0,end.y))
+			var z:Vector3=wrapper.to_local(Vector3(1000+nearest.x,0,nearest.y))
+			for y in [.42,.86]:
+				var bridge:=piece_box(wrapper,(a+z)*.5+Vector3(0,y,0),Vector3(distance,.14,.16),rail)
+				bridge.rotation.y=-atan2(z.z-a.z,z.x-a.x)
+	if not ghost:
+		var body:=StaticBody3D.new()
+		body.collision_layer=1
+		body.collision_mask=0
+		var shape:=CollisionShape3D.new()
+		var collider:=BoxShape3D.new()
+		collider.size=Vector3(3,1.18,1)
+		shape.shape=collider
+		shape.position.y=.59
+		body.add_child(shape)
+		wrapper.add_child(body)

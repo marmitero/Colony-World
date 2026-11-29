@@ -40,6 +40,12 @@ func run()->void:
 		w.build_recipe.select(i)
 		w.refresh_construction(true)
 		if not is_instance_valid(w.village.building_preview):fail("recipe model");return
+	var before:Vector2=w.village.player.authority
+	w.village.player.test_direction=Vector2(1,0)
+	await create_timer(.8).timeout
+	w.village.player.test_direction=Vector2.ZERO
+	await create_timer(.3).timeout
+	if w.village.player.authority.distance_to(before)<1:fail("movement with build panel");return
 	var idx:int=w.build_ids.find("fence")
 	w.build_recipe.select(idx)
 	w.rotate_construction()
@@ -64,6 +70,33 @@ func run()->void:
 	w.refresh_construction(true)
 	w.build_confirm.pressed.emit()
 	if not await wait_build(w) or w.village.buildings.size()!=1 or w.item_quantity("pine_log")!=7:fail("second placement");return
+	w.close_construction()
+	w.open_command()
+	w.submit_command("/creative")
+	for i in range(50):
+		if w.village.player.creative:break
+		await create_timer(.1).timeout
+	if not w.village.player.creative:fail("creative toggle");return
+	w.open_construction()
+	w.build_recipe.select(w.build_ids.find("reinforced_house"))
+	w.build_x.value=6
+	w.build_z.value=-6
+	w.refresh_construction(true)
+	if w.build_confirm.disabled:fail("creative tier");return
+	w.build_confirm.pressed.emit()
+	if not await wait_build(w) or w.village.buildings.size()!=2 or w.item_quantity("pine_log")!=7:fail("creative place");return
+	var house_id:int=w.village.buildings[-1]["id"]
+	for i in range(w.build_existing.item_count):
+		if w.build_existing.get_item_id(i)==house_id:w.build_existing.select(i)
+	w.build_remove.pressed.emit()
+	if not await wait_build(w) or w.village.buildings.size()!=1 or w.item_quantity("pine_plank")!=0:fail("creative refund");return
+	w.close_construction()
+	w.open_command()
+	w.submit_command("/creative")
+	for i in range(50):
+		if not w.village.player.creative:break
+		await create_timer(.1).timeout
+	if w.village.player.creative:fail("creative off");return
 	print("CW_P14_BUILD_UI_OK")
 	w.close_construction()
 	app.close_world_preview()

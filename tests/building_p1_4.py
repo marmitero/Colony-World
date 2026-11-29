@@ -27,7 +27,7 @@ def login(role):
 def action(t,op,name="",status=200):return req("/v1/world/residence",{"op":op,"name":name},t,status)
 def build(t,recipe,x,z,rot=0,status=200):return req("/v1/world/building",{"op":"place","building":{"recipe":recipe,"x":x,"z":z,"rotation":rot}},t,status)
 with tempfile.TemporaryDirectory() as d:
- env=dict(os.environ,CW_DATA_DIR=d,CW_ADDR="127.0.0.1:3000",XDG_DATA_HOME=d,XDG_CONFIG_HOME=d)
+ env=dict(os.environ,CW_DATA_DIR=d,CW_ADDR="127.0.0.1:3000",CW_RESIDENCE_TEST="1",XDG_DATA_HOME=d,XDG_CONFIG_HOME=d)
  p=start(env)
  try:
   ids={}
@@ -59,8 +59,16 @@ with tempfile.TemporaryDirectory() as d:
   b=req("/v1/world/move",{"dx":0,"dz":0,"steps":[],"compact":True},g)
   assert len(b["buildings"])==2
   print("CW_P14_BUILD_GUEST_SYNC_OK",flush=True)
+  assert req("/v1/world/dev/creative",{},o)["creative"]
+  build(o,"fence",-5,3,90)
+  build(o,"fence",-3,4,0)
+  build(o,"wood_floor",-5,0)
+  build(o,"wood_floor",-3,0)
+  build(o,"wood_floor",-4,0,status=409)
+  assert not req("/v1/world/dev/creative",{},o)["creative"]
+  print("CW_P14_CONNECTED_PIECES_OK",flush=True)
   stop(p);p=start(env);o,_=login("owner")
-  a=action(o,"enter");assert len(a["buildings"])==2 and a["careers"]["builder"]["level"]==2
+  a=action(o,"enter");assert len(a["buildings"])==6 and a["careers"]["builder"]["level"]==2
   assert sum(x["quantity"] for x in a["inventory"]["items"] if x["item_id"]=="pine_log")==5
   print("CW_P14_BUILD_PERSISTENCE_OK")
  finally:

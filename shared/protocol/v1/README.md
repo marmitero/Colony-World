@@ -80,3 +80,6 @@ Health/hello fase P1.4. Comando de teste residencial restaurado apenas no modo l
 
 ### Auxiliar temporário local
 POST /v1/world/dev/residence {}: habilitado somente com CW_RESIDENCE_TEST=1; personagem autenticado selecionado e vivo. Completa saldo até 10.000 G e elegibilidade se sem escritura, leva à Sela, retorna snapshot completo. Não altera estruturas ou materiais, desativado por padrão.
+
+
+POST /v1/world/dev/creative {} alterna modo por sessão/personagem autenticado, somente com flag de desenvolvimento local. Snapshot completo/compacto inclui creative (bool). Build usa modo determinado pelo servidor; peças gratuitas marcadas creative=true, sem XP/insumos/refund. Família connection=fence/floor permite contato, floor não bloqueia nem ocupa camada sólida.
