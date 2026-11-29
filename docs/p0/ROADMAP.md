@@ -17,11 +17,14 @@ P00 aprovada em 27/11/2026. Cada etapa exige código, teste, registro e aprovaç
 | P0.11 ✅ aprovada | Desfiladeiro Ferrugem |
 | P0.12 ✅ aprovada | Sincronização multiplayer e dois clientes |
 | P0.13 ✅ aprovada | Persistência, transações e reconexão |
-| P0.14 ⏳ entregue | HUD, som e polimento |
-| P0.15 | Auditoria, regresso, build e demonstração completa |
+| P0.14 ✅ aprovada | HUD, som e polimento |
+| P0.15 ⏳ entregue | Auditoria, regresso, build e demonstração completa |
 
 O cliente Godot e o serviço Go permanecem separados. PostgreSQL é o alvo de produção; P0.13 consolida persistência transacional em arquivo local para o vertical slice. Não afirmar que há MMO até a conexão e persistência completas. Atualizar jogar.bat conforme cada fase.
 
 
 
 
+
+
+P0.15 encerra tecnicamente o vertical slice; aceite final pendente do usuário. A P1 (seis profissões T1–T2, terreno/construção, mercado, contratos, arena e expansão de mapas) exige autorização posterior. [Auditoria final](P0.15.md) · [Balanceamento vigente](BALANCE_P0.md) · [Inventário runtime](ASSETS_RUNTIME.md) · [Demonstração](DEMONSTRACAO.md).

@@ -38,7 +38,7 @@ P0 iniciada após aprovação da P00.
 1. Baixe e extraia o repositório.
 2. Instale **Go 1.24+** uma vez e disponibilize **Godot 4.7.2** (executável na raiz, em tools/godot/GODOT_EXE.exe, no PATH ou variável GODOT_EXE).
 3. Dê duplo clique em `jogar.bat`. Ele compila e inicia o servidor local, importa o projeto Godot, abre o cliente e encerra apenas o servidor que iniciou ao fechar.
-4. Na P0.14, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
+4. Na P0.15, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
 
 Não há downloads automáticos, scripts de instalação nem credenciais versionadas.
 
@@ -110,9 +110,14 @@ Dois clientes Godot podem entrar no mesmo servidor local (porta 3000), usando co
 O serviço local salva posição, vida, energia, cooldowns, mortos até respawn e cargas de recursos. Recompensas/consumíveis e efeitos no mundo são confirmados na mesma gravação atômica. Sessões persistem como hashes com expiração; cliente reconecta automaticamente sem reenviar ações. Compatível com contas e personagens anteriores, porta 3000 e jogar.bat preservados. [Relatório e testes](docs/p0/P0.13.md). Aprovada pelo usuário em 29/11/2026.
 
 ### P0.13 — alternativa de inicialização sem importação
-A correção histórica da P0.13 ofereceu pacote pré-importado; ele não é compatível com P0.14 e o launcher atual o ignora. Consulte [Diagnóstico e pacote P0.13](docs/p0/P0.13-IMPORT.md). Sem mudanças de gameplay; este ajuste não aprova nem avança a etapa.
+A correção histórica da P0.13 ofereceu pacote pré-importado; ele não é compatível com P0.15 e o launcher atual o ignora. Consulte [Diagnóstico e pacote P0.13](docs/p0/P0.13-IMPORT.md). Sem mudanças de gameplay; este ajuste não aprova nem avança a etapa.
 
 
 ## P0.14 — HUD, som e polimento
 
-HUD compacta refinada com barras suaves, vida do alvo, recarga/quantidade de poções, avisos breves de região e nível e histórico local recolhível (F8). Três trilhas regionais com crossfade, efeitos de combate/coleta/loot e controles independentes de volume no menu; iluminação sutil por região e rótulos limitados por proximidade. Os dados, regras de gameplay e mundo contínuo permanecem intactos. [Relatório e roteiro](docs/p0/P0.14.md). Entregue para aprovação.
+HUD compacta refinada com barras suaves, vida do alvo, recarga/quantidade de poções, avisos breves de região e nível e histórico local recolhível (F8). Três trilhas regionais com crossfade, efeitos de combate/coleta/loot e controles independentes de volume no menu; iluminação sutil por região e rótulos limitados por proximidade. Os dados, regras de gameplay e mundo contínuo permanecem intactos. [Relatório e roteiro](docs/p0/P0.14.md). Aprovada pelo usuário em 29/11/2026.
+
+
+## P0.15 — Fechamento técnico do vertical slice
+
+Auditoria, regressão, pacote de demonstração Windows x64 e documentação final. O launcher suporta código-fonte (Go + Godot 4.7.2) ou demonstração pré-compilada (apenas Godot 4.7.2 fornecido separadamente, sem importação). [Demonstração e comandos](docs/p0/DEMONSTRACAO.md) · [Auditoria](docs/p0/P0.15.md) · [Balanceamento implementado](docs/p0/BALANCE_P0.md) · [Inventário dos assets](docs/p0/ASSETS_RUNTIME.md). Entregue para aprovação; P1 ainda não iniciada.

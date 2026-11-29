@@ -57,3 +57,6 @@ Hello phase=P0.13, mode=persistence. Estado mantém protocolo v1 e formato de P0
 
 ## P0.14 — polimento
 Hello phase=P0.14, mode=persistence. Nenhum campo novo, endpoint, alteração de balanceamento, armazenamento ou autoridade. Cliente deriva feedback visual e sonoro dos contadores existentes (attack_event, hurt_event, kill_event, heal_event, gather.event) e da mudança de região; resync redefine baseline e não reproduz eventos antigos. Histórico de atividade local limitado a 16 entradas, não é chat multiplayer.
+
+## P0.15 — fechamento do vertical slice
+Hello phase=P0.15, mode=persistence. Protocolo v1, armazenamento local e todas as mecânicas aprovadas preservados; não há alterações de schema ou parâmetros. Manifesto de demonstração release-p015.json (fora do runtime de rede) registra fase, plataforma, versão Godot e SHA-256 de pack e servidor. Launcher verifica integridade antes de executar, usa loopback 3000; modo fonte permanece disponível. Não é assinatura de distribuição.
