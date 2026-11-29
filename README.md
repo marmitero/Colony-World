@@ -153,3 +153,6 @@ No jogo iniciado por `jogar.bat`, pressione Enter, digite `/residence` e confirm
 
 ### Ajustes da construção
 WASD/Shift continuam funcionando no painel V. Cercas conectam-se em linha e cantos, pisos de madeira encaixam sem espaços. Enter → /creative alterna teste local sem custo ou nível, sem XP/reembolso de peças gratuitas. /residence permanece.
+
+### P1.4.1 — Correção de compatibilidade do /creative
+Identificação de versão P1.4.1 evita cliente novo conectado a servidor P1.4 antigo. Respostas de comando indisponível não encerram a sessão. Feche launcher anterior e execute jogar.bat atualizado.

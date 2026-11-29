@@ -71,6 +71,14 @@ func run()->void:
 	w.build_confirm.pressed.emit()
 	if not await wait_build(w) or w.village.buildings.size()!=1 or w.item_quantity("pine_log")!=7:fail("second placement");return
 	w.close_construction()
+	# Simulate the normal HTTP response from a prior server lacking the command.
+	for i in range(50):
+		if not w.village.player.busy:break
+		await create_timer(.05).timeout
+	w.village.player.request_action="/v1/world/dev/creative"
+	w.village.player.on_response(HTTPRequest.RESULT_SUCCESS,404,PackedStringArray(),PackedByteArray())
+	if not w.village.player.online or not is_instance_valid(app.world_preview):fail("missing command ended session");return
+	print("CW_P141_MISSING_COMMAND_SESSION_OK")
 	w.open_command()
 	w.submit_command("/creative")
 	for i in range(50):

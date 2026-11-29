@@ -319,7 +319,11 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var action_path:=request_action
 	request_action=""
 	if action_path=="/v1/world/gather":gathering_requested=false
-	if action_path in ["/v1/world/dev/residence","/v1/world/dev/creative"] and code==409:
+	if action_path in ["/v1/world/dev/residence","/v1/world/dev/creative"] and code in [404,405,409]:
+		if code in [404,405]:
+			action_feedback.emit("Comando indisponível nesta versão do servidor. Feche o jogo e inicie a versão P1.4.1 pelo jogar.bat.")
+			state_changed.emit()
+			return
 		action_feedback.emit("Comando de teste indisponível. Inicie pelo jogar.bat com personagem vivo.")
 		state_changed.emit()
 		return
