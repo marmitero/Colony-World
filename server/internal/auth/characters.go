@@ -61,6 +61,7 @@ type CharacterInput struct {
 type charDisk struct {
 	Version int               `json:"version"`
 	Rosters map[string]Roster `json:"rosters"`
+	World   json.RawMessage   `json:"world,omitempty"`
 }
 
 func validAppearance(a Appearance) bool {
@@ -128,10 +129,11 @@ func (s *Service) loadCharacters() error {
 		}
 	}
 	s.characters = d.Rosters
+	s.world = d.World
 	return nil
 }
 func (s *Service) writeRosters(m map[string]Roster) error {
-	b, e := json.MarshalIndent(charDisk{1, m}, "", "  ")
+	b, e := json.MarshalIndent(charDisk{1, m, s.world}, "", "  ")
 	if e != nil {
 		return e
 	}

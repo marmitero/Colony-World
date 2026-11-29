@@ -268,7 +268,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	settings_box.add_child(close_menu)
 	menu_button.pressed.connect(func():village.release_mouse();settings_panel.visible=not settings_panel.visible)
 	village.player.state_changed.connect(update_status)
-	village.player.session_lost.connect(app.close_world_preview)
+	village.player.session_lost.connect(app.session_expired)
+	village.player.resynchronized.connect(reset_event_baseline)
 	village.camera_mode_changed.connect(on_camera_mode)
 	on_camera_mode(village.camera_mode)
 	build_quest_ui(style)
@@ -292,7 +293,7 @@ func update_status()->void:
 	region_title.text="DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
 	zone_label.text="PvP futuro · sem PvP" if village.player.zone=="pvp_future" else "Não PvP" if village.map_id!="bravamar" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
 	update_combat()
-	status.text="" if village.player.online else "Conexão interrompida"
+	status.text="" if village.player.online else "Reconectando…"
 	status.visible=not village.player.online
 	if talk_button!=null:
 		var id:String=village.nearest_npc()
@@ -844,3 +845,11 @@ func update_gather_hud()->void:
 		notify_hud(data["notice"])
 	last_gather_event=data.get("event",0)
 	last_gather_active=active
+
+
+func reset_event_baseline(data:Dictionary)->void:
+	var cv:Dictionary=data.get("combat",{})
+	last_kill=int(cv.get("kill_event",0))
+	last_hurt=int(cv.get("hurt_event",0))
+	last_heal=int(cv.get("heal_event",0))
+	last_gather_event=int(data.get("gather",{}).get("event",0))

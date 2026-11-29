@@ -57,7 +57,7 @@ type GatherResult struct {
 	Quantity, XP int
 }
 
-func (s *Service) AwardGather(token, id, item, tool string, continuous bool) (GatherResult, error) {
+func (s *Service) AwardGather(token, id, item, tool string, continuous bool, checkpoint ...[]byte) (GatherResult, error) {
 	result := GatherResult{}
 	c, e := s.mutateProgress(token, id, func(c *Character, _ *Progression) error {
 		// Caller picks item/tool from authoritative node definitions, never client values.
@@ -91,7 +91,7 @@ func (s *Service) AwardGather(token, id, item, tool string, continuous bool) (Ga
 		result.Quantity = got
 		result.XP = xp
 		return nil
-	})
+	}, checkpoint...)
 	result.Character = c
 	return result, e
 }

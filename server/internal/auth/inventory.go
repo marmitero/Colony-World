@@ -218,7 +218,7 @@ func (s *Service) Buy(token, id, npc, item string) (Character, error) {
 		return nil
 	})
 }
-func (s *Service) ConsumeHealth(token, id string) (Character, error) {
+func (s *Service) ConsumeHealth(token, id string, checkpoint ...[]byte) (Character, error) {
 	return s.mutateProgress(token, id, func(c *Character, _ *Progression) error {
 		now := s.now()
 		if c.PotionReadyAt != nil && now.Before(*c.PotionReadyAt) {
@@ -230,7 +230,7 @@ func (s *Service) ConsumeHealth(token, id string) (Character, error) {
 		ready := now.Add(45 * time.Second)
 		c.PotionReadyAt = &ready
 		return nil
-	})
+	}, checkpoint...)
 }
 
 type KillResult struct {
@@ -241,7 +241,7 @@ type KillResult struct {
 }
 
 // Material and gold reward is generated once, in the same roster write as XP.
-func (s *Service) AwardKillLoot(token, id string, level int, species string) (KillResult, error) {
+func (s *Service) AwardKillLoot(token, id string, level int, species string, checkpoint ...[]byte) (KillResult, error) {
 	result := KillResult{Loot: []ItemStack{}}
 	c, e := s.mutateProgress(token, id, func(c *Character, p *Progression) error {
 		beforeLevel := c.Level
@@ -302,7 +302,7 @@ func (s *Service) AwardKillLoot(token, id string, level int, species string) (Ki
 			result.Gold = g
 		}
 		return nil
-	})
+	}, checkpoint...)
 	result.Character = c
 	return result, e
 }

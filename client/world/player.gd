@@ -19,6 +19,9 @@ var running:=false
 var authority:=Vector2.ZERO
 var zone:="safe"
 var online:=true
+var retry_at:=0
+var retry_delay:=1000
+var recovering:=false
 var dead:=false
 var attack_event:=0
 var hurt_event:=0
@@ -47,6 +50,7 @@ var sent:=0
 var received:=0
 signal state_changed
 signal session_lost
+signal resynchronized(data:Dictionary)
 
 
 func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
@@ -134,7 +138,10 @@ func local_walkable(p:Vector2,g:Dictionary)->bool:
 		if ox*ox+oz*oz<r*r:return false
 	return true
 func _physics_process(delta:float)->void:
-	if not is_instance_valid(visual) or not online:return
+	if not is_instance_valid(visual):return
+	if not online:
+		if not busy and Time.get_ticks_msec()>=retry_at:retry_state()
+		return
 	var d:=Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W):d.y-=1
 	if Input.is_physical_key_pressed(KEY_S):d.y+=1
@@ -212,7 +219,7 @@ func send()->void:
 	var body:=JSON.stringify({"dx":desired.x,"dz":desired.y,"run":running})
 	busy=true
 	var err:=http.request("http://127.0.0.1:3000/v1/world/move",headers,HTTPClient.METHOD_POST,body)
-	if err!=OK:busy=false;online=false;state_changed.emit()
+	if err!=OK:busy=false;begin_reconnect()
 	else:sent+=1
 var request_action:=""
 var queued_path:=""
@@ -227,7 +234,7 @@ func action(path:String,body:Dictionary)->void:
 	request_action=path
 	busy=true
 	var e:=http.request("http://127.0.0.1:3000"+path,PackedStringArray(["Content-Type: application/json","Authorization: Bearer "+token]),HTTPClient.METHOD_POST,JSON.stringify(body))
-	if e!=OK:busy=false;request_action="";action_feedback.emit("Não foi possível enviar a ação.")
+	if e!=OK:busy=false;request_action="";begin_reconnect()
 func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteArray)->void:
 	busy=false
 	var action_path:=request_action
@@ -243,13 +250,26 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		state_changed.emit()
 		return
 	if result!=HTTPRequest.RESULT_SUCCESS or code!=200:
-		online=false
-		state_changed.emit()
-		if code==401 or code==404:session_lost.emit()
+		if code==401 or code==404:
+			online=false
+			state_changed.emit()
+			set_physics_process(false)
+			session_lost.emit()
+		else:begin_reconnect()
 		return
 	var data:Variant=JSON.parse_string(body.get_string_from_utf8())
 	if not data is Dictionary or data.get("character_id")!=character.get("id"):
-		online=false;state_changed.emit();return
+		begin_reconnect();return
+	if recovering:
+		recovering=false
+		online=true
+		retry_delay=1000
+		attack_event=int(data.get("combat",{}).get("attack_event",0))
+		hurt_event=int(data.get("combat",{}).get("hurt_event",0))
+		world.mob_events.clear()
+		for m in data.get("combat",{}).get("mobs",[]):world.mob_events[m["id"]]=int(m.get("event",0))
+		resynchronized.emit(data)
+		action_feedback.emit("Conexão restabelecida.")
 	world.map_id=data.get("map","bravamar")
 	world.inventory=data.get("inventory",world.inventory)
 	world.apply_gather(data.get("gather",{}))
@@ -264,7 +284,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var local:=Vector2(position.x,position.z)
 	var error:=authority-local
 	# Prediction is visual only; correct from authoritative response, including blocked motion.
-	if action_path=="/v1/world/respawn" or error.length()>.6 or desired==Vector2.ZERO:
+	if action_path=="/v1/world/respawn" or action_path=="reconnect" or error.length()>.6 or desired==Vector2.ZERO:
 		position.x=authority.x
 		position.z=authority.y
 	elif error.length()>.12:
@@ -472,3 +492,36 @@ func play_work()->void:
 	if Time.get_ticks_msec()>=work_at:
 		play_action("PickUp" if tool=="hand" else "Attack",850)
 		work_at=Time.get_ticks_msec()+1350
+
+
+func begin_reconnect()->void:
+	online=false
+	recovering=true
+	desired=Vector2.ZERO
+	target=null
+	velocity=Vector3.ZERO
+	queued_path=""
+	queued_body={}
+	auto_target=""
+	auto_status=""
+	auto_path.clear()
+	gathering_requested=false
+	gather_cancel_pending=false
+	action_until=0
+	action_clip=""
+	hide_tools()
+	hide_weapons()
+	AvatarVisual.play(visual,"Idle")
+	world.apply_peers([])
+	retry_at=Time.get_ticks_msec()+retry_delay
+	retry_delay=mini(retry_delay*2,8000)
+	state_changed.emit()
+
+func retry_state()->void:
+	busy=true
+	request_action="reconnect"
+	var e:=http.request("http://127.0.0.1:3000/v1/world/state",PackedStringArray(["Authorization: Bearer "+token]),HTTPClient.METHOD_GET)
+	if e!=OK:
+		busy=false
+		request_action=""
+		begin_reconnect()

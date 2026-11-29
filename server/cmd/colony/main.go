@@ -22,7 +22,7 @@ func main() {
 	}
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
-		log.Fatal("P0.12 only supports loopback CW_ADDR")
+		log.Fatal("P0.13 only supports loopback CW_ADDR")
 	}
 	dir := os.Getenv("CW_DATA_DIR")
 	if dir == "" {
@@ -36,7 +36,11 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
-	s := &http.Server{Addr: addr, Handler: transport.NewHandler(service), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	handler, e := transport.OpenHandler(service)
+	if e != nil {
+		log.Fatal(e)
+	}
+	s := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {

@@ -163,13 +163,19 @@ func (g *Gather) Step(ch auth.Character, pos Position, cv CombatView, token stri
 	if now.Before(s.next) {
 		return ch, nil
 	}
+	oldReady := n.ready
+	n.Charges--
+	if n.Charges == 0 {
+		n.ready = now.Add(time.Duration(n.RespawnMS) * time.Millisecond)
+	}
 	result, err := award(n.Resource, s.continuous)
 	if err != nil {
+		n.Charges++
+		n.ready = oldReady
 		g.Stop(ch.ID, "Coleta interrompida: bolsa ou ferramenta.")
 		return ch, err
 	}
 	ch = result.Character
-	n.Charges--
 	ev := g.events[ch.ID]
 	ev.event++
 	ev.quantity = result.Quantity

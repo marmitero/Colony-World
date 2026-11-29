@@ -124,16 +124,20 @@ func mobHP(s Spawn) int {
 	}
 	return int(math.Round((120 + 25*n + 1.7*n*n) * factor))
 }
+func (c *Combat) initMobs() {
+	if c.mobs == nil {
+		for _, s := range c.spawns {
+			hp := mobHP(s)
+			c.mobs = append(c.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z, nextPatrol: c.now().Add(time.Duration(1+rand.IntN(4)) * time.Second)})
+		}
+	}
+}
 func (c *Combat) get(ch auth.Character) *encounter {
+	c.initMobs()
 	e := c.players[ch.ID]
 	if e == nil {
 		e = &encounter{hp: float64(ch.MaxHP()), maxHP: ch.MaxHP(), energy: float64(ch.MaxEnergy()), last: c.now()}
-		if c.mobs == nil {
-			for _, s := range c.spawns {
-				hp := mobHP(s)
-				c.mobs = append(c.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z, nextPatrol: c.now().Add(time.Duration(1+rand.IntN(4)) * time.Second)})
-			}
-		}
+
 		c.players[ch.ID] = e
 	}
 	if ch.MaxHP() != e.maxHP {
@@ -373,8 +377,15 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, stri
 			if ch.Level >= 50 {
 				reward = 0
 			}
+			previous := *m
+			m.HP = 0
+			m.deadAt = now
+			m.State = "dead"
+			m.aggro = false
+			m.target = ""
 			next, err := award(m.Level, m.Species)
 			if err != nil {
+				*m = previous
 				return c.view(ch, pos, e), err
 			}
 			ch = next.Character
@@ -383,11 +394,7 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, stri
 			e.lootLost = next.Lost
 			e.killEvent++
 			e.reward = reward
-			m.HP = 0
-			m.deadAt = now
-			m.State = "dead"
-			m.aggro = false
-			m.target = ""
+
 		} else {
 			m.HP -= hit
 			m.aggro = true
@@ -503,12 +510,13 @@ func (c *Combat) Potion(ch auth.Character, consume func() (auth.Character, error
 	if e.hp <= 0 || e.hp >= float64(e.maxHP) || ch.PotionCooldown(c.now()) > 0 {
 		return c.view(ch, pos, e), ErrCombat
 	}
-	next, err := consume()
-	if err != nil {
-		return c.view(ch, pos, e), err
-	}
 	old := e.hp
 	e.hp = math.Min(float64(e.maxHP), e.hp+float64(e.maxHP)*.2+20)
+	next, err := consume()
+	if err != nil {
+		e.hp = old
+		return c.view(ch, pos, e), err
+	}
 	e.heal = int(math.Round(e.hp - old))
 	e.healEvent++
 	return c.view(next, pos, e), nil

@@ -55,13 +55,15 @@ type Login struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 type Service struct {
-	mu         sync.Mutex
-	path       string
-	accounts   map[string]record
-	sessions   map[[32]byte]session
-	attempts   []time.Time
-	now        func() time.Time
-	characters map[string]Roster
+	mu           sync.Mutex
+	path         string
+	accounts     map[string]record
+	sessions     map[[32]byte]session
+	attempts     []time.Time
+	now          func() time.Time
+	characters   map[string]Roster
+	world        json.RawMessage
+	sessionSaved time.Time
 }
 
 func Open(dir string) (*Service, error) {
@@ -92,6 +94,9 @@ func Open(dir string) (*Service, error) {
 	}
 	s.accounts = d.Accounts
 	if err := s.loadCharacters(); err != nil {
+		return nil, err
+	}
+	if err := s.loadSessions(); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -217,6 +222,7 @@ func (s *Service) Login(email, password string) (Login, error) {
 	token := base64.RawURLEncoding.EncodeToString(b)
 	key := sha256.Sum256([]byte(token))
 	now := s.now()
+	previous := s.copySessions()
 	for k, v := range s.sessions {
 		if !now.Before(v.Expires) || now.Sub(v.LastSeen) >= idleTTL {
 			delete(s.sessions, k)
@@ -230,6 +236,10 @@ func (s *Service) Login(email, password string) (Login, error) {
 	}
 	expires := now.Add(sessionTTL)
 	s.sessions[key] = session{r.Account, expires, now}
+	if err := s.persistSessions(); err != nil {
+		s.sessions = previous
+		return Login{}, err
+	}
 	return Login{r.Account, token, expires.UTC()}, nil
 }
 func (s *Service) Me(token string) (Account, error) {
@@ -247,10 +257,25 @@ func (s *Service) meLocked(token string) (Account, error) {
 	}
 	v.LastSeen = now
 	s.sessions[k] = v
+	if now.Sub(s.sessionSaved) >= time.Minute {
+		if err := s.persistSessions(); err != nil {
+			return Account{}, err
+		}
+	}
 	return v.Account, nil
 }
-func (s *Service) Logout(token string) {
+func (s *Service) Logout(token string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.sessions, sha256.Sum256([]byte(token)))
+	key := sha256.Sum256([]byte(token))
+	previous, ok := s.sessions[key]
+	if !ok {
+		return nil
+	}
+	delete(s.sessions, key)
+	if err := s.persistSessions(); err != nil {
+		s.sessions[key] = previous
+		return err
+	}
+	return nil
 }

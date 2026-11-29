@@ -73,7 +73,7 @@ func (c Character) KillXP(mobLevel int) int {
 }
 
 // Mutations are atomic with roster writes; only the server can award XP.
-func (s *Service) mutateProgress(token, id string, fn func(*Character, *Progression) error) (Character, error) {
+func (s *Service) mutateProgress(token, id string, fn func(*Character, *Progression) error, checkpoint ...[]byte) (Character, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a, e := s.meLocked(token)
@@ -101,7 +101,12 @@ func (s *Service) mutateProgress(token, id string, fn func(*Character, *Progress
 		r.Slots[i] = &next
 		m := s.copyRosters()
 		m[a.ID] = r
+		oldWorld := s.world
+		if len(checkpoint) > 0 {
+			s.world = append([]byte(nil), checkpoint[0]...)
+		}
 		if e = s.writeRosters(m); e != nil {
+			s.world = oldWorld
 			return Character{}, e
 		}
 		return next, nil

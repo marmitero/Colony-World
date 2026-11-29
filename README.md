@@ -38,7 +38,7 @@ P0 iniciada após aprovação da P00.
 1. Baixe e extraia o repositório.
 2. Instale **Go 1.24+** uma vez e disponibilize **Godot 4.7.2** (executável na raiz, em tools/godot/GODOT_EXE.exe, no PATH ou variável GODOT_EXE).
 3. Dê duplo clique em `jogar.bat`. Ele compila e inicia o servidor local, importa o projeto Godot, abre o cliente e encerra apenas o servidor que iniciou ao fechar.
-4. Na P0.12, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
+4. Na P0.13, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
 
 Não há downloads automáticos, scripts de instalação nem credenciais versionadas.
 
@@ -102,4 +102,9 @@ Segunda saída de Bravamar, a leste: região contínua recomendada para níveis 
 
 ## P0.12 — Multiplayer local
 
-Dois clientes Godot podem entrar no mesmo servidor local (porta 3000), usando contas distintas. Avatares próximos são sincronizados com nome, aparência, nível, deslocamento e animação; monstros, HP, mortes e respawn são únicos no servidor, assim como reservas e cargas de recursos. Recompensa de PvE ao último golpe, uma única vez; não há grupos, PvP, chat ou conexão via internet nesta etapa. Abra jogar.bat duas vezes, mantenha a primeira janela aberta (ela controla o servidor) e entre com contas diferentes. [Relatório e teste](docs/p0/P0.12.md). Entregue para aprovação.
+Dois clientes Godot podem entrar no mesmo servidor local (porta 3000), usando contas distintas. Avatares próximos são sincronizados com nome, aparência, nível, deslocamento e animação; monstros, HP, mortes e respawn são únicos no servidor, assim como reservas e cargas de recursos. Recompensa de PvE ao último golpe, uma única vez; não há grupos, PvP, chat ou conexão via internet nesta etapa. Abra jogar.bat duas vezes, mantenha a primeira janela aberta (ela controla o servidor) e entre com contas diferentes. [Relatório e teste](docs/p0/P0.12.md). Aprovada pelo usuário em 28/11/2026.
+
+
+## P0.13 — Persistência, transações e reconexão
+
+O serviço local salva posição, vida, energia, cooldowns, mortos até respawn e cargas de recursos. Recompensas/consumíveis e efeitos no mundo são confirmados na mesma gravação atômica. Sessões persistem como hashes com expiração; cliente reconecta automaticamente sem reenviar ações. Compatível com contas e personagens anteriores, porta 3000 e jogar.bat preservados. [Relatório e testes](docs/p0/P0.13.md). Entregue para aprovação.

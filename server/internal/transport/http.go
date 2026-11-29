@@ -9,10 +9,11 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 )
 
 const ProtocolVersion = 1
-const Phase = "P0.12"
+const Phase = "P0.13"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -27,11 +28,32 @@ type credentials struct {
 }
 
 func NewHandler(s *auth.Service) http.Handler {
+	h, err := OpenHandler(s)
+	if err != nil {
+		panic(err)
+	}
+	return h
+}
+func OpenHandler(s *auth.Service) (http.Handler, error) {
 	mux := http.NewServeMux()
 	movement := world.New()
 	combat := world.NewCombat(movement)
 	var worldMu sync.Mutex
 	gather := world.NewGather(movement)
+	if err := combat.Restore(gather, s.WorldCheckpoint()); err != nil {
+		return nil, err
+	}
+	var lastSave time.Time
+	save := func(force bool) error {
+		if !force && time.Since(lastSave) < 2*time.Second {
+			return nil
+		}
+		if e := s.SaveWorld(combat.Checkpoint(gather)); e != nil {
+			return e
+		}
+		lastSave = time.Now()
+		return nil
+	}
 	writeState := func(w http.ResponseWriter, r *http.Request, st world.Snapshot) {
 		ch, err := s.Selected(bearer(r))
 		if err != nil {
@@ -40,13 +62,17 @@ func NewHandler(s *auth.Service) http.Handler {
 		}
 		v := gather.View(ch, bearer(r))
 		st.Gather = &v
+		if err := save(r.URL.Path != "/v1/world/move"); err != nil {
+			authError(w, err)
+			return
+		}
 		write(w, 200, st)
 	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, Health{"colony-world", "ok", Phase, ProtocolVersion, "local_file"})
 	})
 	mux.HandleFunc("GET /v1/hello", func(w http.ResponseWriter, r *http.Request) {
-		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "multiplayer", "gameplay": true})
+		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "persistence", "gameplay": true})
 	})
 	mux.HandleFunc("POST /v1/auth/register", func(w http.ResponseWriter, r *http.Request) {
 		var c credentials
@@ -86,8 +112,15 @@ func NewHandler(s *auth.Service) http.Handler {
 		if c, err := s.Selected(bearer(r)); err == nil {
 			gather.Stop(c.ID, "Sessão encerrada.")
 			combat.Leave(c.ID)
+			if err := save(true); err != nil {
+				authError(w, err)
+				return
+			}
 		}
-		s.Logout(bearer(r))
+		if err := s.Logout(bearer(r)); err != nil {
+			authError(w, err)
+			return
+		}
 		w.WriteHeader(204)
 	})
 	mux.HandleFunc("GET /v1/characters", func(w http.ResponseWriter, r *http.Request) {
@@ -117,6 +150,10 @@ func NewHandler(s *auth.Service) http.Handler {
 			if c, err := s.Selected(bearer(r)); err == nil {
 				gather.Stop(c.ID, "Sessão encerrada.")
 				combat.Leave(c.ID)
+				if err := save(true); err != nil {
+					authError(w, err)
+					return
+				}
 			}
 			roster, e := s.ChangeCharacter(bearer(r), r.PathValue("id"), action)
 			if e != nil {
@@ -148,6 +185,10 @@ func NewHandler(s *auth.Service) http.Handler {
 		}
 		gather.Stop(c.ID, "Sessão encerrada.")
 		combat.Leave(c.ID)
+		if err := save(true); err != nil {
+			authError(w, err)
+			return
+		}
 		w.WriteHeader(204)
 	})
 	mux.HandleFunc("GET /v1/world/state", func(w http.ResponseWriter, r *http.Request) {
@@ -189,7 +230,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			return
 		}
 		next, err := gather.Step(c, pos.Position, pos.Combat, bearer(r), input.DX != 0 || input.DZ != 0, func(n world.Resource, continuous bool) (auth.GatherResult, error) {
-			return s.AwardGather(bearer(r), c.ID, n.Item, n.Tool, continuous)
+			return s.AwardGather(bearer(r), c.ID, n.Item, n.Tool, continuous, combat.Checkpoint(gather))
 		})
 		if err != nil {
 			gather.Stop(c.ID, "Coleta interrompida.")
@@ -216,7 +257,7 @@ func NewHandler(s *auth.Service) http.Handler {
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
 		state, e := combat.Attack(c, input.Target, input.Kind, func(level int, species string) (auth.KillResult, error) {
-			return s.AwardKillLoot(bearer(r), c.ID, level, species)
+			return s.AwardKillLoot(bearer(r), c.ID, level, species, combat.Checkpoint(gather))
 		})
 		if e != nil {
 			if errors.Is(e, world.ErrCombat) {
@@ -294,7 +335,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			return
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
-		state, e := combat.Potion(c, func() (auth.Character, error) { return s.ConsumeHealth(bearer(r), c.ID) })
+		state, e := combat.Potion(c, func() (auth.Character, error) { return s.ConsumeHealth(bearer(r), c.ID, combat.Checkpoint(gather)) })
 		if e != nil {
 			if errors.Is(e, world.ErrCombat) {
 				write(w, 409, map[string]any{"error": "potion_unavailable", "state": state})
@@ -436,7 +477,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			return
 		}
 		mux.ServeHTTP(w, r)
-	})
+	}), nil
 }
 func decode(w http.ResponseWriter, r *http.Request, out any) bool {
 	if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
