@@ -1,6 +1,7 @@
 package world
 
 import (
+	"colony.world/server/internal/auth"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -82,13 +83,14 @@ type entry struct {
 	returnPosition *Position
 }
 type Service struct {
-	mu      sync.Mutex
-	geom    Geometry
-	forest  Geometry
-	rust    Geometry
-	regions Regions
-	states  map[string]entry
-	now     func() time.Time
+	mu                 sync.Mutex
+	geom               Geometry
+	forest             Geometry
+	rust               Geometry
+	regions            Regions
+	states             map[string]entry
+	residenceBuildings map[string][]auth.Building
+	now                func() time.Time
 }
 
 var ErrInput = errors.New("invalid movement input")
@@ -110,7 +112,7 @@ func New() *Service {
 	if e := json.Unmarshal(regionData, &regions); e != nil {
 		panic(e)
 	}
-	return &Service{geom: g, forest: forest, rust: rust, regions: regions, states: map[string]entry{}, now: time.Now}
+	return &Service{geom: g, forest: forest, rust: rust, regions: regions, states: map[string]entry{}, residenceBuildings: map[string][]auth.Building{}, now: time.Now}
 }
 func (s *Service) initial(id string) entry {
 	return entry{Position: Position{Map: "bravamar", X: s.geom.Spawn[0], Z: s.geom.Spawn[1], Zone: "safe", CharacterID: id}, last: s.now()}
@@ -213,7 +215,7 @@ func (s *Service) applyMotion(v *entry, dx, dz float64, run bool, dt, factor flo
 		nx, nz := v.X+dx/float64(steps), v.Z+dz/float64(steps)
 		walkable := s.Walkable
 		if v.Instance != "" {
-			walkable = ResidenceWalkable
+			walkable = func(x, z float64) bool { return s.residenceWalkable(v.Instance, x, z) }
 		}
 		if walkable(nx, nz) {
 			v.X, v.Z = nx, nz

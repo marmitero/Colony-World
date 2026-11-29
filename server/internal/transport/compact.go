@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"colony.world/server/internal/auth"
 	"colony.world/server/internal/world"
 	"math"
 	"time"
@@ -10,6 +11,7 @@ import (
 // always refresh the whole view; compact move replies never omit the player's own stats.
 type cadence struct{ mobs, details, last time.Time }
 type compactView struct {
+	Buildings *[]auth.Building `json:"buildings,omitempty"`
 	world.Position
 	Combat    world.CombatView     `json:"combat"`
 	Inventory *world.InventoryView `json:"inventory,omitempty"`
@@ -30,7 +32,7 @@ func (c compactCadence) view(key string, st world.Snapshot, now time.Time, force
 	}
 	prev := c[key]
 	prev.last = now
-	result := compactView{st.Position, st.Combat, nil, st.Gather, st.Peers, st.Careers, st.Refine, st.CraftCD, true}
+	result := compactView{nil, st.Position, st.Combat, nil, st.Gather, st.Peers, st.Careers, st.Refine, st.CraftCD, true}
 	if force || now.Sub(prev.mobs) >= 200*time.Millisecond {
 		mobs := make([]world.Mob, 0, len(st.Combat.Mobs))
 		for _, m := range st.Combat.Mobs {
@@ -44,6 +46,7 @@ func (c compactCadence) view(key string, st world.Snapshot, now time.Time, force
 		result.Combat.Mobs = nil
 	}
 	if force || now.Sub(prev.details) >= 500*time.Millisecond {
+		result.Buildings = st.Buildings
 		inv := st.Inventory
 		result.Inventory = &inv
 		prev.details = now

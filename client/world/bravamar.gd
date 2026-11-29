@@ -12,6 +12,10 @@ var map_id:="bravamar"
 var instance_id:=""
 var public_root:Node3D
 var residence_root:Node3D
+var building_root:Node3D
+var building_preview:Node3D
+var buildings:Array=[]
+var building_catalog:Dictionary={}
 var forest_offset:Vector2
 var rust_offset:Vector2
 var region_geometry:Dictionary
@@ -207,7 +211,10 @@ func _ready()->void:
 	add_child(public_root)
 	for node in public_children:
 		node.reparent(public_root)
+	for recipe in JSON.parse_string(FileAccess.get_file_as_string("res://world/buildings.json")):
+		building_catalog[recipe["id"]]=recipe
 	show_instance(state.get("instance",""))
+	if state.has("buildings"):apply_buildings(state["buildings"])
 	if not selected.is_empty() and not state.is_empty():
 		player=Player.new()
 		add_child(player)
@@ -704,6 +711,8 @@ func apply_peers(peers:Array)->void:
 
 func show_instance(id:String)->void:
 	if id!=instance_id:
+		clear_build_preview()
+		apply_buildings([])
 		for peer in peer_nodes.values():peer.queue_free()
 		peer_nodes.clear()
 	instance_id=id
@@ -735,6 +744,9 @@ func build_residence()->void:
 	residence_root.name="PrivateResidence"
 	residence_root.position=Vector3(1000,0,0)
 	add_child(residence_root)
+	building_root=Node3D.new()
+	building_root.name="Structures"
+	residence_root.add_child(building_root)
 	# Empty buildable 32 × 32 meadow; all scenery is outside its boundary.
 	plot_plane(residence_root,Vector2(108,108),Vector3(0,-.035,0),Color("#687e4c"))
 	plot_plane(residence_root,Vector2(32,32),Vector3.ZERO,Color("#91ac64"))
@@ -760,3 +772,100 @@ func build_residence()->void:
 			residence_root.add_child(rock)
 			rock.position=pos+Vector3(1,0,1)
 			rock.scale=Vector3.ONE*.7
+
+
+func building_half(b:Dictionary)->Vector2:
+	var r:Dictionary=building_catalog.get(b.get("recipe",""),{})
+	var half:=Vector2(float(r.get("width",1)),float(r.get("depth",1)))*.5
+	return Vector2(half.y,half.x) if int(b.get("rotation",0))%180==90 else half
+
+func residence_walkable(p:Vector2)->bool:
+	var local:=p-Vector2(1000,0)
+	if absf(local.x)>15.65 or absf(local.y)>15.65:return false
+	for b in buildings:
+		var half:=building_half(b)+Vector2(.35,.35)
+		var d:=local-Vector2(b["x"],b["z"])
+		if absf(d.x)<half.x and absf(d.y)<half.y:return false
+	return true
+
+func valid_build_preview(b:Dictionary)->bool:
+	var h:=building_half(b)
+	var p:=Vector2(b["x"],b["z"])
+	if absf(p.x)+h.x>15 or absf(p.y)+h.y>15:return false
+	if absf(p.x)<h.x+2.5 and p.y+h.y>8:return false
+	for other in buildings:
+		var d:=p-Vector2(other["x"],other["z"])
+		var extent:=h+building_half(other)+Vector2(.2,.2)
+		if absf(d.x)<extent.x and absf(d.y)<extent.y:return false
+	if is_instance_valid(player):
+		var d:Vector2=p-(player.authority-Vector2(1000,0))
+		if absf(d.x)<h.x+.45 and absf(d.y)<h.y+.45:return false
+	for peer in peer_nodes.values():
+		var d:=p-Vector2(peer.position.x-1000,peer.position.z)
+		if absf(d.x)<h.x+.45 and absf(d.y)<h.y+.45:return false
+	return true
+
+func apply_buildings(value:Array)->void:
+	if buildings==value:return
+	buildings=value.duplicate(true)
+	if not is_instance_valid(building_root):return
+	for child in building_root.get_children():
+		building_root.remove_child(child)
+		child.queue_free()
+	for b in buildings:
+		if building_catalog.has(b.get("recipe","")):
+			make_building(building_root,b,false)
+
+func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
+	var r:Dictionary=building_catalog[b["recipe"]]
+	var wrapper:=Node3D.new()
+	parent.add_child(wrapper)
+	wrapper.position=Vector3(b["x"],0,b["z"])
+	wrapper.rotation_degrees.y=float(b["rotation"])
+	var path:="res://world/assets/"+str(r["asset"])+".glb"
+	if not ResourceLoader.exists(path):path="res://menu_assets/"+str(r["asset"])+".glb"
+	var model:Node3D=load(path).instantiate()
+	wrapper.add_child(model)
+	var meshes:=model.find_children("*","MeshInstance3D",true,false)
+	var bounds:=AABB()
+	var first:=true
+	for child in meshes:
+		var m:=child as MeshInstance3D
+		var relative:=wrapper.global_transform.affine_inverse()*m.global_transform
+		var a:=relative*m.get_aabb()
+		bounds=a if first else bounds.merge(a)
+		first=false
+	if not first:
+		var ratio:=minf(float(r["width"])/maxf(.01,bounds.size.x),float(r["depth"])/maxf(.01,bounds.size.z))*.9
+		model.scale=Vector3.ONE*ratio
+		model.position=Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*ratio
+	if ghost:
+		var mat:=StandardMaterial3D.new()
+		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color=Color(.36,.85,.55,.48) if valid_build_preview(b) else Color(.92,.26,.25,.48)
+		for child in meshes:
+			var m:=child as MeshInstance3D
+			m.material_override=mat
+		plot_plane(wrapper,Vector2(r["width"],r["depth"]),Vector3(0,.025,0),Color("#59b57f") if valid_build_preview(b) else Color("#bb5e51"))
+	else:
+		var body:=StaticBody3D.new()
+		body.collision_layer=1
+		body.collision_mask=0
+		var shape:=CollisionShape3D.new()
+		var box:=BoxShape3D.new()
+		box.size=Vector3(r["width"],maxf(1,bounds.size.y*model.scale.y),r["depth"])
+		shape.shape=box
+		shape.position.y=box.size.y*.5
+		body.add_child(shape)
+		wrapper.add_child(body)
+	return wrapper
+
+func clear_build_preview()->void:
+	if is_instance_valid(building_preview):
+		building_preview.queue_free()
+		building_preview=null
+
+func show_build_preview(b:Dictionary)->void:
+	clear_build_preview()
+	if instance_id!="" and is_instance_valid(residence_root) and building_catalog.has(b.get("recipe","")):
+		building_preview=make_building(residence_root,b,true)

@@ -22,7 +22,7 @@ func main() {
 	}
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
-		log.Fatal("P1.3 only supports loopback CW_ADDR")
+		log.Fatal("P1.4 only supports loopback CW_ADDR")
 	}
 	dir := os.Getenv("CW_DATA_DIR")
 	if dir == "" {
@@ -36,7 +36,7 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
-	handler, e := transport.OpenHandler(service, os.Getenv("CW_RESIDENCE_TEST") == "1")
+	handler, e := transport.OpenHandler(service)
 	if e != nil {
 		log.Fatal(e)
 	}

@@ -1,0 +1,174 @@
+[
+  {
+    "id": "fence",
+    "name": "Cerca de madeira",
+    "tier": 1,
+    "level": 1,
+    "width": 3,
+    "depth": 1,
+    "asset": "fence",
+    "xp": 25,
+    "inputs": [
+      {
+        "item_id": "pine_log",
+        "quantity": 2
+      }
+    ]
+  },
+  {
+    "id": "bench",
+    "name": "Banco de pinho",
+    "tier": 1,
+    "level": 1,
+    "width": 2,
+    "depth": 1,
+    "asset": "bench",
+    "xp": 40,
+    "inputs": [
+      {
+        "item_id": "pine_plank",
+        "quantity": 2
+      },
+      {
+        "item_id": "resin",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "id": "bonfire",
+    "name": "Fogueira de jardim",
+    "tier": 1,
+    "level": 1,
+    "width": 2,
+    "depth": 2,
+    "asset": "bonfire",
+    "xp": 35,
+    "inputs": [
+      {
+        "item_id": "pine_log",
+        "quantity": 2
+      },
+      {
+        "item_id": "charcoal",
+        "quantity": 2
+      }
+    ]
+  },
+  {
+    "id": "barrel",
+    "name": "Barril decorativo",
+    "tier": 1,
+    "level": 2,
+    "width": 1,
+    "depth": 1,
+    "asset": "barrel",
+    "xp": 60,
+    "inputs": [
+      {
+        "item_id": "pine_plank",
+        "quantity": 3
+      },
+      {
+        "item_id": "copper_ingot",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "id": "gazebo",
+    "name": "Pavilhão de descanso",
+    "tier": 1,
+    "level": 3,
+    "width": 4,
+    "depth": 4,
+    "asset": "gazebo",
+    "xp": 140,
+    "inputs": [
+      {
+        "item_id": "pine_plank",
+        "quantity": 6
+      },
+      {
+        "item_id": "copper_ingot",
+        "quantity": 2
+      },
+      {
+        "item_id": "resin",
+        "quantity": 2
+      }
+    ]
+  },
+  {
+    "id": "wood_house",
+    "name": "Casa de madeira",
+    "tier": 1,
+    "level": 5,
+    "width": 6,
+    "depth": 6,
+    "asset": "house2",
+    "xp": 240,
+    "inputs": [
+      {
+        "item_id": "pine_plank",
+        "quantity": 10
+      },
+      {
+        "item_id": "copper_ingot",
+        "quantity": 3
+      },
+      {
+        "item_id": "resin",
+        "quantity": 2
+      }
+    ]
+  },
+  {
+    "id": "reinforced_house",
+    "name": "Casa reforçada",
+    "tier": 2,
+    "level": 10,
+    "width": 8,
+    "depth": 6,
+    "asset": "house3",
+    "xp": 420,
+    "inputs": [
+      {
+        "item_id": "pine_plank",
+        "quantity": 12
+      },
+      {
+        "item_id": "iron_ingot",
+        "quantity": 4
+      },
+      {
+        "item_id": "rust_stone",
+        "quantity": 4
+      }
+    ]
+  },
+  {
+    "id": "animal_shelter",
+    "name": "Abrigo reforçado",
+    "tier": 2,
+    "level": 10,
+    "width": 5,
+    "depth": 4,
+    "asset": "stable",
+    "xp": 300,
+    "inputs": [
+      {
+        "item_id": "pine_plank",
+        "quantity": 8
+      },
+      {
+        "item_id": "iron_ingot",
+        "quantity": 3
+      },
+      {
+        "item_id": "hide",
+        "quantity": 2
+      }
+    ]
+  }
+]

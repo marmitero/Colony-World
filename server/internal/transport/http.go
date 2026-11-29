@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.3"
+const Phase = "P1.4"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -34,8 +34,7 @@ func NewHandler(s *auth.Service) http.Handler {
 	}
 	return h
 }
-func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
-	devResidence := len(development) > 0 && development[0]
+func OpenHandler(s *auth.Service) (http.Handler, error) {
 	mux := http.NewServeMux()
 	movement := world.New()
 	combat := world.NewCombat(movement)
@@ -70,6 +69,9 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		if st.Instance != "" {
 			st.Combat.Mobs = nil
 			st.Gather.Nodes = nil
+			buildings := s.ResidenceBuildings(ch.ID, st.Instance)
+			st.Buildings = &buildings
+			movement.SetResidenceBuildings(st.Instance, buildings)
 		}
 		if err := save(r.URL.Path != "/v1/world/move"); err != nil {
 			authError(w, err)
@@ -90,9 +92,11 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			}
 		}
 	}
-	// Temporary local P1.3 testing, enabled explicitly by the local launcher.
-	mux.HandleFunc("POST /v1/world/dev/residence", func(w http.ResponseWriter, r *http.Request) {
-		var in struct{}
+	mux.HandleFunc("POST /v1/world/building", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Op       string        `json:"op"`
+			Building auth.Building `json:"building"`
+		}
 		if !decode(w, r, &in) {
 			return
 		}
@@ -103,23 +107,34 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			authError(w, e)
 			return
 		}
-		if !devResidence {
-			write(w, 409, map[string]string{"error": "development_disabled"})
+		p := movement.State(c.ID)
+		reject := func() { write(w, 409, map[string]string{"error": "building_unavailable"}) }
+		if p.Instance != c.ID || c.Residence == nil || combat.State(c).Combat.Dead {
+			reject()
 			return
 		}
-		if combat.State(c).Combat.Dead {
-			write(w, 409, map[string]string{"error": "character_dead"})
+		var next auth.Character
+		switch in.Op {
+		case "place":
+			if combat.BuildingOccupied(p.Instance, in.Building) {
+				reject()
+				return
+			}
+			next, e = s.Build(bearer(r), c.ID, in.Building)
+		case "dismantle":
+			next, e = s.Dismantle(bearer(r), c.ID, in.Building.ID)
+		default:
+			reject()
 			return
 		}
-		next, e := s.PrepareResidenceTest(bearer(r), c.ID)
 		if e != nil {
+			if errors.Is(e, auth.ErrBuilding) {
+				reject()
+				return
+			}
 			authError(w, e)
 			return
 		}
-		gather.Stop(c.ID, "Coleta encerrada.")
-		refiner.Stop(c.ID, "Refino encerrado.")
-		combat.Leave(c.ID)
-		movement.MoveToResidenceRegistrar(c.ID)
 		writeState(w, r, combat.State(next))
 	})
 	mux.HandleFunc("POST /v1/world/residence", func(w http.ResponseWriter, r *http.Request) {
@@ -373,6 +388,9 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			movement.ExitResidence(c.ID)
 			writeState(w, r, combat.State(c))
 			return
+		}
+		if p := movement.State(c.ID); p.Instance != "" {
+			movement.SetResidenceBuildings(p.Instance, s.ResidenceBuildings(c.ID, p.Instance))
 		}
 		pos, e := combat.Move(c, input)
 		if e != nil {

@@ -139,6 +139,10 @@ Serraria pública de Dara e forja pública de Tovan, integradas às construçõe
 
 Movimento reconciliado por entradas acumuladas, snapshots compactos, tolerância a respostas lentas e menor custo de HUD/animação/checkpoint. Compatível com contas existentes e mesmo `jogar.bat` na raiz. [Relatório e validação](docs/p1/P1.2.1.md). Aprovado em 29/11/2026.
 
-## P1.3 — Residências privadas
+## P1.3 — Residências privadas · aprovada
 
-Conclua Chegada a Bravamar, procure Sela e adquira a escritura por **10.000 gold**. Terreno de 32 × 32 m separado, uma propriedade por personagem; acesso por proprietário ou autorização nominal. Abra o registro por R ou Menu → Terrenos. Acesso e saída por Sela; saída também pelo painel dentro da propriedade. Terreno vazio, construção na P1.4. Use `jogar.bat`, entre no personagem e pressione Enter, digite `/residence` e confirme. Comando temporário de teste local, completa o saldo até 10.000 G, libera a elegibilidade e leva até Sela sem segundo programa Go. A compra continua pelo registro (R). O antigo `testar-residencia.bat` apenas encaminha ao launcher normal. [Documentação e teste](docs/p1/P1.3.md). Entregue para aprovação.
+Conclua Chegada a Bravamar, procure Sela e adquira a escritura por **10.000 gold**. Terreno 32 × 32 m, acesso privado e permissões persistentes. R ou Menu → Terrenos. Aprovada em 29/11/2026 após correção da demonstração. O comando temporário /residence e o launcher de demonstração foram removidos na P1.4; propriedades já adquiridas permanecem. [Documentação](docs/p1/P1.3.md).
+
+## P1.4 — Construtor
+
+Entre no próprio terreno por Sela e pressione **V** (ou Menu → Construção). Oito receitas de estruturas e decoração T1/T2, prévia 3D, grade de 1 m, rotação R de 90°, custo real de insumos e XP de Construtor. Desmontar devolve metade de cada insumo arredondada para baixo, sem XP. Visitantes podem observar, não construir. [Documentação e teste](docs/p1/P1.4.md). Entregue para aprovação.

@@ -31,7 +31,7 @@ function Find-Godot {
 function Get-Health {
     try {
         $h = Invoke-RestMethod -Uri "http://127.0.0.1:3000/healthz" -TimeoutSec 1
-        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P1.3" -and $h.protocol_version -eq 1)
+        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P1.4" -and $h.protocol_version -eq 1)
     } catch { return $false }
 }
 try {
@@ -42,7 +42,6 @@ try {
         throw "Godot 4.7.2 esperado. Detectado: $version"
     }
     New-Item -ItemType Directory -Path $build -Force | Out-Null
-    if ($env:CW_NEW_SERVER_ONLY -eq "1" -and (Get-Health)) { throw "A demonstracao exige um servidor novo. Feche o jogo em execucao." }
     if (-not (Get-Health)) {
         $go = Get-Command go.exe -ErrorAction SilentlyContinue
         if (-not $go) { throw "Go 1.24+ nao encontrado. Instale uma vez em https://go.dev/dl/ e reabra o terminal." }
@@ -53,9 +52,6 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Falha na compilacao do servidor." }
         } finally { Pop-Location }
         $env:CW_ADDR = "127.0.0.1:3000"
-        # Temporary P1.3 validation, only on local server launched here. Remove after approval.
-        $env:CW_RESIDENCE_TEST = "1"
-        Write-Host "Comando local de teste P1.3: Enter, /residence, Enter."
         if (-not $env:CW_DATA_DIR) { $env:CW_DATA_DIR = Join-Path $env:LOCALAPPDATA "ColonyWorld\dev" }
         Write-Host "Dados de conta local: $env:CW_DATA_DIR"
         $ownProcess = Start-Process -FilePath $exe -WorkingDirectory $server -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $build "server.out.log") -RedirectStandardError (Join-Path $build "server.err.log")
@@ -68,11 +64,11 @@ try {
         if (-not $ready) { throw "Servidor nao respondeu. Verifique build\server.err.log e a porta 3000." }
     }
     Write-Host "Servidor local conectado. Preparando cliente..."
-    # Frozen P0 demonstrations are not used by the P1.3 source launcher.
+    # Frozen P0 demonstrations are not used by the P1.4 source launcher.
     if (Test-Path -LiteralPath (Join-Path $build "colony-client-p013.pck") -PathType Leaf) {
-        Write-Host "Pacote P0.13 antigo ignorado. Importando cliente P1.3."
+        Write-Host "Pacote P0.13 antigo ignorado. Importando cliente P1.4."
     }
-    if (Test-Path -LiteralPath (Join-Path $build "colony-client-p015.pck") -PathType Leaf) { Write-Host "Demonstracao P0.15 ignorada; iniciando fontes P1.3." }
+    if (Test-Path -LiteralPath (Join-Path $build "colony-client-p015.pck") -PathType Leaf) { Write-Host "Demonstracao P0.15 ignorada; iniciando fontes P1.4." }
     $gameLog = Join-Path $build "godot-game.$PID.log"
     $importOut = Join-Path $build "godot-import.$PID.out.log"
     $importErr = Join-Path $build "godot-import.$PID.err.log"

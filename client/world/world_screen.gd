@@ -87,8 +87,21 @@ var icon_atlas:Texture2D
 var camera_choice:OptionButton
 var settings_panel:PanelContainer
 var control_hint:Label
-var command_panel:PanelContainer
-var command_input:LineEdit
+var build_panel:PanelContainer
+var build_recipe:OptionButton
+var build_existing:OptionButton
+var build_x:SpinBox
+var build_z:SpinBox
+var build_rotation:=0
+var build_rotate:Button
+var build_info:Label
+var build_notice:Label
+var build_confirm:Button
+var build_remove:Button
+var build_pending:=false
+var build_ids:Array=[]
+var build_signature:=""
+var build_button:Button
 var residence_panel:PanelContainer
 var residence_body:VBoxContainer
 var residence_name:LineEdit
@@ -301,6 +314,10 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	var property_menu:=hud_button("R · Terrenos","Residências privadas")
 	property_menu.pressed.connect(open_residence)
 	settings_box.add_child(property_menu)
+	build_button=hud_button("V · Construção","Construir no terreno próprio")
+	build_button.pressed.connect(open_construction)
+	settings_box.add_child(build_button)
+	build_button.hide()
 	quest_label=app.label("Carregando missão…",12,Color("#ffdb80"))
 	quest_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	settings_box.add_child(quest_label)
@@ -352,7 +369,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	village.camera_mode_changed.connect(on_camera_mode)
 	on_camera_mode(village.camera_mode)
 	build_residence_ui(style)
-	build_command_ui(style)
+	build_construction_ui(style)
+	village.player.building_response.connect(on_building_response)
 	village.player.residence_response.connect(on_residence_response)
 	build_quest_ui(style)
 	build_attributes(style)
@@ -379,6 +397,10 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 
 
 func update_status()->void:
+	if is_instance_valid(build_button):build_button.visible=village.instance_id==village.selected.get("id")
+	if is_instance_valid(build_panel) and build_panel.visible:
+		if village.instance_id!=village.selected.get("id"):close_construction()
+		else:refresh_construction(false)
 	region_title.text="RESIDÊNCIA · TERRENO PRIVADO" if village.map_id=="residence" else "DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
 	if previous_region!=village.map_id:
 		previous_region=village.map_id
@@ -463,14 +485,31 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_panel.hide()
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(build_panel) and build_panel.visible and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not build_panel.get_global_rect().has_point(event.position):
+		var ray:Vector3=village.camera.project_ray_origin(event.position)
+		var direction:Vector3=village.camera.project_ray_normal(event.position)
+		if absf(direction.y)>.001:
+			var t:float=-ray.y/direction.y
+			if t>0:
+				var p:Vector3=ray+direction*t
+				build_x.value=roundf(p.x-1000.0)
+				build_z.value=roundf(p.z)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if is_instance_valid(command_panel) and command_panel.visible:
+		if is_instance_valid(build_panel) and build_panel.visible:
 			if event.keycode==KEY_ESCAPE:
-				close_command()
+				close_construction()
+				get_viewport().set_input_as_handled()
+			elif event.keycode==KEY_F5:
+				village.set_camera_mode((village.camera_mode+1)%3)
+				get_viewport().set_input_as_handled()
+			elif event.keycode==KEY_R:
+				rotate_construction()
 				get_viewport().set_input_as_handled()
 			return
-		if event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SLASH] and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible and not settings_panel.visible:
-			open_command(event.keycode==KEY_SLASH)
+		if event.keycode==KEY_V and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
+			open_construction()
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_R and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
 			open_residence()
@@ -932,8 +971,6 @@ func refresh_inventory()->void:
 
 
 func show_item_feedback(message:String)->void:
-	if message.begins_with("Teste de residência preparado") and not quest_busy:
-		send_quest("quest","/v1/world/quests",HTTPClient.METHOD_GET,"")
 	notify_hud(message)
 	if inventory_panel!=null and inventory_panel.visible:inventory_notice.text=message
 	if dialog_panel!=null and dialog_panel.visible:dialog_notice.text=message
@@ -981,6 +1018,9 @@ func refresh_context()->void:
 	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible or gather_label.visible
 
 func _process(delta:float)->void:
+	if build_pending and not village.player.online:
+		build_pending=false
+		if is_instance_valid(build_notice):build_notice.text="Conexão interrompida; confira o terreno após reconectar."
 	if residence_pending and not village.player.online:
 		residence_pending=false
 		if is_instance_valid(residence_notice):residence_notice.text="Conexão interrompida. Atualize após reconectar."
@@ -1337,44 +1377,139 @@ func on_residence_response(data:Dictionary,success:bool)->void:
 	else:
 		residence_notice.text="Registro atualizado." if residence_op=="inspect" else "Escritura registrada com sucesso!" if residence_op=="buy" else "Permissões atualizadas."
 
-# TEMP P1.3: local command entry; remove with development route after approval.
-func build_command_ui(style:StyleBoxFlat)->void:
-	command_panel=hud_panel(style,Control.PRESET_CENTER_BOTTOM)
-	command_panel.offset_left=-230
-	command_panel.offset_right=230
-	command_panel.offset_bottom=-65
-	command_panel.grow_vertical=Control.GROW_DIRECTION_BEGIN
-	var box:=VBoxContainer.new()
-	command_panel.add_child(box)
-	box.add_child(app.label("COMANDO LOCAL · TESTE P1.3",13,Color("#ead2a3")))
-	command_input=LineEdit.new()
-	command_input.placeholder_text="/residence"
-	command_input.custom_minimum_size.x=440
-	box.add_child(command_input)
-	command_input.text_submitted.connect(submit_command)
-	command_panel.hide()
 
-func open_command(with_slash:bool=false)->void:
-	if not village.player.online or village.player.dead:return
+
+func build_construction_ui(style:StyleBoxFlat)->void:
+	build_panel=hud_panel(style,Control.PRESET_CENTER_LEFT)
+	build_panel.offset_left=12
+	build_panel.offset_right=330
+	build_panel.offset_top=-200
+	build_panel.offset_bottom=200
+	var box:=VBoxContainer.new()
+	build_panel.add_child(box)
+	box.add_child(app.label("CONSTRUTOR · TERRENO",17,Color("#ead2a3")))
+	build_recipe=OptionButton.new()
+	for id in village.building_catalog:
+		var r:Dictionary=village.building_catalog[id]
+		build_ids.append(id)
+		build_recipe.add_item("%s · T%d / Nv.%d"%[r["name"],r["tier"],r["level"]])
+	box.add_child(build_recipe)
+	build_recipe.item_selected.connect(func(_i):refresh_construction(true))
+	build_info=app.label("",12)
+	build_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(build_info)
+	box.add_child(app.label("Clique no chão ou ajuste as coordenadas.",11))
+	var coords:=HBoxContainer.new()
+	box.add_child(coords)
+	for axis in ["X","Z"]:
+		coords.add_child(app.label(axis,12))
+		var spin:=SpinBox.new()
+		spin.min_value=-15
+		spin.max_value=15
+		spin.step=1
+		spin.value=-5 if axis=="X" else 6
+		coords.add_child(spin)
+		spin.value_changed.connect(func(_v):refresh_construction(true))
+		if axis=="X":build_x=spin
+		else:build_z=spin
+	build_rotate=hud_button("R · Girar 0°","Rotação de 90 graus")
+	build_rotate.pressed.connect(rotate_construction)
+	box.add_child(build_rotate)
+	build_confirm=hud_button("Confirmar construção","Consumir materiais e colocar")
+	build_confirm.pressed.connect(place_construction)
+	box.add_child(build_confirm)
+	build_notice=app.label("",12,Color("#f2dfa0"))
+	build_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(build_notice)
+	box.add_child(app.label("Estruturas existentes · desmontar recupera metade",11))
+	build_existing=OptionButton.new()
+	box.add_child(build_existing)
+	build_existing.item_selected.connect(func(_i):build_remove.disabled=build_existing.item_count==0 or build_pending)
+	build_remove=hud_button("Desmontar selecionada","Recuperar metade dos insumos, sem XP")
+	build_remove.pressed.connect(dismantle_construction)
+	box.add_child(build_remove)
+	var close:=hud_button("Fechar · Esc","Voltar ao jogo")
+	close.pressed.connect(close_construction)
+	box.add_child(close)
+	build_panel.hide()
+
+func open_construction()->void:
+	if village.instance_id=="" or village.instance_id!=village.selected.get("id") or village.player.dead or not village.player.online:
+		notify_hud("Construção disponível apenas no seu terreno.")
+		return
+	if village.dialog_open or inventory_panel.visible or journal_panel.visible or attribute_panel.visible:return
+	settings_panel.hide()
 	village.release_mouse()
 	village.player.cancel_auto_attack()
 	village.player.cancel_gather()
 	village.dialog_open=true
 	village.player.interaction_locked=true
-	command_panel.show()
-	command_input.text="/" if with_slash else ""
-	command_input.grab_focus()
-	command_input.caret_column=command_input.text.length()
+	build_panel.show()
+	build_notice.text="Prévia verde: posição livre; vermelha: posição inválida."
+	build_signature=""
+	refresh_construction(true)
 
-func close_command()->void:
-	command_input.release_focus()
-	command_panel.hide()
+func close_construction()->void:
+	if not is_instance_valid(build_panel) or not build_panel.visible:return
+	build_panel.hide()
+	village.clear_build_preview()
 	village.dialog_open=false
 	village.player.interaction_locked=false
 
-func submit_command(value:String)->void:
-	close_command()
-	if value.strip_edges().to_lower()=="/residence":
-		village.player.action("/v1/world/dev/residence",{})
-	else:
-		notify_hud("Comando desconhecido. Use /residence para o teste local.")
+func current_building()->Dictionary:
+	return {"recipe":build_ids[build_recipe.selected],"x":int(build_x.value),"z":int(build_z.value),"rotation":build_rotation,"id":0}
+
+func rotate_construction()->void:
+	build_rotation=(build_rotation+90)%360
+	build_rotate.text="R · Girar %d°"%build_rotation
+	refresh_construction(true)
+
+func refresh_construction(force:bool)->void:
+	if not is_instance_valid(build_panel) or not build_panel.visible or build_ids.is_empty() or build_x==null or build_z==null:return
+	var b:=current_building()
+	var r:Dictionary=village.building_catalog[b["recipe"]]
+	var career:Dictionary=village.careers.get("builder",{"level":1,"xp":0})
+	var valid:bool=village.valid_build_preview(b) and village.buildings.size()<64
+	var enough:=int(career["level"])>=int(r["level"])
+	var ingredients:=PackedStringArray()
+	for ingredient in r["inputs"]:
+		var id:String=ingredient["item_id"]
+		var have:=item_quantity(id)
+		var cost:=int(ingredient["quantity"])
+		enough=enough and have>=cost
+		ingredients.append("%s %d/%d"%[item_catalog[id]["name"],have,cost])
+	build_info.text="Construtor Nv.%d · XP %d · +%d XP
+%d×%d m · %d/64 estruturas
+%s"%[career["level"],career["xp"],r["xp"],r["width"],r["depth"],village.buildings.size(),", ".join(ingredients)]
+	build_confirm.disabled=not enough or not valid or build_pending or not village.player.online
+	var signature:=JSON.stringify([b,village.buildings,valid])
+	if force or signature!=build_signature:
+		build_signature=signature
+		village.show_build_preview(b)
+		var chosen:=build_existing.get_selected_id() if build_existing.item_count>0 else -1
+		build_existing.clear()
+		for existing in village.buildings:
+			var name_:String=village.building_catalog[existing["recipe"]]["name"]
+			build_existing.add_item("%s · (%d,%d)"%[name_,existing["x"],existing["z"]],int(existing["id"]))
+			if int(existing["id"])==chosen:build_existing.select(build_existing.item_count-1)
+	build_remove.disabled=build_existing.item_count==0 or build_pending or not village.player.online
+
+func place_construction()->void:
+	if build_pending or build_confirm.disabled:return
+	build_pending=true
+	build_notice.text="Construindo…"
+	village.player.action("/v1/world/building",{"op":"place","building":current_building()})
+	refresh_construction(false)
+
+func dismantle_construction()->void:
+	if build_pending or build_existing.item_count==0:return
+	build_pending=true
+	build_notice.text="Desmontando…"
+	village.player.action("/v1/world/building",{"op":"dismantle","building":{"id":build_existing.get_selected_id()}})
+	refresh_construction(false)
+
+func on_building_response(success:bool)->void:
+	build_pending=false
+	if not build_panel.visible:return
+	build_notice.text="Terreno atualizado." if success else "Não foi possível: confira os requisitos ou escolha outro local."
+	refresh_construction(true)

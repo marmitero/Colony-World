@@ -12,9 +12,11 @@ const ResidenceLimit = 32
 var ErrResidence = errors.New("residence unavailable")
 
 type Residence struct {
-	AcquiredAt time.Time `json:"acquired_at"`
-	Guests     []string  `json:"guests"`
-	Requests   []string  `json:"requests"`
+	Buildings      []Building `json:"buildings,omitempty"`
+	NextBuildingID int        `json:"next_building_id,omitempty"`
+	AcquiredAt     time.Time  `json:"acquired_at"`
+	Guests         []string   `json:"guests"`
+	Requests       []string   `json:"requests"`
 }
 type Resident struct {
 	ID   string `json:"id"`
@@ -52,7 +54,7 @@ func validResidence(c *Character) bool {
 		return true
 	}
 	r := c.Residence
-	if r.AcquiredAt.IsZero() || len(r.Guests) > ResidenceLimit || len(r.Requests) > ResidenceLimit {
+	if !validBuildings(r) || r.AcquiredAt.IsZero() || len(r.Guests) > ResidenceLimit || len(r.Requests) > ResidenceLimit {
 		return false
 	}
 	seen := map[string]bool{c.ID: true}

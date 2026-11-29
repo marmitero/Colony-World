@@ -121,7 +121,7 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	http.request_completed.connect(on_response)
 
 func walkable(p:Vector2)->bool:
-	if world.instance_id!="":return absf(p.x-1000.0)<=15.65 and absf(p.y)<=15.65
+	if world.instance_id!="":return world.residence_walkable(p)
 	if p.x<float(regions["boundary_x"]):
 		var o:Array=regions["forest_offset"]
 		return local_walkable(p-Vector2(o[0],o[1]),forest_geo)
@@ -293,13 +293,14 @@ var queued_path:=""
 var queued_body:Dictionary={}
 signal action_feedback(message:String)
 signal residence_response(data:Dictionary,success:bool)
+signal building_response(success:bool)
 func action(path:String,body:Dictionary)->void:
 	if not online:return
 	if busy:
 		queued_path=path
 		queued_body=body
 		return
-	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn","/v1/world/residence","/v1/world/dev/residence"]:
+	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn","/v1/world/residence","/v1/world/building"]:
 		pending_steps.clear()
 		pending_ms=0.0
 	request_action=path
@@ -316,8 +317,9 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var action_path:=request_action
 	request_action=""
 	if action_path=="/v1/world/gather":gathering_requested=false
-	if action_path=="/v1/world/dev/residence" and code==409:
-		action_feedback.emit("Comando de teste indisponível. Inicie pelo jogar.bat com personagem vivo.")
+	if action_path=="/v1/world/building" and code==409:
+		building_response.emit(false)
+		action_feedback.emit("Construção indisponível: confira materiais, nível, espaço e propriedade.")
 		state_changed.emit()
 		return
 	if action_path=="/v1/world/residence" and code==409:
@@ -361,6 +363,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var changed_instance:bool=world.instance_id!=data.get("instance","")
 	world.map_id=data.get("map","bravamar")
 	if changed_instance:world.show_instance(data.get("instance",""))
+	if data.has("buildings"):world.apply_buildings(data["buildings"])
 	world.inventory=data.get("inventory",world.inventory)
 	world.apply_gather(data.get("gather",{}))
 	if world.gathering.get("active","")=="":
@@ -375,7 +378,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	# A response acknowledges only sent inputs. Replay unsent input on the
 	# authoritative position instead of comparing it to a newer client frame.
 	var previous_display:=position+visual.position
-	var hard:bool=changed_instance or action_path=="/v1/world/dev/residence" or action_path=="/v1/world/respawn" or action_path=="reconnect" or dead
+	var hard:bool=changed_instance or action_path=="/v1/world/respawn" or action_path=="reconnect" or dead
 	if hard:
 		pending_steps.clear()
 		pending_ms=0.0
@@ -388,13 +391,14 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	else:
 		if correction.length()>.05:reconciliations+=1
 		visual.position=correction
-	if changed_instance or action_path=="/v1/world/dev/residence":
+	if changed_instance:
 		target=null
 		cancel_auto_attack()
 		world.set_focus(position,world.zoom)
 	state_changed.emit()
-	if action_path=="/v1/world/dev/residence":
-		action_feedback.emit("Teste de residência preparado. Abra R ou fale com Sela.")
+	if action_path=="/v1/world/building":
+		building_response.emit(true)
+		action_feedback.emit("Construção atualizada.")
 	elif action_path=="/v1/world/residence":residence_response.emit(data,true)
 	elif action_path=="/v1/world/craft":
 		action_feedback.emit("Refino iniciado. Permaneça na estação." if world.refining.get("active","")!="" else "Preparo concluído: 2 poções de vida.")
