@@ -43,6 +43,8 @@ var resource_markers:Dictionary={}
 var resource_depleted:Dictionary={}
 var resource_states:Dictionary={}
 var labels_enabled:=true
+var region_env:Environment
+var region_sun:DirectionalLight3D
 signal gather_requested(continuous:bool)
 signal attack_requested(kind:String)
 signal target_changed
@@ -88,6 +90,7 @@ func _ready()->void:
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
+	region_env=env
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("#b8cbd1")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
@@ -97,6 +100,7 @@ func _ready()->void:
 	world.environment=env
 	add_child(world)
 	var sun:=DirectionalLight3D.new()
+	region_sun=sun
 	sun.rotation_degrees=Vector3(-52,-38,0)
 	sun.light_color=Color("#ffe0b8")
 	sun.light_energy=1.15
@@ -364,8 +368,17 @@ func _process(delta:float)->void:
 			boats[i].position.y=-.12+sin(elapsed*.8+i)*.08
 			boats[i].rotation.z=sin(elapsed*.7+i)*.025
 	if not enabled:return
+	if is_instance_valid(player):
+		var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#ffd3a4")
+		var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4cabb")
+		region_sun.light_color=region_sun.light_color.lerp(light_target,minf(1,delta*1.8))
+		region_env.ambient_light_color=region_env.ambient_light_color.lerp(ambient_target,minf(1,delta*1.8))
+		for marker in markers:
+			marker.visible=labels_enabled and marker.position.distance_to(player.position)<34
+		for id in npc_markers:
+			npc_markers[id].visible=labels_enabled and npc_markers[id].position.distance_to(player.position)<22
 	for id in peer_nodes:
-		peer_nodes[id].set_labels(labels_enabled)
+		peer_nodes[id].set_labels(labels_enabled and (not is_instance_valid(player) or peer_nodes[id].position.distance_to(player.position)<27))
 	for id in mob_nodes:
 		var node:Node3D=mob_nodes[id]
 		if mob_states.has(id):
@@ -373,11 +386,12 @@ func _process(delta:float)->void:
 			node.position.x=lerpf(node.position.x,float(m["x"]),minf(delta*12,1))
 			node.position.z=lerpf(node.position.z,float(m["z"]),minf(delta*12,1))
 			mob_markers[id].position=node.position+Vector3(0,1.6,0)
-			if m["hp"]<=0 and Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):
-				node.hide()
+			if m["hp"]<=0:
 				mob_markers[id].hide()
-			elif m["hp"]>0 and Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):
-				mob_clip(node,m["species"],m["state"])
+				if Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):node.hide()
+			elif m["hp"]>0:
+				mob_markers[id].visible=labels_enabled and (id==selected_mob or (is_instance_valid(player) and node.position.distance_to(player.position)<20))
+				if Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):mob_clip(node,m["species"],m["state"])
 	if is_instance_valid(target_ring):
 		target_ring.visible=selected_mob!="" and mob_nodes.has(selected_mob)
 		if target_ring.visible:

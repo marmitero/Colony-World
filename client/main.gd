@@ -230,14 +230,23 @@ func build_ui() -> void:
 	var refresh:=button("Verificar servidor")
 	refresh.pressed.connect(func(): request("health","/healthz"))
 	settings_box.add_child(refresh)
-	overall.add_child(label("P0.13  •  Ambiente local de desenvolvimento  •  Contas de teste",13,Color("#e0ddcb")))
+	overall.add_child(label("P0.14  •  Ambiente local de desenvolvimento  •  Contas de teste",13,Color("#e0ddcb")))
 	update_mode()
+func enter_world_audio()->void:
+	sound.stop()
+	ambience.stop()
+
+func restore_menu_audio()->void:
+	if not sound.playing:sound.play()
+	if not ambience.playing:ambience.play()
+
 func set_volume(v: float) -> void:
 	sound.volume_db=linear_to_db(maxf(v,.0001))
 	ambience.volume_db=linear_to_db(maxf(v*.28,.0001))
 	click_sound.volume_db=linear_to_db(maxf(v*.2,.0001))
 	config.set_value("menu","volume",v)
 	config.save("user://settings.cfg")
+	if is_instance_valid(world_preview):world_preview.configure_audio()
 func update_mode() -> void:
 	var is_register:=mode=="register"
 	title.text="Criar conta" if is_register else "Boas-vindas"
@@ -290,10 +299,10 @@ func on_response(result: int,code: int,_headers: PackedStringArray,body: PackedB
 	if result==HTTPRequest.RESULT_SUCCESS and body.size()>0:
 		data=JSON.parse_string(body.get_string_from_utf8())
 	if kind=="health":
-		online=result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary and data.get("service")=="colony-world" and data.get("phase")=="P0.13" and data.get("protocol_version")==1
+		online=result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary and data.get("service")=="colony-world" and data.get("phase")=="P0.14" and data.get("protocol_version")==1
 		status_label.text="● SERVIDOR LOCAL" if online else "● SERVIDOR OFFLINE"
 		status_label.add_theme_color_override("font_color",Color("#a9d7a8") if online else Color("#e5a589"))
-		print("CW_P13_CONNECTED" if online else "CW_P13_OFFLINE")
+		print("CW_P14_CONNECTED" if online else "CW_P14_OFFLINE")
 		return
 	if kind=="logout":
 		close_character_screen()
@@ -329,6 +338,7 @@ func on_response(result: int,code: int,_headers: PackedStringArray,body: PackedB
 			world_preview=WorldPreview.new()
 			add_child(world_preview)
 			world_preview.setup(self,pending_world_character,data)
+			enter_world_audio()
 			return
 		if is_instance_valid(character_screen):character_screen.feedback.text="Não foi possível entrar em Bravamar. Selecione novamente."
 		return
@@ -386,9 +396,11 @@ func open_world_preview(character:Dictionary)->void:
 func close_world_preview()->void:
 	if is_instance_valid(world_preview):
 		world_preview.village.enabled=false
+		if is_instance_valid(world_preview.world_audio):world_preview.world_audio.stop_all()
 		if is_instance_valid(world_preview.village.player):world_preview.village.player.set_physics_process(false)
 		world_preview.queue_free()
 		world_preview=null
+		restore_menu_audio()
 		if pending=="" and session_token!="":request("world_leave","/v1/world/leave",HTTPClient.METHOD_POST)
 	if is_instance_valid(character_screen):
 		character_screen.show()

@@ -97,6 +97,18 @@ func run() -> void:
 	await create_timer(.2).timeout
 	if world.combat_feedback.visible:fail("notice expiration");return
 	print("CW_P09_CLEAN_HUD_OK")
+	if world.activity_panel.visible or world.world_audio.region!="bravamar" or world.world_audio.voices.size()!=5:fail("polish initial state");return
+	if not world.world_audio.channels[world.world_audio.active].playing:fail("regional soundtrack");return
+	world.toggle_activity()
+	await process_frame
+	if not world.activity_panel.visible or not world.activity_text.text.contains("Bravamar"):fail("activity history");return
+	world.toggle_activity()
+	for i in range(20):world.record_activity("fixture "+str(i))
+	if world.activity.size()!=16:fail("activity bound");return
+	world.world_audio.configure(0.0,.5,.5,.5)
+	if world.world_audio.master_gain!=0.0:fail("audio mute");return
+	world.configure_audio()
+	print("CW_P14_HUD_AUDIO_OK")
 	world.village.set_focus(Vector3(0,0,-1),24)
 	var wheel:=InputEventMouseButton.new()
 	wheel.button_index=MOUSE_BUTTON_WHEEL_UP
@@ -359,6 +371,8 @@ func run() -> void:
 	if world.village.gathering["active"]!="" or int(world.village.resource_states["resource_023"]["charges"])!=4 or int(world.village.combat["level"])!=2:
 		fail("gather cancellation/accounting");return
 	print("CW_P10_GATHER_OK")
+	if world.world_audio.region!="bosque" or world.world_audio.event_count<4:fail("regional audio and confirmed events");return
+	print("CW_P14_BOSQUE_AUDIO_OK")
 	# Cross all three regions using actual shared movement, no scene replacement.
 	for waypoint in [Vector2(-18,-2),Vector2(20,-3),Vector2(56,-4)]:
 		for i in range(200):
@@ -370,6 +384,7 @@ func run() -> void:
 		if app.world_preview!=original_world or world.village.camera!=original_camera or world.village.player!=original_player:fail("east scene changed");return
 	if world.village.map_id!="ferrugem" or not world.region_title.text.begins_with("DESFILADEIRO") or player.zone!="safe" or world.village.mob_states.size()!=38 or world.village.resource_states.size()!=62:
 		fail("east region");return
+	if world.world_audio.region!="ferrugem":fail("Ferrugem music");return
 	for mode in [1,2,0]:
 		world.village.set_camera_mode(mode)
 		await process_frame
@@ -382,6 +397,8 @@ func run() -> void:
 	player.test_direction=Vector2.ZERO
 	if world.village.map_id!="bravamar":fail("east return");return
 	print("CW_P11_RUST_WORLD_OK")
+	if world.world_audio.region!="bravamar":fail("return music");return
+	print("CW_P14_REGION_AUDIO_OK")
 
 
 	print("CW_P07_CONTINUOUS_WORLD_OK")

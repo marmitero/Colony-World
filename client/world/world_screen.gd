@@ -1,5 +1,27 @@
 extends Control
 const Bravamar=preload("res://world/bravamar.gd")
+const WorldAudio=preload("res://world/world_audio.gd")
+var world_audio:Node
+var region_banner:Label
+var region_banner_until:=0
+var previous_region:=""
+var activity_panel:PanelContainer
+var activity_text:RichTextLabel
+var activity_toggle:Button
+var activity:Array[String]=[]
+var target_hp:ProgressBar
+var last_attack:=0
+var last_level:=0
+var last_dead:=false
+var hp_goal:=0.0
+var xp_goal:=0.0
+var hp_max:=1.0
+var xp_max:=1.0
+var bars_initialized:=false
+var low_health:=false
+var damage_pulse:ColorRect
+var pulse_strength:=0.0
+
 var village:Node3D
 var app:Control
 var status:Label
@@ -87,14 +109,20 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	add_child(village)
 	# Compact HUD: fixed corner cards, narrow action strip, contextual feedback.
 	var style:=StyleBoxFlat.new()
-	style.bg_color=Color(0.07,.14,.12,.94)
+	style.bg_color=Color(.055,.095,.085,.96)
+	style.border_color=Color(.58,.47,.29,.8)
+	style.set_border_width_all(1)
+	style.shadow_color=Color(0,0,0,.28)
+	style.shadow_size=5
 	style.set_corner_radius_all(8)
 	style.content_margin_left=14
 	style.content_margin_right=14
 	style.content_margin_top=10
 	style.content_margin_bottom=10
 	var small:=style.duplicate() as StyleBoxFlat
-	small.bg_color=Color(.055,.105,.09,.78)
+	small.bg_color=Color(.045,.078,.07,.88)
+	small.border_color=Color(.58,.47,.29,.53)
+	small.shadow_size=3
 	small.set_corner_radius_all(6)
 	small.content_margin_left=9
 	small.content_margin_right=9
@@ -113,7 +141,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	hp_text.clip_text=true
 	titlebox.add_child(hp_text)
 	hp_bar=ProgressBar.new()
-	hp_bar.custom_minimum_size=Vector2(258,5)
+	hp_bar.custom_minimum_size=Vector2(258,7)
 	hp_bar.show_percentage=false
 	hp_bar.add_theme_stylebox_override("fill",bar_style(Color("#bc4948")))
 	hp_bar.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
@@ -122,7 +150,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	xp_text.clip_text=true
 	titlebox.add_child(xp_text)
 	xp_bar=ProgressBar.new()
-	xp_bar.custom_minimum_size=Vector2(258,3)
+	xp_bar.custom_minimum_size=Vector2(258,4)
 	xp_bar.show_percentage=false
 	xp_bar.add_theme_stylebox_override("fill",bar_style(Color("#c4a353")))
 	xp_bar.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
@@ -196,6 +224,13 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	target_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	context_box.add_child(target_text)
 	target_text.hide()
+	target_hp=ProgressBar.new()
+	target_hp.custom_minimum_size=Vector2(190,5)
+	target_hp.show_percentage=false
+	target_hp.add_theme_stylebox_override("fill",bar_style(Color("#bf6554")))
+	target_hp.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
+	context_box.add_child(target_hp)
+	target_hp.hide()
 	talk_button=hud_button("E · Conversar","Interaja com NPC próximo")
 	talk_button.pressed.connect(func():interact(village.nearest_npc()))
 	context_box.add_child(talk_button)
@@ -260,6 +295,26 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	control_hint=app.label("",12)
 	control_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	settings_box.add_child(control_hint)
+	settings_box.add_child(app.label("ÁUDIO",13,Color("#ead2a3")))
+	for setting in [["master","Volume geral",.45],["music","Música",.55],["effects","Efeitos",.65],["ambient","Ambiente",.45]]:
+		var key:String=setting[0]
+		var row:=HBoxContainer.new()
+		var label:Label=app.label(setting[1],12)
+		label.custom_minimum_size.x=90
+		row.add_child(label)
+		var slider:=HSlider.new()
+		slider.min_value=0
+		slider.max_value=1
+		slider.step=.05
+		slider.value=float(app.config.get_value("menu","volume",.45)) if key=="master" else float(app.config.get_value("audio",key,setting[2]))
+		slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		slider.custom_minimum_size.x=95
+		slider.value_changed.connect(func(value):set_audio_option(key,value))
+		row.add_child(slider)
+		settings_box.add_child(row)
+	var activity_button:=hud_button("F8 · Atividade","Histórico local de eventos")
+	activity_button.pressed.connect(toggle_activity)
+	settings_box.add_child(activity_button)
 	var back:=hud_button("Voltar aos personagens","Retornar ao salão")
 	back.pressed.connect(app.close_world_preview)
 	settings_box.add_child(back)
@@ -286,12 +341,24 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	add_child(quest_http)
 	quest_http.request_completed.connect(quest_response)
 	send_quest("quest","/v1/world/quests",HTTPClient.METHOD_GET,"")
+	build_polish(small)
+	world_audio=WorldAudio.new()
+	add_child(world_audio)
+	configure_audio()
+	reset_event_baseline(state)
+	last_level=int(state.get("combat",{}).get("level",1))
+	last_dead=bool(state.get("combat",{}).get("dead",false))
 	update_status()
 
 
 func update_status()->void:
 	region_title.text="DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
+	if previous_region!=village.map_id:
+		previous_region=village.map_id
+		if is_instance_valid(world_audio):world_audio.set_region(previous_region)
+		show_region_banner()
 	zone_label.text="PvP futuro · sem PvP" if village.player.zone=="pvp_future" else "Não PvP" if village.map_id!="bravamar" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
+	zone_label.add_theme_color_override("font_color",Color("#e5b77e") if village.player.zone in ["pvp_future","arena_future"] else Color("#a8d89b"))
 	update_combat()
 	status.text="" if village.player.online else "Reconectando…"
 	status.visible=not village.player.online
@@ -356,7 +423,13 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 
 func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_ESCAPE and settings_panel.visible:
+		if event.keycode==KEY_F8:
+			toggle_activity()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_ESCAPE and is_instance_valid(activity_panel) and activity_panel.visible:
+			activity_panel.hide()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_ESCAPE and settings_panel.visible:
 			settings_panel.hide()
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_B and not village.dialog_open:
@@ -534,11 +607,21 @@ func update_combat()->void:
 	village.selected["progression"]={"xp":data["xp"],"points":data["points"],"attributes":data["attributes"]}
 	character_label.text="%s · Nv. %d · %d G"%[village.selected.get("name"),data["level"],village.inventory.get("gold",0)]
 	hp_text.text="HP %d/%d  ·  EN %d  ·  MP %d" % [data["hp"],data["max_hp"],data["energy"],data["mana"]]
-	hp_bar.max_value=data["max_hp"]
-	hp_bar.value=data["hp"]
+	hp_max=maxf(1,float(data["max_hp"]))
+	hp_goal=float(data["hp"])
+	hp_bar.max_value=hp_max
+	var danger:=hp_goal/hp_max<.25
+	if danger!=low_health:
+		low_health=danger
+		hp_bar.add_theme_stylebox_override("fill",bar_style(Color("#d96855") if danger else Color("#bc4948")))
 	xp_text.text="XP %d/%d  ·  %d pts." % [data["xp"],data["xp_next"],data["points"]]
-	xp_bar.max_value=maxi(1,int(data["xp_next"]))
-	xp_bar.value=data["xp"]
+	xp_max=maxf(1,float(data["xp_next"]))
+	xp_goal=float(data["xp"])
+	xp_bar.max_value=xp_max
+	if not bars_initialized:
+		hp_bar.value=hp_goal
+		xp_bar.value=xp_goal
+		bars_initialized=true
 	var id:String=village.selected_mob
 	if village.mob_states.has(id):
 		var m:Dictionary=village.mob_states[id]
@@ -546,9 +629,17 @@ func update_combat()->void:
 		target_text.text="%s · %d/%d HP · %.1fm" % [m["name"],m["hp"],m["max_hp"],d]
 	else:target_text.text=""
 	target_text.visible=village.map_id!="bravamar" and village.mob_states.has(id)
+	target_hp.visible=target_text.visible
+	if target_hp.visible:
+		target_hp.max_value=maxf(1,float(village.mob_states[id]["max_hp"]))
+		target_hp.value=village.mob_states[id]["hp"]
 	basic_button.visible=village.map_id!="bravamar"
 	cut_button.visible=basic_button.visible
 	attrs_button.text="C · Atrib. +" if int(data["points"])>0 else "C · Atrib."
+	var potions:int=item_quantity("potion_health")
+	var potion_cd:int=int(village.inventory.get("potion_cd_ms",0))
+	potion_button.text="H · %.0fs"%ceilf(float(potion_cd)/1000.0) if potion_cd>0 else "H · Poção ×%d"%potions
+	potion_button.disabled=potions<=0 or potion_cd>0 or bool(data["dead"])
 	basic_button.disabled=village.map_id=="bravamar" or data["dead"] or village.inventory.get("equipment",{}).get("weapon","")=="" or not village.mob_states.has(id)
 	stop_button.visible=village.player.auto_target!=""
 	if stop_button.visible:target_text.text+=" • "+village.player.auto_status
@@ -557,17 +648,37 @@ func update_combat()->void:
 	respawn_button.visible=data["dead"]
 	respawn_button.disabled=int(data.get("respawn_ms",0))>0
 	respawn_button.text="Renascer %.1fs" % (float(data.get("respawn_ms",0))/1000.0) if respawn_button.disabled else "Renascer"
-	if data["dead"]:notify_hud("Derrotado · Renasça em Bravamar.",4000)
+	if int(data.get("attack_event",0))!=last_attack:
+		world_audio.play_effect("cut" if int(data.get("cut_cd_ms",0))>4500 else "swing")
+	last_attack=int(data.get("attack_event",0))
+	if data["dead"] and not last_dead:
+		notify_hud("Derrotado · Renasça em Bravamar.",4000)
+		world_audio.play_effect("defeat")
+	elif data["dead"]:pass
 	elif int(data["kill_event"])!=last_kill:
+		world_audio.play_effect("loot")
 		var rewards:=PackedStringArray()
 		for drop in data.get("loot",[]):
 			rewards.append("%d× %s" %[drop["quantity"],item_catalog.get(drop["item_id"],{}).get("name",drop["item_id"])])
 		if int(data.get("loot_gold",0))>0:rewards.append("+%d G"%data["loot_gold"])
 		notify_hud("+%d XP · %s%s" %[data["reward"],", ".join(rewards)," · bolsa cheia" if int(data.get("loot_lost",0))>0 else ""],3800)
 	elif int(data.get("heal_event",0))!=last_heal:
+		world_audio.play_effect("heal")
 		notify_hud("+%d HP · Poção consumida"%data["heal"])
 	elif int(data["hurt_event"])!=last_hurt:
+		world_audio.play_effect("hit")
+		if not app.reduced_motion:pulse_strength=.36
 		notify_hud("−%d HP" % data["damage"],1500)
+	if last_level>0 and int(data["level"])>last_level:
+		world_audio.play_effect("level")
+		var message:="Nível %d alcançado!"%int(data["level"])
+		record_activity(message)
+		if is_instance_valid(region_banner):
+			region_banner.text=message
+			region_banner_until=Time.get_ticks_msec()+2200
+			region_banner.show()
+	last_level=int(data["level"])
+	last_dead=bool(data["dead"])
 	last_kill=data["kill_event"]
 	last_hurt=data["hurt_event"]
 	last_heal=data.get("heal_event",0)
@@ -766,6 +877,7 @@ func hud_button(text:String,tip:String)->Button:
 
 func notify_hud(message:String,duration:int=2600)->void:
 	if combat_feedback==null:return
+	if combat_feedback.text!=message or Time.get_ticks_msec()>=feedback_until:record_activity(message)
 	combat_feedback.text=message
 	feedback_until=Time.get_ticks_msec()+duration
 	refresh_context()
@@ -775,11 +887,21 @@ func refresh_context()->void:
 	combat_feedback.visible=not combat_feedback.text.is_empty() and Time.get_ticks_msec()<feedback_until
 	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible or gather_label.visible
 
-func _process(_delta:float)->void:
+func _process(delta:float)->void:
 	if context_hud!=null:
 		refresh_context()
 		fit_bottom(action_hud,12.0)
-		if context_hud.visible:fit_bottom(context_hud,62.0)
+		if context_hud.visible:fit_bottom(context_hud,action_hud.size.y+20.0)
+		if bars_initialized:
+			var k:=1.0 if app.reduced_motion else minf(1,delta*12)
+			hp_bar.value=lerpf(hp_bar.value,hp_goal,k)
+			xp_bar.value=lerpf(xp_bar.value,xp_goal,k)
+		if is_instance_valid(region_banner):
+			region_banner.visible=Time.get_ticks_msec()<region_banner_until
+		if is_instance_valid(damage_pulse):
+			damage_pulse.visible=pulse_strength>0.0
+			pulse_strength=move_toward(pulse_strength,0.0,delta*1.4)
+			damage_pulse.material.set_shader_parameter("strength",pulse_strength)
 
 func fit_bottom(panel:PanelContainer,bottom:float)->void:
 	# Reset to actual minimum after context/actions disappear, without full-width containers.
@@ -791,6 +913,7 @@ func fit_bottom(panel:PanelContainer,bottom:float)->void:
 		panel.offset_bottom=-bottom
 
 func is_hud_point(point:Vector2)->bool:
+	if is_instance_valid(activity_toggle) and activity_toggle.get_global_rect().has_point(point):return true
 	for panel in hud_panels:
 		if panel.is_visible_in_tree() and panel.get_global_rect().has_point(point):return true
 	for panel in [dialog_panel,journal_panel,attribute_panel,inventory_panel]:
@@ -839,6 +962,8 @@ func update_gather_hud()->void:
 		single_button.visible=active==""
 		single_button.disabled=gather_button.disabled
 	if int(data.get("event",0))!=last_gather_event:
+		var gathered:String=data.get("item","")
+		world_audio.play_effect("wood" if gathered=="pine_log" else "herb" if gathered in ["dew_herb","wild_mushroom"] else "stone")
 		var item:Dictionary=item_catalog.get(data["item"],{})
 		notify_hud("+%d %s · +%d XP Coletor"%[data["quantity"],item.get("name",data["item"]),data["reward_xp"]],3000)
 	elif last_gather_active!="" and active=="" and data.get("notice","")!="":
@@ -853,3 +978,80 @@ func reset_event_baseline(data:Dictionary)->void:
 	last_hurt=int(cv.get("hurt_event",0))
 	last_heal=int(cv.get("heal_event",0))
 	last_gather_event=int(data.get("gather",{}).get("event",0))
+	last_attack=int(cv.get("attack_event",0))
+	last_level=int(cv.get("level",1))
+	last_dead=bool(cv.get("dead",false))
+	bars_initialized=false
+	pulse_strength=0.0
+
+
+func build_polish(style:StyleBoxFlat)->void:
+	damage_pulse=ColorRect.new()
+	damage_pulse.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://world/damage_edge.gdshader")
+	mat.set_shader_parameter("strength",0.0)
+	damage_pulse.material=mat
+	add_child(damage_pulse)
+	move_child(damage_pulse,1)
+	damage_pulse.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	region_banner=app.label("",22,Color("#f4d9a0"))
+	region_banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	region_banner.add_theme_color_override("font_outline_color",Color("#1a241e"))
+	region_banner.add_theme_constant_override("outline_size",5)
+	add_child(region_banner)
+	region_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	region_banner.offset_left=-240
+	region_banner.offset_right=240
+	region_banner.offset_top=16
+	region_banner.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	region_banner.hide()
+	activity_panel=hud_panel(style,Control.PRESET_BOTTOM_LEFT)
+	activity_panel.offset_left=12
+	activity_panel.offset_bottom=-48
+	activity_panel.grow_vertical=Control.GROW_DIRECTION_BEGIN
+	var box:=VBoxContainer.new()
+	activity_panel.add_child(box)
+	box.add_child(app.label("ATIVIDADE LOCAL · F8",12,Color("#ead2a3")))
+	activity_text=RichTextLabel.new()
+	activity_text.custom_minimum_size=Vector2(275,112)
+	activity_text.scroll_following=true
+	activity_text.add_theme_font_size_override("normal_font_size",11)
+	activity_text.bbcode_enabled=false
+	box.add_child(activity_text)
+	activity_panel.hide()
+	activity_toggle=hud_button("F8 · Atividade","Histórico local (não é chat multiplayer)")
+	add_child(activity_toggle)
+	activity_toggle.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	activity_toggle.offset_left=12
+	activity_toggle.offset_top=-38
+	activity_toggle.offset_bottom=-12
+	activity_toggle.pressed.connect(toggle_activity)
+
+func toggle_activity()->void:
+	if is_instance_valid(activity_panel):activity_panel.visible=not activity_panel.visible
+
+func record_activity(message:String)->void:
+	if message.is_empty():return
+	activity.append(message)
+	if activity.size()>16:activity.pop_front()
+	if is_instance_valid(activity_text):activity_text.text="
+".join(activity)
+
+func show_region_banner()->void:
+	if not is_instance_valid(region_banner):return
+	region_banner.text={"bravamar":"Bravamar","bosque":"Bosque do Orvalho","ferrugem":"Desfiladeiro Ferrugem"}.get(village.map_id,region_title.text.split(" · ")[0])
+	region_banner_until=Time.get_ticks_msec()+2400
+	region_banner.show()
+	record_activity("Chegou a "+region_banner.text+".")
+
+func configure_audio()->void:
+	if not is_instance_valid(world_audio):return
+	world_audio.configure(float(app.config.get_value("menu","volume",.45)),float(app.config.get_value("audio","music",.55)),float(app.config.get_value("audio","effects",.65)),float(app.config.get_value("audio","ambient",.45)))
+
+func set_audio_option(key:String,value:float)->void:
+	if key=="master":app.set_volume(value)
+	else:
+		app.config.set_value("audio",key,value)
+		app.config.save("user://settings.cfg")
+	configure_audio()

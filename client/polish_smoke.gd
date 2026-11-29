@@ -1,0 +1,141 @@
+extends SceneTree
+## Headless integration test only. Run with --script res://auth_smoke.gd.
+func _initialize() -> void:
+	call_deferred("run")
+
+func wait_for_idle(app: Node) -> bool:
+	for i in range(100):
+		await create_timer(.1).timeout
+		if app.pending=="":return true
+	return false
+
+func fail(message: String) -> void:
+	push_error("P11_SMOKE_FAIL "+message)
+	quit(1)
+
+func run() -> void:
+	var app = load("res://main.tscn").instantiate()
+	root.add_child(app)
+	if not await wait_for_idle(app) or not app.online:
+		fail("health");return
+	app.toggle_mode()
+	app.email.text="ui-fixture@example.test"
+	app.password.text="test-only-password-123"
+	app.confirm_password.text="different-password"
+	app.submit_auth()
+	if app.feedback.text!="As senhas não coincidem.":
+		fail("confirmation");return
+	app.confirm_password.text="test-only-password-123"
+	app.submit_auth()
+	if not await wait_for_idle(app) or app.mode!="login":
+		fail("register");return
+	app.password.text="incorrect-password"
+	app.submit_auth()
+	if not await wait_for_idle(app) or app.feedback.text!="E-mail ou senha inválidos.":
+		fail("bad login");return
+	app.password.text="test-only-password-123"
+	app.submit_auth()
+	if not await wait_for_idle(app) or app.session_token=="" or not app.signed_in.visible:
+		fail("login and me");return
+	var screen=app.character_screen
+	if not is_instance_valid(screen) or screen.slots.size()!=5:
+		fail("roster");return
+	for slot in range(1,6):
+		screen.focus(slot)
+		screen.name_field.text="Viajante"+str(slot)
+		screen.body_choice.select(slot%2)
+		screen.outfit_choice.select(slot%3)
+		screen.create_character()
+		if not await wait_for_idle(app) or not screen.slots[slot-1] is Dictionary:
+			fail("create slot "+str(slot));return
+	screen.focus(3)
+	screen.change("select")
+	if not await wait_for_idle(app) or screen.selected_id!=screen.slots[2].get("id"):
+		fail("select");return
+	if not screen.enter_world.visible:
+		fail("selected preview button");return
+	screen.begin_edit()
+	screen.hair_choice.select(2)
+	screen.hair_color_choice.select(2)
+	screen.skin_choice.select(1)
+	screen.face_choice.select(1)
+	screen.create_character()
+	if not await wait_for_idle(app) or screen.slots[2]["appearance"].get("hair")!="swept":
+		fail("appearance");return
+	app.open_world_preview(screen.slots[2])
+	if not await wait_for_idle(app):
+		fail("world state");return
+	await process_frame
+	var world=app.world_preview
+	var prior_mode:int=app.camera_mode
+	app.set_camera_preference(0)
+	if not is_instance_valid(world) or world.village.anchors.size()!=12 or world.village.layout["exits"].size()!=2:
+		fail("world anchors and exits");return
+	if world.village.instances!=929 or world.village.instances!=world.village.layout["placements"].size() or world.village.collision_count!=395:
+		fail("world instances");return
+	await process_frame
+	await process_frame
+	var view_size:Vector2=world.size
+	var hp_rect:Rect2=world.player_hud.get_global_rect()
+	var loc_rect:Rect2=world.location_hud.get_global_rect()
+	var action_rect:Rect2=world.action_hud.get_global_rect()
+	print("CW_HUD_RECTS viewport=",view_size," player=",hp_rect," location=",loc_rect," action=",action_rect)
+	if hp_rect.size.x>320 or hp_rect.size.y>100 or loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>55:
+		fail("HUD not compact");return
+	for rect in [hp_rect,loc_rect,action_rect]:
+		if not Rect2(Vector2.ZERO,view_size).encloses(rect):fail("HUD outside viewport "+str(rect));return
+	if world.settings_panel.visible or world.basic_button.visible or world.cut_button.visible or world.status.visible:
+		fail("city HUD clutter");return
+	if world.is_hud_point(view_size*.5) or not world.is_hud_point(hp_rect.get_center()):
+		fail("HUD click exclusion");return
+	world.menu_button.pressed.emit()
+	await process_frame
+	if not world.settings_panel.visible:fail("menu");return
+	world.menu_button.pressed.emit()
+	if world.settings_panel.visible:fail("menu close");return
+	world.notify_hud("Teste de aviso",80)
+	await create_timer(.2).timeout
+	if world.combat_feedback.visible:fail("notice expiration");return
+	print("CW_P09_CLEAN_HUD_OK")
+	if world.activity_panel.visible or world.world_audio.region!="bravamar" or world.world_audio.voices.size()!=5:fail("polish initial state");return
+	if not world.world_audio.channels[world.world_audio.active].playing:fail("regional soundtrack");return
+	world.toggle_activity()
+	await process_frame
+	if not world.activity_panel.visible or not world.activity_text.text.contains("Bravamar"):fail("activity history");return
+	world.toggle_activity()
+	for i in range(20):world.record_activity("fixture "+str(i))
+	if world.activity.size()!=16:fail("activity bound");return
+	world.world_audio.configure(0.0,.5,.5,.5)
+	if world.world_audio.master_gain!=0.0:fail("audio mute");return
+	world.configure_audio()
+	print("CW_P14_HUD_AUDIO_OK")
+	world.menu_button.pressed.emit()
+	await process_frame
+	await process_frame
+	var menu_rect:Rect2=world.settings_panel.get_global_rect()
+	print("CW_P14_SETTINGS_RECT ",menu_rect)
+	if not Rect2(Vector2.ZERO,view_size).encloses(menu_rect):fail("settings out of viewport");return
+	world.menu_button.pressed.emit()
+	var original:float=float(app.config.get_value("audio","music",.55))
+	world.set_audio_option("music",.20)
+	if not is_equal_approx(world.world_audio.music_gain,.20) or not is_equal_approx(float(app.config.get_value("audio","music",0)),.20):fail("audio settings");return
+	world.set_audio_option("music",original)
+	var effects:int=world.world_audio.event_count
+	world.reset_event_baseline({"combat":world.village.combat,"gather":world.village.gathering})
+	world.update_status()
+	if world.world_audio.event_count!=effects:fail("replay of audio events");return
+	print("CW_P14_POLISH_LAYOUT_OK")
+	app.close_world_preview()
+	await create_timer(.3).timeout
+	if not app.sound.playing:fail("menu music not resumed");return
+	print("CW_P14_MENU_AUDIO_OK")
+	app.logout()
+	if not await wait_for_idle(app):fail("logout");return
+	app.sound.stop()
+	app.ambience.stop()
+	app.click_sound.stop()
+	await create_timer(.4).timeout
+	app.queue_free()
+	await process_frame
+	await create_timer(.3).timeout
+	quit(0)
