@@ -36,7 +36,7 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
-	handler, e := transport.OpenHandler(service)
+	handler, e := transport.OpenHandler(service, os.Getenv("CW_RESIDENCE_TEST") == "1")
 	if e != nil {
 		log.Fatal(e)
 	}

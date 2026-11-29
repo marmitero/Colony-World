@@ -53,6 +53,9 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Falha na compilacao do servidor." }
         } finally { Pop-Location }
         $env:CW_ADDR = "127.0.0.1:3000"
+        # Temporary P1.3 validation, only on local server launched here. Remove after approval.
+        $env:CW_RESIDENCE_TEST = "1"
+        Write-Host "Comando local de teste P1.3: Enter, /residence, Enter."
         if (-not $env:CW_DATA_DIR) { $env:CW_DATA_DIR = Join-Path $env:LOCALAPPDATA "ColonyWorld\dev" }
         Write-Host "Dados de conta local: $env:CW_DATA_DIR"
         $ownProcess = Start-Process -FilePath $exe -WorkingDirectory $server -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $build "server.out.log") -RedirectStandardError (Join-Path $build "server.err.log")

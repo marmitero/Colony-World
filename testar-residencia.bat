@@ -1,5 +1,3 @@
 @echo off
-setlocal
-cd /d "%~dp0"
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\residence-demo.ps1"
-if errorlevel 1 pause
+echo Demonstracao substituida pelo comando /residence no jogo normal.
+call "%~dp0jogar.bat"
