@@ -33,21 +33,23 @@ type ItemStack struct {
 	Quantity int    `json:"quantity"`
 }
 type Character struct {
-	ID            string            `json:"id"`
-	Slot          int               `json:"slot"`
-	Name          string            `json:"name"`
-	Appearance    Appearance        `json:"appearance"`
-	Level         int               `json:"level"`
-	City          string            `json:"city"`
-	Gold          int               `json:"gold"`
-	Gatherer      *Profession       `json:"gatherer,omitempty"`
-	Equipment     *Equipment        `json:"equipment,omitempty"`
-	PotionReadyAt *time.Time        `json:"potion_ready_at,omitempty"`
-	Inventory     []ItemStack       `json:"inventory"`
-	CreatedAt     time.Time         `json:"created_at"`
-	DeleteAt      *time.Time        `json:"delete_at,omitempty"`
-	Progression   *Progression      `json:"progression,omitempty"`
-	Tutorial      *TutorialProgress `json:"tutorial,omitempty"`
+	ID            string                `json:"id"`
+	Slot          int                   `json:"slot"`
+	Name          string                `json:"name"`
+	Appearance    Appearance            `json:"appearance"`
+	Level         int                   `json:"level"`
+	City          string                `json:"city"`
+	Gold          int                   `json:"gold"`
+	Careers       map[string]Profession `json:"careers,omitempty"`
+	Gatherer      *Profession           `json:"gatherer,omitempty"`
+	Equipment     *Equipment            `json:"equipment,omitempty"`
+	PotionReadyAt *time.Time            `json:"potion_ready_at,omitempty"`
+	CraftReadyAt  *time.Time            `json:"craft_ready_at,omitempty"`
+	Inventory     []ItemStack           `json:"inventory"`
+	CreatedAt     time.Time             `json:"created_at"`
+	DeleteAt      *time.Time            `json:"delete_at,omitempty"`
+	Progression   *Progression          `json:"progression,omitempty"`
+	Tutorial      *TutorialProgress     `json:"tutorial,omitempty"`
 }
 type Roster struct {
 	Slots      [5]*Character `json:"slots"`
@@ -115,7 +117,7 @@ func (s *Service) loadCharacters() error {
 				continue
 			}
 			key := strings.ToLower(c.Name)
-			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) || !validInventory(c) || !validGatherer(c) {
+			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) || !validInventory(c) || !validGatherer(c) || !validCareers(c) {
 				return errors.New("invalid character record")
 			}
 			ids[c.ID] = true

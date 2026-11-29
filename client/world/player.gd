@@ -270,6 +270,8 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		for m in data.get("combat",{}).get("mobs",[]):world.mob_events[m["id"]]=int(m.get("event",0))
 		resynchronized.emit(data)
 		action_feedback.emit("Conexão restabelecida.")
+	world.careers=data.get("careers",world.careers)
+	world.craft_cd_ms=int(data.get("craft_cd_ms",0))
 	world.map_id=data.get("map","bravamar")
 	world.inventory=data.get("inventory",world.inventory)
 	world.apply_gather(data.get("gather",{}))
@@ -293,7 +295,8 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 			position.x=correction.x
 			position.z=correction.y
 	state_changed.emit()
-	if action_path=="/v1/world/equipment":action_feedback.emit("Equipamento atualizado.")
+	if action_path=="/v1/world/craft":action_feedback.emit("Preparo concluído: 2 poções de vida e +20 XP de Preparador.")
+	elif action_path=="/v1/world/equipment":action_feedback.emit("Equipamento atualizado.")
 	elif action_path=="/v1/world/buy":action_feedback.emit("Compra concluída. Item adicionado à bolsa.")
 	elif action_path=="/v1/world/potion":action_feedback.emit("Poção consumida. Vida recuperada.")
 

@@ -60,3 +60,6 @@ Hello phase=P0.14, mode=persistence. Nenhum campo novo, endpoint, alteração de
 
 ## P0.15 — fechamento do vertical slice
 Hello phase=P0.15, mode=persistence. Protocolo v1, armazenamento local e todas as mecânicas aprovadas preservados; não há alterações de schema ou parâmetros. Manifesto de demonstração release-p015.json (fora do runtime de rede) registra fase, plataforma, versão Godot e SHA-256 de pack e servidor. Launcher verifica integridade antes de executar, usa loopback 3000; modo fonte permanece disponível. Não é assinatura de distribuição.
+
+## P1.1 — carreiras e preparo
+Hello phase=P1.1, mode=persistence, protocol 1. Snapshot acrescenta careers (hunter, collector, preparer, builder, merchant, farmer => level,xp) e craft_cd_ms. POST /v1/world/craft {"recipe":"health_potion_t1"}; servidor valida NPC Nilo, distância, vida, nível e cooldown; 409 recipe_unavailable. Consumo, saída, XP Preparador e cooldown gravados juntos. Saves antigos sem careers usam nível 1/0 XP. Outros três percursos civis permanecem inativos, sem endpoint genérico de XP.

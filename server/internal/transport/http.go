@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P0.15"
+const Phase = "P1.1"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -389,6 +389,38 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		}
 		writeState(w, r, state)
 	})
+	mux.HandleFunc("POST /v1/world/craft", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Recipe string `json:"recipe"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		recipe, ok := auth.RecipeByID(input.Recipe)
+		if !ok {
+			authError(w, auth.ErrRecipe)
+			return
+		}
+		npc, ok := world.NPCByID(recipe.NPC)
+		if !ok || !movement.NearNPC(c.ID, npc) || combat.State(c).Combat.Dead {
+			authError(w, auth.ErrRecipe)
+			return
+		}
+		gather.Stop(c.ID, "Coleta interrompida.")
+		c, e = s.Craft(bearer(r), c.ID, input.Recipe)
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		writeState(w, r, combat.State(c))
+	})
 	mux.HandleFunc("POST /v1/world/gather", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			Node       string `json:"node"`
@@ -519,6 +551,8 @@ func authError(w http.ResponseWriter, err error) {
 		status, code = 404, "character_missing"
 	case errors.Is(err, auth.ErrDeletionPending):
 		status, code = 409, "deletion_pending"
+	case errors.Is(err, auth.ErrRecipe):
+		status, code = 409, "recipe_unavailable"
 	case errors.Is(err, auth.ErrInventory):
 		status, code = 409, "inventory_unavailable"
 	case errors.Is(err, auth.ErrAttribute):

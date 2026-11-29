@@ -1,0 +1,34 @@
+[
+  {
+    "id": "health_potion_t1",
+    "name": "Poção de vida T1",
+    "profession": "preparer",
+    "level": 1,
+    "tier": 1,
+    "npc": "nilo",
+    "inputs": [
+      {
+        "item_id": "dew_herb",
+        "quantity": 2
+      },
+      {
+        "item_id": "slime_essence",
+        "quantity": 1
+      },
+      {
+        "item_id": "empty_vial",
+        "quantity": 1
+      },
+      {
+        "item_id": "water",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "potion_health",
+      "quantity": 2
+    },
+    "xp": 20,
+    "cooldown_ms": 4000
+  }
+]

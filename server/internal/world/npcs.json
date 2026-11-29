@@ -40,7 +40,7 @@
     "z": 2.2,
     "color": "#a7c2a5",
     "bio": "Boticário e cozinheiro do cais.",
-    "dialog": "Ervas, frutas, água e carne têm valor. Preparadores fazem poções, refeições e bebidas; suas receitas ajudarão exploradores e trabalhadores. A produção será ativada depois. Também vendo poções de vida T1 por 4 G.",
+    "dialog": "Ervas, frutas, água e carne têm valor. Preparadores fazem poções, refeições e bebidas; suas receitas ajudarão exploradores e trabalhadores. Já preparo poções T1: traga ervas, lodo, água e um frasco. Também vendo poções por 4 G e insumos básicos.",
     "asset": "npc_wizard"
   },
   {

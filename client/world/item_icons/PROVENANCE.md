@@ -15,3 +15,7 @@ Atlas ampliado para 640×512, 19 células, uma vazia. Quatro novas artes renderi
 
 ## P0.11
 Atlas ampliado para 640×768 (28 itens). Nove novos ícones a partir dos GLBs homologados e derivados; asa, carapaça, núcleo e sucata usam representações provisórias de morcego, caranguejo, pedra e ferro. SHA256 892020a9a33db18e8b317c422ef10dbfcf2647e8434474cb049917148347fd4e
+
+## P1.1
+Duas células antes vazias (índices 28–29) passam a representar água limpa e frasco vazio. Proxies de iconografia derivados por gradação de cor da célula de poção T1 original homologada; mesma forma, alpha e iluminação. Sem novo pacote externo e sem alterar as 28 células anteriores. Art final específica de recipiente e água pode ser refinada em P1.
+SHA256 atlas P1.1: ee1a2cb391a04908da9bc65bb963b0cc90436523cb2b35fbbb44223aaf4e3194

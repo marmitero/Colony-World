@@ -38,6 +38,8 @@ var target_ring:MeshInstance3D
 var combat:Dictionary={}
 var inventory:Dictionary={}
 var gathering:Dictionary={}
+var careers:Dictionary={}
+var craft_cd_ms:=0
 var resource_nodes:Dictionary={}
 var resource_markers:Dictionary={}
 var resource_depleted:Dictionary={}
@@ -58,6 +60,8 @@ var enabled:=true
 
 func _ready()->void:
 	map_id=state.get("map","bravamar")
+	careers=state.get("careers",{})
+	craft_cd_ms=int(state.get("craft_cd_ms",0))
 	region_geometry=JSON.parse_string(FileAccess.get_file_as_string("res://world/regions.json"))
 	var offset:Array=region_geometry["forest_offset"]
 	forest_offset=Vector2(offset[0],offset[1])

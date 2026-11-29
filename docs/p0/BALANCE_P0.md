@@ -161,3 +161,5 @@ T1 8 XP manual/6 contínua; T2 16/12, 1–2 unidades por carga, redução com ti
 Estimativa teórica para Coletor 10: 3421 XP acumulados, cerca de 428 cargas manuais ou 571 contínuas, sem bônus e sem considerar caminhada/respawn. Essa progressão pertence à validação de economia futura; não alterada sem aprovação.
 
 **Conclusão:** 19 materiais possuem origem atual e destino projetado, mas nenhum sistema de consumo em receitas nesta fase. Não declarar ecossistema econômico completo. Balanceamento base congelado; ajustar tempo de progressão e utilidade real durante P1, com dados de jogo.
+
+> Histórico congelado em P0.15 (commit 31b796d3ddf4505b74181b264f3c06c5e6d8aacd); P1 mantém o baseline e expande catálogo/receitas por etapa.

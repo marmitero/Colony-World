@@ -93,6 +93,10 @@ func (s *Service) mutateProgress(token, id string, fn func(*Character, *Progress
 		}
 		next := *c
 		next.Inventory = append([]ItemStack{}, c.Inventory...)
+		next.Careers = make(map[string]Profession, len(c.Careers))
+		for k, v := range c.Careers {
+			next.Careers[k] = v
+		}
 		p := c.Progress()
 		if e = fn(&next, &p); e != nil {
 			return Character{}, e

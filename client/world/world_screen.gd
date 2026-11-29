@@ -2,6 +2,9 @@ extends Control
 const Bravamar=preload("res://world/bravamar.gd")
 const WorldAudio=preload("res://world/world_audio.gd")
 var world_audio:Node
+var recipes:Array=[]
+var craft_button:Button
+var craft_recipe:Dictionary={}
 var region_banner:Label
 var region_banner_until:=0
 var previous_region:=""
@@ -95,6 +98,7 @@ var journal_panel:PanelContainer
 var journal_text:Label
 func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	app=parent
+	recipes=JSON.parse_string(FileAccess.get_file_as_string("res://world/recipes.json"))
 	for item in JSON.parse_string(FileAccess.get_file_as_string("res://world/items.json")):
 		item_catalog[item["id"]]=item
 		item_order.append(item["id"])
@@ -368,6 +372,7 @@ func update_status()->void:
 		talk_button.disabled=quest_busy
 		talk_button.text="E · "+village.npc_catalog[id]["name"] if id!="" else "E · Conversar"
 	update_gather_hud()
+	refresh_craft()
 	refresh_context()
 
 func on_camera_mode(mode:int)->void:
@@ -513,7 +518,16 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			offer.expand_icon=true
 			offer.pressed.connect(func():village.player.action("/v1/world/buy",{"npc":active_npc,"item":id}))
 			choices.add_child(offer)
-		dialog_panel.show()
+		craft_button=null
+		craft_recipe={}
+		for recipe in recipes:
+			if recipe["npc"]!=active_npc:continue
+			craft_recipe=recipe
+			craft_button=app.button("Preparar ×2 poções",true)
+			craft_button.custom_minimum_size.y=42
+			craft_button.pressed.connect(func():village.player.action("/v1/world/craft",{"recipe":recipe["id"]}))
+			choices.add_child(craft_button)
+	dialog_panel.show()
 	update_status()
 
 func refresh_quest()->void:
@@ -685,6 +699,9 @@ func update_combat()->void:
 	refresh_inventory()
 	attribute_summary.text="Nível %d  •  %d pontos livres  •  ATQ %d  •  DEF %d\nCrítico %.1f%%  •  Vida máxima %d" % [data["level"],data["points"],data["attack"],data["armor"],100*float(data["crit"]),data["max_hp"]]
 	attribute_summary.text+="\nColetor Nv. %d • XP %d/%d"%[village.gathering.get("level",1),village.gathering.get("xp",0),village.gathering.get("xp_next",70)]
+	for entry in [["preparer","Preparador"],["builder","Construtor"],["merchant","Mercador"],["farmer","Fazendeiro"]]:
+		var pr:Dictionary=village.careers.get(entry[0],{"level":1,"xp":0})
+		attribute_summary.text+="\n%s Nv. %d · %d XP%s"%[entry[1],pr["level"],pr["xp"],"" if entry[0]=="preparer" else " (futuro)"]
 	for key in attribute_values:
 		attribute_values[key].text=str(int(data["attributes"][key]))
 		attribute_buttons[key].disabled=int(data["points"])<=0 or int(data["attributes"][key])>=120 or data["dead"]
@@ -1055,3 +1072,21 @@ func set_audio_option(key:String,value:float)->void:
 		app.config.set_value("audio",key,value)
 		app.config.save("user://settings.cfg")
 	configure_audio()
+
+
+func refresh_craft()->void:
+	if not is_instance_valid(craft_button) or not dialog_panel.visible or active_npc!="nilo" or craft_recipe.is_empty():return
+	var pr:Dictionary=village.careers.get("preparer",{"level":1,"xp":0})
+	var ok:bool=int(pr["level"])>=int(craft_recipe["level"]) and village.craft_cd_ms<=0
+	var parts:=PackedStringArray()
+	for ingredient in craft_recipe["inputs"]:
+		var id:String=ingredient["item_id"]
+		var qty:int=item_quantity(id)
+		var required:int=int(ingredient["quantity"])
+		parts.append("%s %d/%d"%[item_catalog[id]["name"],qty,required])
+		ok=ok and qty>=required
+	craft_button.text="Preparar 2 poções · +20 XP"+(" · %.1fs"%(village.craft_cd_ms/1000.0) if village.craft_cd_ms>0 else "")
+	craft_button.text+="\n"+", ".join(parts)
+	craft_button.add_theme_font_size_override("font_size",12)
+	craft_button.tooltip_text="Preparador Nv. %d · %d XP · um lote"%[int(pr["level"]),int(pr["xp"])]
+	craft_button.disabled=not ok

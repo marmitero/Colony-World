@@ -44,7 +44,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: python3 ../tests/check_rust_data.py
       - if: runner.os == 'Linux'
-        run: python3 ../tests/audit_p15.py
+        run: python3 ../tests/check_p1_recipes.py
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -82,5 +82,6 @@ jobs:
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f migrations/007_inventory_equipment.sql
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f migrations/008_collector_progress.sql
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f migrations/009_world_checkpoint.sql
+      - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f migrations/010_careers_and_craft.sql
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f tests/check_schema.sql
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f tests/check_characters_schema.sql
