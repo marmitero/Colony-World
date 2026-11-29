@@ -108,3 +108,6 @@ Dois clientes Godot podem entrar no mesmo servidor local (porta 3000), usando co
 ## P0.13 — Persistência, transações e reconexão
 
 O serviço local salva posição, vida, energia, cooldowns, mortos até respawn e cargas de recursos. Recompensas/consumíveis e efeitos no mundo são confirmados na mesma gravação atômica. Sessões persistem como hashes com expiração; cliente reconecta automaticamente sem reenviar ações. Compatível com contas e personagens anteriores, porta 3000 e jogar.bat preservados. [Relatório e testes](docs/p0/P0.13.md). Entregue para aprovação.
+
+### P0.13 — alternativa de inicialização sem importação
+Caso o Godot trave na importação (signal 11), use o pacote local pré-importado opcional. Consulte [Diagnóstico e pacote P0.13](docs/p0/P0.13-IMPORT.md). Sem mudanças de gameplay; este ajuste não aprova nem avança a etapa.

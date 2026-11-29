@@ -64,9 +64,33 @@ try {
         if (-not $ready) { throw "Servidor nao respondeu. Verifique build\server.err.log e a porta 3000." }
     }
     Write-Host "Servidor local conectado. Preparando cliente..."
-    $import = Start-Process -FilePath $godot -ArgumentList @("--headless", "--editor", "--import", "--path", ('"{0}"' -f $client)) -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $build "godot-import.$PID.out.log") -RedirectStandardError (Join-Path $build "godot-import.$PID.err.log")
-    if ($import.ExitCode -ne 0) { throw "Falha ao importar o cliente Godot. Confira build\godot-import.err.log." }
-    $game = Start-Process -FilePath $godot -ArgumentList @("--path", ('"{0}"' -f $client), "--log-file", ('"{0}"' -f (Join-Path $build "godot-game.$PID.log"))) -Wait -PassThru
+    # A versioned optional pre-imported pack avoids editor/import crashes.
+    $pack = Join-Path $build "colony-client-p013.pck"
+    $packSHA = "464fea9677354ce3ea36811a526a4f15431a39de2b4b97b7017bb39fcde71cdc"
+    $gameLog = Join-Path $build "godot-game.$PID.log"
+    if (Test-Path -LiteralPath $pack -PathType Leaf) {
+        $actualSHA = (Get-FileHash -LiteralPath $pack -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actualSHA -ne $packSHA) {
+            throw "Pacote P0.13 corrompido ou de outra versao. Baixe novamente colony-client-p013.pck ou retire apenas esse arquivo de build."
+        }
+        Write-Host "Pacote P0.13 verificado. Iniciando sem importacao do editor..."
+        $game = Start-Process -FilePath $godot -WorkingDirectory $build -ArgumentList @("--main-pack", ('"{0}"' -f $pack), "--rendering-method", "gl_compatibility", "--log-file", ('"{0}"' -f $gameLog)) -Wait -PassThru
+    } else {
+        $importOut = Join-Path $build "godot-import.$PID.out.log"
+        $importErr = Join-Path $build "godot-import.$PID.err.log"
+        $import = Start-Process -FilePath $godot -WorkingDirectory $client -ArgumentList @("--headless", "--editor", "--import", "--verbose", "--path", ('"{0}"' -f $client)) -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $importOut -RedirectStandardError $importErr
+        if ($import.ExitCode -ne 0) {
+            Write-Host "Codigo de saida da importacao: $($import.ExitCode)"
+            Write-Host "Log de saida: $importOut"
+            Write-Host "Log de erros: $importErr"
+            if (Test-Path -LiteralPath $importOut) {
+                Write-Host "Ultimas linhas da importacao:"
+                Get-Content -LiteralPath $importOut -Tail 18 | ForEach-Object { Write-Host $_ }
+            }
+            throw "Falha ao importar Godot. Use o pacote pre-importado P0.13 em build ou confira o relatorio docs/p0/P0.13-IMPORT.md."
+        }
+        $game = Start-Process -FilePath $godot -WorkingDirectory $client -ArgumentList @("--path", ('"{0}"' -f $client), "--rendering-method", "gl_compatibility", "--log-file", ('"{0}"' -f $gameLog)) -Wait -PassThru
+    }
     if ($game.ExitCode -ne 0) { throw "Cliente finalizado com erro: $($game.ExitCode)" }
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
