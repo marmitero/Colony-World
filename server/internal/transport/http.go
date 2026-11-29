@@ -34,7 +34,8 @@ func NewHandler(s *auth.Service) http.Handler {
 	}
 	return h
 }
-func OpenHandler(s *auth.Service) (http.Handler, error) {
+func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
+	devResidence := len(development) > 0 && development[0]
 	mux := http.NewServeMux()
 	movement := world.New()
 	combat := world.NewCombat(movement)
@@ -135,6 +136,38 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			authError(w, e)
 			return
 		}
+		writeState(w, r, combat.State(next))
+	})
+	// Temporary local residential testing, enabled explicitly by the local launcher.
+	mux.HandleFunc("POST /v1/world/dev/residence", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{}
+		if !decode(w, r, &in) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		if !devResidence {
+			write(w, 409, map[string]string{"error": "development_disabled"})
+			return
+		}
+		if combat.State(c).Combat.Dead {
+			write(w, 409, map[string]string{"error": "character_dead"})
+			return
+		}
+		next, e := s.PrepareResidenceTest(bearer(r), c.ID)
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		gather.Stop(c.ID, "Coleta encerrada.")
+		refiner.Stop(c.ID, "Refino encerrado.")
+		combat.Leave(c.ID)
+		movement.MoveToResidenceRegistrar(c.ID)
 		writeState(w, r, combat.State(next))
 	})
 	mux.HandleFunc("POST /v1/world/residence", func(w http.ResponseWriter, r *http.Request) {

@@ -87,6 +87,8 @@ var icon_atlas:Texture2D
 var camera_choice:OptionButton
 var settings_panel:PanelContainer
 var control_hint:Label
+var command_panel:PanelContainer
+var command_input:LineEdit
 var build_panel:PanelContainer
 var build_recipe:OptionButton
 var build_existing:OptionButton
@@ -370,6 +372,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	on_camera_mode(village.camera_mode)
 	build_residence_ui(style)
 	build_construction_ui(style)
+	build_command_ui(style)
 	village.player.building_response.connect(on_building_response)
 	village.player.residence_response.connect(on_residence_response)
 	build_quest_ui(style)
@@ -508,7 +511,15 @@ func _input(event:InputEvent)->void:
 				rotate_construction()
 				get_viewport().set_input_as_handled()
 			return
-		if event.keycode==KEY_V and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
+		if is_instance_valid(command_panel) and command_panel.visible:
+			if event.keycode==KEY_ESCAPE:
+				close_command()
+				get_viewport().set_input_as_handled()
+			return
+		if event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SLASH] and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible and not settings_panel.visible:
+			open_command(event.keycode==KEY_SLASH)
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_V and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
 			open_construction()
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_R and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
@@ -971,6 +982,8 @@ func refresh_inventory()->void:
 
 
 func show_item_feedback(message:String)->void:
+	if message.begins_with("Teste de residência preparado") and not quest_busy:
+		send_quest("quest","/v1/world/quests",HTTPClient.METHOD_GET,"")
 	notify_hud(message)
 	if inventory_panel!=null and inventory_panel.visible:inventory_notice.text=message
 	if dialog_panel!=null and dialog_panel.visible:dialog_notice.text=message
@@ -1513,3 +1526,46 @@ func on_building_response(success:bool)->void:
 	if not build_panel.visible:return
 	build_notice.text="Terreno atualizado." if success else "Não foi possível: confira os requisitos ou escolha outro local."
 	refresh_construction(true)
+
+
+# TEMP: local residential development commands. Remove with dev route after residential testing.
+func build_command_ui(style:StyleBoxFlat)->void:
+	command_panel=hud_panel(style,Control.PRESET_CENTER_BOTTOM)
+	command_panel.offset_left=-230
+	command_panel.offset_right=230
+	command_panel.offset_bottom=-65
+	command_panel.grow_vertical=Control.GROW_DIRECTION_BEGIN
+	var box:=VBoxContainer.new()
+	command_panel.add_child(box)
+	box.add_child(app.label("CHAT LOCAL · COMANDOS DE TESTE",13,Color("#ead2a3")))
+	command_input=LineEdit.new()
+	command_input.placeholder_text="/residence"
+	command_input.custom_minimum_size.x=440
+	box.add_child(command_input)
+	command_input.text_submitted.connect(submit_command)
+	command_panel.hide()
+
+func open_command(with_slash:bool=false)->void:
+	if not village.player.online or village.player.dead:return
+	village.release_mouse()
+	village.player.cancel_auto_attack()
+	village.player.cancel_gather()
+	village.dialog_open=true
+	village.player.interaction_locked=true
+	command_panel.show()
+	command_input.text="/" if with_slash else ""
+	command_input.grab_focus()
+	command_input.caret_column=command_input.text.length()
+
+func close_command()->void:
+	command_input.release_focus()
+	command_panel.hide()
+	village.dialog_open=false
+	village.player.interaction_locked=false
+
+func submit_command(value:String)->void:
+	close_command()
+	if value.strip_edges().to_lower()=="/residence":
+		village.player.action("/v1/world/dev/residence",{})
+	else:
+		notify_hud("Comando desconhecido. Use /residence para o teste local.")

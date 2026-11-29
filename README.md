@@ -141,8 +141,11 @@ Movimento reconciliado por entradas acumuladas, snapshots compactos, tolerância
 
 ## P1.3 — Residências privadas · aprovada
 
-Conclua Chegada a Bravamar, procure Sela e adquira a escritura por **10.000 gold**. Terreno 32 × 32 m, acesso privado e permissões persistentes. R ou Menu → Terrenos. Aprovada em 29/11/2026 após correção da demonstração. O comando temporário /residence e o launcher de demonstração foram removidos na P1.4; propriedades já adquiridas permanecem. [Documentação](docs/p1/P1.3.md).
+Conclua Chegada a Bravamar, procure Sela e adquira a escritura por **10.000 gold**. Terreno 32 × 32 m, acesso privado e permissões persistentes. R ou Menu → Terrenos. Aprovada em 29/11/2026 após correção da demonstração. O launcher separado permanece removido; o comando local temporário /residence foi restaurado na P1.4 para facilitar testes residenciais. Propriedades já adquiridas permanecem. [Documentação](docs/p1/P1.3.md).
 
 ## P1.4 — Construtor
 
 Entre no próprio terreno por Sela e pressione **V** (ou Menu → Construção). Oito receitas de estruturas e decoração T1/T2, prévia 3D, grade de 1 m, rotação R de 90°, custo real de insumos e XP de Construtor. Desmontar devolve metade de cada insumo arredondada para baixo, sem XP. Visitantes podem observar, não construir. [Documentação e teste](docs/p1/P1.4.md). Entregue para aprovação.
+
+### Auxiliar de testes da P1.4
+No jogo iniciado por `jogar.bat`, pressione Enter, digite `/residence` e confirme. Libera elegibilidade e completa o saldo até 10.000 G se ainda não possuir escritura, levando o personagem a Sela. Pressione R para comprar/entrar e V para construir. Insumos continuam exigidos. O campo é local, não chat multiplayer; servidor fora do launcher não habilita esse comando por padrão.
