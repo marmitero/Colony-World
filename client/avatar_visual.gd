@@ -52,8 +52,9 @@ static func apply(n:Node3D,a:Dictionary)->void:
 			variant_meshes[key]=copy if copy!=null else base
 		mi.mesh=variant_meshes[key]
 static func play(n:Node3D,clip:String,blend:float=.15)->void:
-	for o in n.find_children("*","AnimationPlayer",true,false):
+	if not n.has_meta("cw_animations"):n.set_meta("cw_animations",n.find_children("*","AnimationPlayer",true,false))
+	for o in n.get_meta("cw_animations"):
 		var ap:=o as AnimationPlayer
 		if ap.has_animation(clip):
-			ap.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
+			if ap.get_animation(clip).loop_mode!=Animation.LOOP_LINEAR:ap.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
 			if ap.current_animation!=clip:ap.play(clip,blend)

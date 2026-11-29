@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.2"
+const Phase = "P1.2.1"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -41,6 +41,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 	var worldMu sync.Mutex
 	gather := world.NewGather(movement)
 	refiner := world.NewRefiner(movement)
+	cadence := compactCadence{}
 	if err := combat.Restore(gather, s.WorldCheckpoint()); err != nil {
 		return nil, err
 	}
@@ -55,7 +56,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		lastSave = time.Now()
 		return nil
 	}
-	writeState := func(w http.ResponseWriter, r *http.Request, st world.Snapshot) {
+	writeState := func(w http.ResponseWriter, r *http.Request, st world.Snapshot, compact ...bool) {
 		ch, err := s.Selected(bearer(r))
 		if err != nil {
 			authError(w, err)
@@ -69,7 +70,13 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			authError(w, err)
 			return
 		}
-		write(w, 200, st)
+		if len(compact) > 0 && compact[0] {
+			force := len(compact) > 1 && compact[1]
+			write(w, 200, cadence.view(ch.ID, st, time.Now(), force))
+		} else {
+			delete(cadence, ch.ID)
+			write(w, 200, st)
+		}
 	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, Health{"colony-world", "ok", Phase, ProtocolVersion, "local_file"})
@@ -236,22 +243,23 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			write(w, 400, map[string]string{"error": "invalid_movement"})
 			return
 		}
-		next, err := gather.Step(c, pos.Position, pos.Combat, bearer(r), input.DX != 0 || input.DZ != 0, func(n world.Resource, continuous bool) (auth.GatherResult, error) {
+		next, err := gather.Step(c, pos.Position, pos.Combat, bearer(r), input.Moving(), func(n world.Resource, continuous bool) (auth.GatherResult, error) {
 			return s.AwardGather(bearer(r), c.ID, n.Item, n.Tool, continuous, combat.Checkpoint(gather))
 		})
 		if err != nil {
 			gather.Stop(c.ID, "Coleta interrompida.")
 			refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		}
-		if err == nil && next.Gatherer != c.Gatherer {
+		rewarded := err == nil && next.Gatherer != c.Gatherer
+		if rewarded {
 			pos = combat.State(next)
 			c = next
 		}
-		next, done := refiner.Step(c, pos.Combat, bearer(r), input.DX != 0 || input.DZ != 0, func(recipe string) (auth.Character, error) { return s.Craft(bearer(r), c.ID, recipe) })
+		next, done := refiner.Step(c, pos.Combat, bearer(r), input.Moving(), func(recipe string) (auth.Character, error) { return s.Craft(bearer(r), c.ID, recipe) })
 		if done {
 			pos = combat.State(next)
 		}
-		writeState(w, r, pos)
+		writeState(w, r, pos, input.Compact, rewarded || done)
 	})
 	mux.HandleFunc("POST /v1/world/attack", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {

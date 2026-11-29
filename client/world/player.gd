@@ -10,7 +10,18 @@ var character:Dictionary
 var world:Node3D
 var http:HTTPRequest
 var busy:=false
-var clock:=0.0
+const MAX_PENDING_MS:=400.0
+var pending_steps:Array[Dictionary]=[]
+var pending_ms:=0.0
+var inflight_ms:=0.0
+var last_send_at:=0
+var sent_at:=0
+var slow_connection:=false
+var latency_ms:=0.0
+var received_bytes:=0
+var reconciliations:=0
+var hard_corrections:=0
+var compact_replies:=0
 var target:Variant=null
 var desired:=Vector2.ZERO
 var test_direction:=Vector2.ZERO
@@ -103,7 +114,9 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	authority=Vector2(position.x,position.z)
 	zone=state.get("zone","safe")
 	http=HTTPRequest.new()
-	http.timeout=2
+	http.timeout=8
+	http.use_threads=true
+	last_send_at=Time.get_ticks_msec()
 	add_child(http)
 	http.request_completed.connect(on_response)
 
@@ -128,9 +141,10 @@ func local_walkable(p:Vector2,g:Dictionary)->bool:
 			if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:on_pier=true
 		if not on_pier:return false
 	for box in g["boxes"]:
-		var a:=deg_to_rad(float(box["rot"]))
 		var dx:=p.x-float(box["x"])
 		var dz:=p.y-float(box["z"])
+		if absf(dx)>float(box["hx"])+float(box["hz"])+r or absf(dz)>float(box["hx"])+float(box["hz"])+r:continue
+		var a:=deg_to_rad(float(box["rot"]))
 		var lx:=dx*cos(a)-dz*sin(a)
 		var lz:=dx*sin(a)+dz*cos(a)
 		var ox:=maxf(0,absf(lx)-float(box["hx"]))
@@ -177,7 +191,9 @@ func _physics_process(delta:float)->void:
 	running=Input.is_physical_key_pressed(KEY_SHIFT)
 	var speed:=(6.0 if running else 4.5)*float(world.inventory.get("move_factor",1.0))
 	var prev:=position
-	var step:=desired*speed*delta
+	# Record the exact bounded simulation time the client predicts.
+	var accepted_ms:=record_input(delta*1000.0)
+	var step:=desired*speed*(accepted_ms/1000.0)
 	var p:=Vector2(position.x,position.z)
 	var next:=p+step
 	if not walkable(next):
@@ -188,8 +204,9 @@ func _physics_process(delta:float)->void:
 	velocity=Vector3(valid_step.x,0,valid_step.y)/maxf(delta,.001)
 	move_and_slide()
 	position.y=0
+	visual.position=visual.position.lerp(Vector3.ZERO,minf(delta*12.0,1.0))
 	var actual:=Vector2(position.x-prev.x,position.z-prev.z)
-	if target is Vector2 and actual.length()<.0001:target=null
+	if target is Vector2 and accepted_ms>.001 and actual.length()<.0001:target=null
 	if actual.length()>.0002:
 		visual.rotation.y=lerp_angle(visual.rotation.y,atan2(actual.x,actual.y),minf(delta*15,1))
 		walk_clip="Run" if running else "Walk"
@@ -208,22 +225,67 @@ func _physics_process(delta:float)->void:
 		hide_weapons()
 		action_clip=""
 		AvatarVisual.play(visual,walk_clip)
-	clock+=delta
+	var now:=Time.get_ticks_msec()
+	var stalled:=busy and now-sent_at>=1200
+	if stalled!=slow_connection:
+		slow_connection=stalled
+		state_changed.emit()
 	if not busy and queued_path!="":
 		var path:=queued_path
 		var body:=queued_body
 		queued_path=""
 		action(path,body)
 		return
-	if clock>=.1 and not busy:
-		clock=0
+	var active:bool=desired!=Vector2.ZERO or auto_target!="" or world.gathering.get("active","")!="" or world.refining.get("active","")!=""
+	var interval:=100 if active else 220
+	if not busy and (now-last_send_at>=interval or pending_ms>=MAX_PENDING_MS-.1):
 		send()
+
+func record_input(ms:float)->float:
+	var allowed:=minf(ms,maxf(0,MAX_PENDING_MS-pending_ms-inflight_ms))
+	if allowed<=.001:return 0.0
+	if pending_steps.size()>0:
+		var last:Dictionary=pending_steps[-1]
+		if is_equal_approx(float(last["dx"]),desired.x) and is_equal_approx(float(last["dz"]),desired.y) and bool(last["run"])==running:
+			last["ms"]=float(last["ms"])+allowed
+			pending_steps[-1]=last
+			pending_ms+=allowed
+			return allowed
+	if pending_steps.size()>=32:return 0.0
+	pending_steps.append({"dx":desired.x,"dz":desired.y,"run":running,"ms":allowed})
+	pending_ms+=allowed
+	return allowed
+
+func replay_pending(start:Vector2)->Vector2:
+	var p:=start
+	var factor:=float(world.inventory.get("move_factor",1.0))
+	for sample in pending_steps:
+		var dir:=Vector2(sample["dx"],sample["dz"])
+		if dir.length()>1.0:dir=dir.normalized()
+		var amount:=dir*(6.0 if sample["run"] else 4.5)*factor*float(sample["ms"])/1000.0
+		var steps:=maxi(1,ceili(amount.length()/.12))
+		var part:=amount/float(steps)
+		for i in range(steps):
+			var next:=p+part
+			if walkable(next):p=next
+			else:
+				if walkable(Vector2(next.x,p.y)):p.x=next.x
+				if walkable(Vector2(p.x,next.y)):p.y=next.y
+	return p
+
 func send()->void:
 	var headers:=PackedStringArray(["Content-Type: application/json","Authorization: Bearer "+token])
-	var body:=JSON.stringify({"dx":desired.x,"dz":desired.y,"run":running})
+	var body:=JSON.stringify({"dx":desired.x,"dz":desired.y,"run":running,"steps":pending_steps,"compact":true})
+	inflight_ms=pending_ms
+	pending_steps=[]
+	pending_ms=0
 	busy=true
+	sent_at=Time.get_ticks_msec()
+	last_send_at=sent_at
 	var err:=http.request("http://127.0.0.1:3000/v1/world/move",headers,HTTPClient.METHOD_POST,body)
-	if err!=OK:busy=false;begin_reconnect()
+	if err!=OK:
+		busy=false
+		begin_reconnect()
 	else:sent+=1
 var request_action:=""
 var queued_path:=""
@@ -235,12 +297,20 @@ func action(path:String,body:Dictionary)->void:
 		queued_path=path
 		queued_body=body
 		return
+	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn"]:
+		pending_steps.clear()
+		pending_ms=0.0
 	request_action=path
 	busy=true
+	sent_at=Time.get_ticks_msec()
 	var e:=http.request("http://127.0.0.1:3000"+path,PackedStringArray(["Content-Type: application/json","Authorization: Bearer "+token]),HTTPClient.METHOD_POST,JSON.stringify(body))
 	if e!=OK:busy=false;request_action="";begin_reconnect()
 func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteArray)->void:
 	busy=false
+	inflight_ms=0.0
+	slow_connection=false
+	latency_ms=lerpf(latency_ms,float(Time.get_ticks_msec()-sent_at),.25) if latency_ms>0 else float(Time.get_ticks_msec()-sent_at)
+	received_bytes+=body.size()
 	var action_path:=request_action
 	request_action=""
 	if action_path=="/v1/world/gather":gathering_requested=false
@@ -283,22 +353,28 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	if world.gathering.get("active","")=="":
 		gather_cancel_pending=false
 		hide_tools()
+	authority=Vector2(data["x"],data["z"])
 	world.apply_combat(data.get("combat",{}))
 	world.apply_peers(data.get("peers",[]))
 	received+=1
-	authority=Vector2(data["x"],data["z"])
+	if data.get("compact",false):compact_replies+=1
 	zone=data.get("zone","safe")
-	var local:=Vector2(position.x,position.z)
-	var error:=authority-local
-	# Prediction is visual only; correct from authoritative response, including blocked motion.
-	if action_path=="/v1/world/respawn" or action_path=="reconnect" or error.length()>.6 or desired==Vector2.ZERO:
-		position.x=authority.x
-		position.z=authority.y
-	elif error.length()>.12:
-		var correction:=local.lerp(authority,.28)
-		if walkable(correction):
-			position.x=correction.x
-			position.z=correction.y
+	# A response acknowledges only sent inputs. Replay unsent input on the
+	# authoritative position instead of comparing it to a newer client frame.
+	var previous_display:=position+visual.position
+	var hard:bool=action_path=="/v1/world/respawn" or action_path=="reconnect" or dead
+	if hard:
+		pending_steps.clear()
+		pending_ms=0.0
+	var predicted:=authority if hard else replay_pending(authority)
+	position=Vector3(predicted.x,0,predicted.y)
+	var correction:=previous_display-position
+	if hard or correction.length()>2.4:
+		if not hard:hard_corrections+=1
+		visual.position=Vector3.ZERO
+	else:
+		if correction.length()>.05:reconciliations+=1
+		visual.position=correction
 	state_changed.emit()
 	if action_path=="/v1/world/craft":
 		action_feedback.emit("Refino iniciado. Permaneça na estação." if world.refining.get("active","")!="" else "Preparo concluído: 2 poções de vida.")
@@ -507,6 +583,11 @@ func play_work()->void:
 func begin_reconnect()->void:
 	online=false
 	recovering=true
+	slow_connection=false
+	pending_steps.clear()
+	pending_ms=0.0
+	inflight_ms=0.0
+	visual.position=Vector3.ZERO
 	desired=Vector2.ZERO
 	target=null
 	velocity=Vector3.ZERO
@@ -530,6 +611,7 @@ func begin_reconnect()->void:
 func retry_state()->void:
 	busy=true
 	request_action="reconnect"
+	sent_at=Time.get_ticks_msec()
 	var e:=http.request("http://127.0.0.1:3000/v1/world/state",PackedStringArray(["Authorization: Bearer "+token]),HTTPClient.METHOD_GET)
 	if e!=OK:
 		busy=false

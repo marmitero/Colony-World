@@ -58,7 +58,7 @@ type CombatView struct {
 	Damage      int              `json:"damage"`
 	KillEvent   int              `json:"kill_event"`
 	Reward      int              `json:"reward"`
-	Mobs        []Mob            `json:"mobs"`
+	Mobs        []Mob            `json:"mobs,omitempty"`
 	BasicCD     int64            `json:"basic_cd_ms"`
 	CutCD       int64            `json:"cut_cd_ms"`
 	Loot        []auth.ItemStack `json:"loot"`
@@ -336,7 +336,7 @@ func (c *Combat) Move(ch auth.Character, in Input) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	c.touch(ch, p, in.DX != 0 || in.DZ != 0, in.Run)
+	c.touch(ch, p, in.Moving(), in.Run)
 	if in.DX == 0 && in.DZ == 0 {
 		q := c.active[ch.ID]
 		q.motion = "idle"

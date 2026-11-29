@@ -134,3 +134,7 @@ Seis carreiras independentes apresentadas no painel C, sem alterar Caçador ou C
 ## P1.2 — Refino e estações públicas
 
 Serraria pública de Dara e forja pública de Tovan, integradas às construções existentes em Bravamar. Refino gratuito durante o piloto, lotes temporizados e canceláveis, consumo/saída/XP de Coletor atômicos. Pranchas, carvão, cobre T1 e ferro T2 (Coletor 10), mais quatro ícones; catálogo 34 itens. Nilo permanece funcional. [Relatório e roteiro](docs/p1/P1.2.md). Entregue para aprovação.
+
+## P1.2.1 — Estabilidade e otimização
+
+Movimento reconciliado por entradas acumuladas, snapshots compactos, tolerância a respostas lentas e menor custo de HUD/animação/checkpoint. Compatível com contas existentes e mesmo `jogar.bat` na raiz. [Relatório e validação](docs/p1/P1.2.1.md). Entregue para aprovação.

@@ -371,8 +371,8 @@ func update_status()->void:
 	zone_label.text="PvP futuro · sem PvP" if village.player.zone=="pvp_future" else "Não PvP" if village.map_id!="bravamar" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
 	zone_label.add_theme_color_override("font_color",Color("#e5b77e") if village.player.zone in ["pvp_future","arena_future"] else Color("#a8d89b"))
 	update_combat()
-	status.text="" if village.player.online else "Reconectando…"
-	status.visible=not village.player.online
+	status.text="Reconectando…" if not village.player.online else "Resposta lenta…" if village.player.slow_connection else ""
+	status.visible=not status.text.is_empty()
 	if talk_button!=null:
 		var id:String=village.nearest_npc()
 		talk_button.visible=id!="" and not village.dialog_open
@@ -833,6 +833,7 @@ func refresh_inventory()->void:
 	var count:=item_quantity("potion_health")
 	potion_button.text="H · %ds ×%d"%[ceili(cd/1000.0),count] if cd>0 else "H · Poção ×%d"%count
 	potion_button.disabled=count<=0 or cd>0 or village.player.dead or village.combat.get("hp",0)>=village.combat.get("max_hp",0)
+	if not inventory_panel.visible:return
 	inventory_title.text="BOLSA  •  %d/40 slots  •  %.2f/80 kg  •  %d G"%[data["slots"],float(data["weight_g"])/1000,data["gold"]]
 	var equipment:Dictionary=data["equipment"]
 	var equip_names:=PackedStringArray()

@@ -66,3 +66,7 @@ Hello phase=P1.1, mode=persistence, protocol 1. Snapshot acrescenta careers (hun
 
 ## P1.2 — refino e estações
 Hello phase=P1.2, mode=persistence. Catálogo stations.json vincula estação, NPC, profissão e tier. POST /v1/world/craft permanece ID de receita; Preparador P1.1 conclui imediato/cooldown 4s, Coletor inicia lote temporizado. Snapshot acrescenta refine {active,remaining_ms,event,item,quantity,xp,notice}. Heartbeat move estacionário autenticado conclui após prazo se vida, estação, sessão, alcance, requisitos e capacidade ainda válidos; lease 2s, um lote por personagem, sem produção offline. POST /v1/world/refine_stop cancela sem consumo. Logout, troca de personagem, resync, movimento/dano, ação incompatível ou fechamento de diálogo cancelam. Insumos/saída/XP são registrados atomicamente em roster no fim; nenhuma nova migração.
+
+## P1.2.1 — comunicação compacta e reconciliação
+
+Health/hello fase P1.2.1. POST /v1/world/move aceita opcionalmente steps (lista de {dx,dz,run,ms}, até 32 amostras e 400 ms totais) e compact (boolean). O servidor limita o deslocamento por tempo e colisões; entradas legadas continuam aceitas. Em resposta compact=true, combat.mobs pode ser omitido ou conter apenas monstros a até 70 m, inventory e gather.nodes podem ser omitidos; o cliente mantém o cache até atualização. Progresso individual, peers e carreiras permanecem presentes. Ações e GET /v1/world/state retornam snapshot completo. Consulte docs/p1/P1.2.1.md.

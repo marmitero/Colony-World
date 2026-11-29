@@ -6,6 +6,7 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 |---|---|
 | P1.1 ✅ aprovada | Base de seis carreiras independentes, primeira receita Preparador em Nilo, consumo/produção persistentes |
 | P1.2 ⏳ entregue | Refino Coletor T1/T2, estações públicas, pranchas/carvão/lingotes; insumos e ferramentas |
+| P1.2.1 ⏳ entregue | Estabilidade, reconciliação de movimento, comunicação compacta e otimização local; validação no PC do usuário |
 | P1.3 | Terreno residencial vazio instanciado, escritura/tutorial, acesso privado |
 | P1.4 | Construtor: colocação e rotação de estruturas básicas, receitas T1/T2 e decoração |
 | P1.5 | Fazendeiro: terrenos cultiváveis, sementes, ciclos, colheita/criação inicial, insumos |

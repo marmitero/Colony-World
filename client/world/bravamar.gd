@@ -47,6 +47,7 @@ var resource_depleted:Dictionary={}
 var resource_states:Dictionary={}
 var labels_enabled:=true
 var region_env:Environment
+var label_clock:=0.0
 var region_sun:DirectionalLight3D
 signal gather_requested(continuous:bool)
 signal attack_requested(kind:String)
@@ -374,15 +375,19 @@ func _process(delta:float)->void:
 			boats[i].position.y=-.12+sin(elapsed*.8+i)*.08
 			boats[i].rotation.z=sin(elapsed*.7+i)*.025
 	if not enabled:return
+	label_clock+=delta
+	var refresh_labels:=label_clock>=.20
+	if refresh_labels:label_clock=0.0
 	if is_instance_valid(player):
 		var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#ffd3a4")
 		var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4cabb")
 		region_sun.light_color=region_sun.light_color.lerp(light_target,minf(1,delta*1.8))
 		region_env.ambient_light_color=region_env.ambient_light_color.lerp(ambient_target,minf(1,delta*1.8))
-		for marker in markers:
-			marker.visible=labels_enabled and marker.position.distance_to(player.position)<34
-		for id in npc_markers:
-			npc_markers[id].visible=labels_enabled and npc_markers[id].position.distance_to(player.position)<22
+		if refresh_labels:
+			for marker in markers:
+				marker.visible=labels_enabled and marker.position.distance_to(player.position)<34
+			for id in npc_markers:
+				npc_markers[id].visible=labels_enabled and npc_markers[id].position.distance_to(player.position)<22
 	for id in peer_nodes:
 		peer_nodes[id].set_labels(labels_enabled and (not is_instance_valid(player) or peer_nodes[id].position.distance_to(player.position)<27))
 	for id in mob_nodes:
@@ -397,16 +402,17 @@ func _process(delta:float)->void:
 				if Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):node.hide()
 			elif m["hp"]>0:
 				mob_markers[id].visible=labels_enabled and (id==selected_mob or (is_instance_valid(player) and node.position.distance_to(player.position)<20))
-				if Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):mob_clip(node,m["species"],m["state"])
+				if Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):mob_clip(node,m["species"],"idle" if m["state"] in ["attack","hit"] else m["state"])
 	if is_instance_valid(target_ring):
 		target_ring.visible=selected_mob!="" and mob_nodes.has(selected_mob)
 		if target_ring.visible:
 			var chosen:Node3D=mob_nodes[selected_mob]
 			target_ring.position=Vector3(chosen.position.x,.08,chosen.position.z)
 	if is_instance_valid(player):
-		for id in resource_markers:
-			var n:Node3D=resource_nodes[id]
-			resource_markers[id].visible=labels_enabled and player.position.distance_to(n.position)<15
+		if refresh_labels:
+			for id in resource_markers:
+				var n:Node3D=resource_nodes[id]
+				resource_markers[id].visible=labels_enabled and player.position.distance_to(n.position)<15
 		focus=focus.lerp(player.position,minf(delta*9,1))
 		update_camera()
 func _input(event:InputEvent)->void:
@@ -505,7 +511,7 @@ func set_quest_targets(targets:Array)->void:
 func apply_combat(data:Dictionary)->void:
 	if data.is_empty():return
 	combat=data
-	for m in data["mobs"]:
+	for m in data.get("mobs",[]):
 		var id:String=m["id"]
 		if not mob_nodes.has(id):continue
 		var node:Node3D=mob_nodes[id]
@@ -544,6 +550,9 @@ func apply_combat(data:Dictionary)->void:
 	if is_instance_valid(player):player.apply_combat(data)
 
 func mob_clip(node:Node3D,species:String,action:String)->void:
+	var once:bool=action in ["attack","hit","dead"]
+	if not once and node.get_meta("cw_motion","")==action:return
+	node.set_meta("cw_motion",action)
 	var clips:Dictionary={
 		"slime":{"idle":"Slime_Idle","chase":"Slime_Walk","return":"Slime_Walk","attack":"Slime_Attack","hit":"Slime_Idle","dead":"Slime_Death"},
 		"deer":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_InPlace","hit":"HitRecieve","dead":"Death"},
@@ -554,10 +563,10 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 		"rock_crab":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_InPlace","hit":"HitRecieve","dead":"Death"},
 		"stone_cyclops":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_Front","hit":"HitRecieve","dead":"Death"}}
 	var clip:String=clips[species].get("chase" if action=="patrol" else action,clips[species]["idle"])
-	for a in node.find_children("*","AnimationPlayer",true,false):
+	if not node.has_meta("cw_animations"):node.set_meta("cw_animations",node.find_children("*","AnimationPlayer",true,false))
+	for a in node.get_meta("cw_animations"):
 		var ap:=a as AnimationPlayer
 		if ap.has_animation(clip):
-			var once:bool=action in ["attack","hit","dead"]
 			ap.get_animation(clip).loop_mode=Animation.LOOP_NONE if once else Animation.LOOP_LINEAR
 			if ap.current_animation!=clip or (once and not ap.is_playing()):ap.play(clip,.1)
 

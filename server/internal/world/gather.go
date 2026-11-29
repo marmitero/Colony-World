@@ -48,7 +48,7 @@ type ResourceView struct {
 	Reserved  bool  `json:"reserved"`
 }
 type GatherView struct {
-	Nodes       []ResourceView `json:"nodes"`
+	Nodes       []ResourceView `json:"nodes,omitempty"`
 	Active      string         `json:"active"`
 	Continuous  bool           `json:"continuous"`
 	RemainingMS int64          `json:"remaining_ms"`

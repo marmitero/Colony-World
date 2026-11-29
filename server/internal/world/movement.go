@@ -58,14 +58,26 @@ type Position struct {
 	Zone        string  `json:"zone"`
 	CharacterID string  `json:"character_id"`
 }
-type Input struct {
+
+const MaxInputMS = 400.0
+
+type MoveStep struct {
 	DX  float64 `json:"dx"`
 	DZ  float64 `json:"dz"`
 	Run bool    `json:"run"`
+	MS  float64 `json:"ms"`
+}
+type Input struct {
+	Steps   []MoveStep `json:"steps,omitempty"`
+	Compact bool       `json:"compact,omitempty"`
+	DX      float64    `json:"dx"`
+	DZ      float64    `json:"dz"`
+	Run     bool       `json:"run"`
 }
 type entry struct {
 	Position
-	last time.Time
+	last   time.Time
+	credit float64
 }
 type Service struct {
 	mu      sync.Mutex
@@ -112,10 +124,34 @@ func (s *Service) State(id string) Position {
 	return v.Position
 }
 func (s *Service) Move(id string, in Input) (Position, error) { return s.moveWithFactor(id, in, 1) }
+func (in Input) Moving() bool {
+	if in.DX != 0 || in.DZ != 0 {
+		return true
+	}
+	for _, v := range in.Steps {
+		if v.DX != 0 || v.DZ != 0 {
+			return true
+		}
+	}
+	return false
+}
+func validDirection(dx, dz float64) bool {
+	return !math.IsNaN(dx) && !math.IsNaN(dz) && !math.IsInf(dx, 0) && !math.IsInf(dz, 0) && math.Hypot(dx, dz) <= 1.01
+}
 func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if math.IsNaN(in.DX) || math.IsNaN(in.DZ) || math.IsInf(in.DX, 0) || math.IsInf(in.DZ, 0) || math.Hypot(in.DX, in.DZ) > 1.01 {
+	if !validDirection(in.DX, in.DZ) || len(in.Steps) > 32 {
+		return Position{}, ErrInput
+	}
+	total := 0.0
+	for _, step := range in.Steps {
+		if !validDirection(step.DX, step.DZ) || math.IsNaN(step.MS) || math.IsInf(step.MS, 0) || step.MS <= 0 || step.MS > MaxInputMS {
+			return Position{}, ErrInput
+		}
+		total += step.MS
+	}
+	if total > MaxInputMS+.001 {
 		return Position{}, ErrInput
 	}
 	v, ok := s.states[id]
@@ -123,19 +159,50 @@ func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position,
 		v = s.initial(id)
 	}
 	now := s.now()
-	dt := math.Max(0, math.Min(.16, now.Sub(v.last).Seconds()))
+	elapsed := math.Max(0, now.Sub(v.last).Seconds())
 	v.last = now
+	if in.Steps == nil {
+		// Legacy v1 requests preserve the original bounded movement semantics.
+		v.credit = 0
+		s.applyMotion(&v, in.DX, in.DZ, in.Run, math.Min(.16, elapsed), factor)
+	} else {
+		// Client provides intentions, never coordinates. Server time caps total movement;
+		// at most 60 ms unused credit absorbs request jitter, no offline catch-up.
+		available := math.Min(MaxInputMS/1000, elapsed+v.credit)
+		for _, step := range in.Steps {
+			dt := math.Min(available, step.MS/1000)
+			s.applyMotion(&v, step.DX, step.DZ, step.Run, dt, factor)
+			available -= dt
+		}
+		v.credit = math.Min(.06, math.Max(0, available))
+	}
+	v.Map = s.Region(v.X, v.Z)
+	v.Zone = "safe"
+	if v.Map == "ferrugem" && v.X >= s.regions.FuturePVX {
+		v.Zone = "pvp_future"
+	}
+	if v.Map == "bravamar" && math.Hypot(v.X-s.geom.Arena.Center[0], v.Z-s.geom.Arena.Center[1]) <= s.geom.Arena.Radius {
+		v.Zone = "arena_future"
+	}
+	s.states[id] = v
+	return v.Position, nil
+}
+func (s *Service) applyMotion(v *entry, dx, dz float64, run bool, dt, factor float64) {
+	if dt <= 0 || dx == 0 && dz == 0 {
+		return
+	}
+	if n := math.Hypot(dx, dz); n > 1 {
+		dx /= n
+		dz /= n
+	}
 	speed := 4.5
-	if in.Run {
+	if run {
 		speed = 6
 	}
 	speed *= factor
-	dx, dz := in.DX*dt*speed, in.DZ*dt*speed
-	len := math.Hypot(dx, dz)
-	steps := int(math.Ceil(len / .12))
-	if steps < 1 {
-		steps = 1
-	}
+	dx *= dt * speed
+	dz *= dt * speed
+	steps := max(1, int(math.Ceil(math.Hypot(dx, dz)/.12)))
 	for i := 0; i < steps; i++ {
 		nx, nz := v.X+dx/float64(steps), v.Z+dz/float64(steps)
 		if s.Walkable(nx, nz) {
@@ -149,16 +216,6 @@ func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position,
 			v.Z = nz
 		}
 	}
-	v.Map = s.Region(v.X, v.Z)
-	v.Zone = "safe"
-	if v.Map == "ferrugem" && v.X >= s.regions.FuturePVX {
-		v.Zone = "pvp_future"
-	}
-	if v.Map == "bravamar" && math.Hypot(v.X-s.geom.Arena.Center[0], v.Z-s.geom.Arena.Center[1]) <= s.geom.Arena.Radius {
-		v.Zone = "arena_future"
-	}
-	s.states[id] = v
-	return v.Position, nil
 }
 func (g Geometry) Walkable(x, z float64) bool {
 	r := g.Radius
@@ -181,8 +238,11 @@ func (g Geometry) Walkable(x, z float64) bool {
 		}
 	}
 	for _, b := range g.Boxes {
-		a := b.Rot * math.Pi / 180
 		dx, dz := x-b.X, z-b.Z
+		if math.Abs(dx) > b.HX+b.HZ+r || math.Abs(dz) > b.HX+b.HZ+r {
+			continue
+		}
+		a := b.Rot * math.Pi / 180
 		lx, lz := dx*math.Cos(a)-dz*math.Sin(a), dx*math.Sin(a)+dz*math.Cos(a)
 		ox, oz := math.Max(0, math.Abs(lx)-b.HX), math.Max(0, math.Abs(lz)-b.HZ)
 		if ox*ox+oz*oz < r*r {

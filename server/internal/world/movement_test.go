@@ -89,3 +89,28 @@ func TestSolidCollisionStopsMovement(t *testing.T) {
 		t.Fatal("guild collision failed", p)
 	}
 }
+
+func TestBatchedMovementJitter(t *testing.T) {
+	s := New()
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	p := s.State("jitter")
+	for _, ms := range []float64{100, 200, 350} {
+		now = now.Add(time.Duration(ms) * time.Millisecond)
+		next, e := s.Move("jitter", Input{DZ: -1, Steps: []MoveStep{{DZ: -1, MS: ms}}})
+		if e != nil || math.Abs(next.Z-(p.Z-4.5*ms/1000)) > .00001 {
+			t.Fatal(next, e, p)
+		}
+		p = next
+	}
+	now = now.Add(200 * time.Millisecond)
+	next, e := s.Move("jitter", Input{Steps: []MoveStep{{DZ: -1, MS: 100}, {MS: 100}}})
+	if e != nil || math.Abs(next.Z-(p.Z-.45)) > .00001 {
+		t.Fatal(next, e)
+	}
+	now = now.Add(5 * time.Second)
+	p, e = s.Move("jitter", Input{Steps: []MoveStep{{DZ: -1, MS: 400}}})
+	if e != nil || math.Abs(p.Z-(next.Z-1.8)) > .00001 {
+		t.Fatal(p, e)
+	}
+}

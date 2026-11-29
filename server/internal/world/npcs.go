@@ -23,18 +23,19 @@ type NPC struct {
 
 const InteractionDistance = 2.8
 
-func NPCByID(id string) (NPC, bool) {
+var npcCatalog = func() map[string]NPC {
 	var list []NPC
-	if json.Unmarshal(npcData, &list) != nil {
-		return NPC{}, false
+	if err := json.Unmarshal(npcData, &list); err != nil {
+		panic(err)
 	}
+	out := map[string]NPC{}
 	for _, n := range list {
-		if n.ID == id {
-			return n, true
-		}
+		out[n.ID] = n
 	}
-	return NPC{}, false
-}
+	return out
+}()
+
+func NPCByID(id string) (NPC, bool) { n, ok := npcCatalog[id]; return n, ok }
 func (s *Service) NearNPC(character string, n NPC) bool {
 	p := s.State(character)
 	return p.Map == "bravamar" && math.Hypot(p.X-n.X, p.Z-n.Z) <= InteractionDistance

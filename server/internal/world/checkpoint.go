@@ -67,7 +67,7 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 		if id == "" || p.Position.CharacterID != id || p.MaxHP < 1 || p.HP < 0 || p.HP > float64(p.MaxHP) || p.Energy < 0 || math.IsNaN(p.HP) || !c.movement.Walkable(p.Position.X, p.Position.Z) || c.movement.Region(p.Position.X, p.Position.Z) != p.Position.Map {
 			return errors.New("invalid saved player")
 		}
-		c.movement.states[id] = entry{p.Position, now}
+		c.movement.states[id] = entry{Position: p.Position, last: now}
 		c.players[id] = &encounter{hp: p.HP, maxHP: p.MaxHP, energy: p.Energy, deadAt: p.DeadAt, nextAttack: p.NextAttack, nextSkill: p.NextSkill, last: now, lastFight: now}
 	}
 	c.initMobs()
