@@ -194,7 +194,11 @@ func _physics_process(delta:float)->void:
 		visual.rotation.y=lerp_angle(visual.rotation.y,atan2(actual.x,actual.y),minf(delta*15,1))
 		walk_clip="Run" if running else "Walk"
 	else:walk_clip="Idle"
-	if not dead and not manual and not interaction_locked and not gather_cancel_pending and world.gathering.get("active","")!="":
+	if not dead and interaction_locked and world.refining.get("active","")!="":
+		hide_tools()
+		hide_weapons()
+		AvatarVisual.play(visual,"PickUp")
+	elif not dead and not manual and not interaction_locked and not gather_cancel_pending and world.gathering.get("active","")!="":
 		play_work()
 	elif dead:
 		hide_tools()
@@ -272,6 +276,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		action_feedback.emit("Conexão restabelecida.")
 	world.careers=data.get("careers",world.careers)
 	world.craft_cd_ms=int(data.get("craft_cd_ms",0))
+	world.refining=data.get("refine",{})
 	world.map_id=data.get("map","bravamar")
 	world.inventory=data.get("inventory",world.inventory)
 	world.apply_gather(data.get("gather",{}))
@@ -295,7 +300,9 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 			position.x=correction.x
 			position.z=correction.y
 	state_changed.emit()
-	if action_path=="/v1/world/craft":action_feedback.emit("Preparo concluído: 2 poções de vida e +20 XP de Preparador.")
+	if action_path=="/v1/world/craft":
+		action_feedback.emit("Refino iniciado. Permaneça na estação." if world.refining.get("active","")!="" else "Preparo concluído: 2 poções de vida.")
+	elif action_path=="/v1/world/refine_stop":action_feedback.emit("Refino cancelado; materiais preservados.")
 	elif action_path=="/v1/world/equipment":action_feedback.emit("Equipamento atualizado.")
 	elif action_path=="/v1/world/buy":action_feedback.emit("Compra concluída. Item adicionado à bolsa.")
 	elif action_path=="/v1/world/potion":action_feedback.emit("Poção consumida. Vida recuperada.")

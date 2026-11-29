@@ -63,3 +63,6 @@ Hello phase=P0.15, mode=persistence. Protocolo v1, armazenamento local e todas a
 
 ## P1.1 — carreiras e preparo
 Hello phase=P1.1, mode=persistence, protocol 1. Snapshot acrescenta careers (hunter, collector, preparer, builder, merchant, farmer => level,xp) e craft_cd_ms. POST /v1/world/craft {"recipe":"health_potion_t1"}; servidor valida NPC Nilo, distância, vida, nível e cooldown; 409 recipe_unavailable. Consumo, saída, XP Preparador e cooldown gravados juntos. Saves antigos sem careers usam nível 1/0 XP. Outros três percursos civis permanecem inativos, sem endpoint genérico de XP.
+
+## P1.2 — refino e estações
+Hello phase=P1.2, mode=persistence. Catálogo stations.json vincula estação, NPC, profissão e tier. POST /v1/world/craft permanece ID de receita; Preparador P1.1 conclui imediato/cooldown 4s, Coletor inicia lote temporizado. Snapshot acrescenta refine {active,remaining_ms,event,item,quantity,xp,notice}. Heartbeat move estacionário autenticado conclui após prazo se vida, estação, sessão, alcance, requisitos e capacidade ainda válidos; lease 2s, um lote por personagem, sem produção offline. POST /v1/world/refine_stop cancela sem consumo. Logout, troca de personagem, resync, movimento/dano, ação incompatível ou fechamento de diálogo cancelam. Insumos/saída/XP são registrados atomicamente em roster no fim; nenhuma nova migração.

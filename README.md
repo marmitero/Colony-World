@@ -38,7 +38,7 @@ P0 iniciada após aprovação da P00.
 1. Baixe e extraia o repositório.
 2. Instale **Go 1.24+** uma vez e disponibilize **Godot 4.7.2** (executável na raiz, em tools/godot/GODOT_EXE.exe, no PATH ou variável GODOT_EXE).
 3. Dê duplo clique em `jogar.bat`. Ele compila e inicia o servidor local, importa o projeto Godot, abre o cliente e encerra apenas o servidor que iniciou ao fechar.
-4. Na P1.1, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
+4. Na P1.2, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
 
 Não há downloads automáticos, scripts de instalação nem credenciais versionadas.
 
@@ -128,4 +128,9 @@ Auditoria, regressão, pacote de demonstração Windows x64 e documentação fin
 - [Roadmap da P1](docs/p1/ROADMAP.md)
 - [P1.1 — Carreiras e primeira receita do Preparador](docs/p1/P1.1.md)
 
-Seis carreiras independentes apresentadas no painel C, sem alterar Caçador ou Coletor existentes. Nilo oferece água e frasco vazio e preparo de duas poções de vida T1 por lote, consumindo insumos reais e concedendo 20 XP de Preparador. Os outros três percursos civis ficam no nível inicial até suas etapas. P1.1 entregue para aprovação. Para testar, baixe o código-fonte main e use jogar.bat com Go/Godot; o ZIP P0.15 é uma demonstração histórica, não inclui P1.
+Seis carreiras independentes apresentadas no painel C, sem alterar Caçador ou Coletor existentes. Nilo oferece água e frasco vazio e preparo de duas poções de vida T1 por lote, consumindo insumos reais e concedendo 20 XP de Preparador. Os outros três percursos civis ficam no nível inicial até suas etapas. P1.1 aprovada pelo usuário em 29/11/2026. Para testar, baixe o código-fonte main e use jogar.bat com Go/Godot; o ZIP P0.15 é uma demonstração histórica, não inclui P1.
+
+
+## P1.2 — Refino e estações públicas
+
+Serraria pública de Dara e forja pública de Tovan, integradas às construções existentes em Bravamar. Refino gratuito durante o piloto, lotes temporizados e canceláveis, consumo/saída/XP de Coletor atômicos. Pranchas, carvão, cobre T1 e ferro T2 (Coletor 10), mais quatro ícones; catálogo 34 itens. Nilo permanece funcional. [Relatório e roteiro](docs/p1/P1.2.md). Entregue para aprovação.

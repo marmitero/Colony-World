@@ -5,6 +5,12 @@ var world_audio:Node
 var recipes:Array=[]
 var craft_button:Button
 var craft_recipe:Dictionary={}
+var craft_buttons:Dictionary={}
+var station_catalog:Array=[]
+var refine_cancel:Button
+var refine_bar:ProgressBar
+var last_refine_event:=0
+var last_refine_active:=""
 var region_banner:Label
 var region_banner_until:=0
 var previous_region:=""
@@ -99,6 +105,7 @@ var journal_text:Label
 func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	app=parent
 	recipes=JSON.parse_string(FileAccess.get_file_as_string("res://world/recipes.json"))
+	station_catalog=JSON.parse_string(FileAccess.get_file_as_string("res://world/stations.json"))
 	for item in JSON.parse_string(FileAccess.get_file_as_string("res://world/items.json")):
 		item_catalog[item["id"]]=item
 		item_order.append(item["id"])
@@ -401,8 +408,21 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	box.add_child(dialog_text)
 	dialog_notice=app.label("",14,Color("#e9d3a0"))
 	box.add_child(dialog_notice)
+	refine_bar=ProgressBar.new()
+	refine_bar.custom_minimum_size=Vector2(300,6)
+	refine_bar.show_percentage=false
+	refine_bar.add_theme_stylebox_override("fill",bar_style(Color("#c4a353")))
+	refine_bar.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
+	box.add_child(refine_bar)
+	refine_bar.hide()
+	var choices_scroll:=ScrollContainer.new()
+	choices_scroll.custom_minimum_size=Vector2(560,185)
+	choices_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	choices_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+	box.add_child(choices_scroll)
 	choices=VBoxContainer.new()
-	box.add_child(choices)
+	choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	choices_scroll.add_child(choices)
 	var close:Button=app.button("Encerrar conversa (Esc)")
 	close.pressed.connect(close_dialog)
 	box.add_child(close)
@@ -520,13 +540,30 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			choices.add_child(offer)
 		craft_button=null
 		craft_recipe={}
+		craft_buttons={}
+		refine_cancel=null
+		for station in station_catalog:
+			if station["npc"]==active_npc:
+				var title:Label=app.label("%s · T%d"%[station["name"],station["tier"]],14,Color("#f2dfa0"))
+				choices.add_child(title)
 		for recipe in recipes:
 			if recipe["npc"]!=active_npc:continue
-			craft_recipe=recipe
-			craft_button=app.button("Preparar ×2 poções",true)
-			craft_button.custom_minimum_size.y=42
-			craft_button.pressed.connect(func():village.player.action("/v1/world/craft",{"recipe":recipe["id"]}))
-			choices.add_child(craft_button)
+			var button:Button=app.button(recipe["name"],true)
+			button.custom_minimum_size.y=42
+			button.add_theme_font_size_override("font_size",12)
+			button.pressed.connect(func():village.player.action("/v1/world/craft",{"recipe":recipe["id"]}))
+			choices.add_child(button)
+			craft_buttons[recipe["id"]]=button
+			if craft_button==null:
+				craft_button=button
+				craft_recipe=recipe
+		if active_npc in ["dara","tovan"]:
+			refine_cancel=app.button("Cancelar lote")
+			refine_cancel.pressed.connect(func():village.player.action("/v1/world/refine_stop",{}))
+			choices.add_child(refine_cancel)
+			choices.move_child(refine_cancel,0)
+			refine_cancel.hide()
+
 	dialog_panel.show()
 	update_status()
 
@@ -548,6 +585,8 @@ Escritura: elegibilidade liberada (residência futura)."
 
 func close_dialog()->void:
 	if quest_busy:return
+	if active_npc in ["dara","tovan"] and (village.refining.get("active","")!="" or village.player.request_action=="/v1/world/craft" or village.player.queued_path=="/v1/world/craft"):
+		village.player.action("/v1/world/refine_stop",{})
 	dialog_panel.hide()
 	active_npc=""
 	village.dialog_open=false
@@ -995,6 +1034,8 @@ func reset_event_baseline(data:Dictionary)->void:
 	last_hurt=int(cv.get("hurt_event",0))
 	last_heal=int(cv.get("heal_event",0))
 	last_gather_event=int(data.get("gather",{}).get("event",0))
+	last_refine_event=int(data.get("refine",{}).get("event",0))
+	last_refine_active=""
 	last_attack=int(cv.get("attack_event",0))
 	last_level=int(cv.get("level",1))
 	last_dead=bool(cv.get("dead",false))
@@ -1075,18 +1116,50 @@ func set_audio_option(key:String,value:float)->void:
 
 
 func refresh_craft()->void:
-	if not is_instance_valid(craft_button) or not dialog_panel.visible or active_npc!="nilo" or craft_recipe.is_empty():return
-	var pr:Dictionary=village.careers.get("preparer",{"level":1,"xp":0})
-	var ok:bool=int(pr["level"])>=int(craft_recipe["level"]) and village.craft_cd_ms<=0
-	var parts:=PackedStringArray()
-	for ingredient in craft_recipe["inputs"]:
-		var id:String=ingredient["item_id"]
-		var qty:int=item_quantity(id)
-		var required:int=int(ingredient["quantity"])
-		parts.append("%s %d/%d"%[item_catalog[id]["name"],qty,required])
-		ok=ok and qty>=required
-	craft_button.text="Preparar 2 poções · +20 XP"+(" · %.1fs"%(village.craft_cd_ms/1000.0) if village.craft_cd_ms>0 else "")
-	craft_button.text+="\n"+", ".join(parts)
-	craft_button.add_theme_font_size_override("font_size",12)
-	craft_button.tooltip_text="Preparador Nv. %d · %d XP · um lote"%[int(pr["level"]),int(pr["xp"])]
-	craft_button.disabled=not ok
+	var ref:Dictionary=village.refining
+	var active:String=ref.get("active","")
+	var event:int=int(ref.get("event",0))
+	if event!=last_refine_event:
+		var name_:String=item_catalog.get(ref.get("item",""),{}).get("name",ref.get("item",""))
+		var msg:="+%d %s · +%d XP Coletor"%[ref.get("quantity",0),name_,ref.get("xp",0)]
+		show_item_feedback(msg)
+		world_audio.play_effect("wood" if ref.get("item","") in ["pine_plank","charcoal"] else "stone")
+	elif last_refine_active!="" and active=="" and ref.get("notice","")!="":
+		show_item_feedback(ref["notice"])
+	last_refine_event=event
+	last_refine_active=active
+	if not dialog_panel.visible:return
+	refine_bar.visible=active!=""
+	for recipe in recipes:
+		var id:String=recipe["id"]
+		if not craft_buttons.has(id):continue
+		var button:Button=craft_buttons[id]
+		if not is_instance_valid(button):continue
+		var profession:String=recipe["profession"]
+		var pr:Dictionary=village.careers.get(profession,{"level":1,"xp":0})
+		var ok:bool=int(pr["level"])>=int(recipe["level"]) and village.craft_cd_ms<=0 and active==""
+		var parts:=PackedStringArray()
+		for ingredient in recipe["inputs"]:
+			var item:String=ingredient["item_id"]
+			var qty:int=item_quantity(item)
+			var required:int=int(ingredient["quantity"])
+			parts.append("%s %d/%d"%[item_catalog[item]["name"],qty,required])
+			ok=ok and qty>=required
+		var label:="Preparador" if profession=="preparer" else "Coletor"
+		var xp:int=int(recipe["xp"])
+		if profession=="collector":xp=roundi(xp*maxf(.1,1-.22*maxi(0,1+int(pr["level"])/10-int(recipe["tier"]))))
+		if int(pr["level"])>=50:xp=0
+		var output_name:String=item_catalog[recipe["output"]["item_id"]]["name"]
+		button.text="%d× %s · +%d XP %s"%[recipe["output"]["quantity"],output_name,xp,label]
+		if active==id:
+			button.text+=" · %.1fs restantes"%(float(ref.get("remaining_ms",0))/1000.0)
+			refine_bar.max_value=maxi(1,int(recipe["duration_ms"]))
+			refine_bar.value=maxf(0,refine_bar.max_value-float(ref.get("remaining_ms",0)))
+		elif int(recipe.get("duration_ms",0))>0:button.text+=" · %ds"%int(recipe["duration_ms"]/1000)
+		elif village.craft_cd_ms>0:button.text+=" · %.1fs"% (village.craft_cd_ms/1000.0)
+		button.text+="\n"+", ".join(parts)+" · Nv. "+str(recipe["level"])
+		button.tooltip_text="%s Nv. %d · %d XP · lote gratuito"%[label,int(pr["level"]),int(pr["xp"])]
+		button.disabled=not ok
+	if is_instance_valid(refine_cancel):refine_cancel.visible=active!=""
+	if active!="":
+		dialog_notice.text="Refinando… %.1fs · permaneça na estação."%(float(ref.get("remaining_ms",0))/1000.0)

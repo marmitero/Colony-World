@@ -4,12 +4,14 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"math"
 	"time"
 )
 
 var ErrRecipe = errors.New("recipe unavailable")
 
 const Preparer = "preparer"
+const Collector = "collector"
 
 var civilCareers = []string{Preparer, "builder", "merchant", "farmer"}
 
@@ -54,6 +56,8 @@ type Recipe struct {
 	Level      int         `json:"level"`
 	Tier       int         `json:"tier"`
 	NPC        string      `json:"npc"`
+	Station    string      `json:"station"`
+	DurationMS int         `json:"duration_ms"`
 	Inputs     []ItemStack `json:"inputs"`
 	Output     ItemStack   `json:"output"`
 	XP         int         `json:"xp"`
@@ -69,8 +73,12 @@ var recipes = func() map[string]Recipe {
 	}
 	out := map[string]Recipe{}
 	for _, r := range list {
-		if r.ID == "" || r.Profession != Preparer || r.Level < 1 || r.XP < 1 || r.CooldownMS < 1 || r.Output.Quantity < 1 {
+		if r.ID == "" || (r.Profession != Preparer && r.Profession != Collector) || r.Level < 1 || r.XP < 1 || r.CooldownMS < 0 || r.DurationMS < 0 || r.Output.Quantity < 1 {
 			panic("invalid recipe")
+		}
+		st, ok := StationByID(r.Station)
+		if !ok || st.NPC != r.NPC || st.Profession != r.Profession || st.Tier < r.Tier || len(r.Inputs) == 0 || (r.Profession == Collector && r.DurationMS <= 0) {
+			panic("invalid station recipe")
 		}
 		if _, ok := ItemByID(r.Output.ItemID); !ok {
 			panic("unknown recipe output")
@@ -89,6 +97,32 @@ var recipes = func() map[string]Recipe {
 }()
 
 func RecipeByID(id string) (Recipe, bool) { r, ok := recipes[id]; return r, ok }
+
+// Preview uses a copy, so missing ingredients or capacity never consume a partial batch.
+func (c Character) CanCraft(r Recipe, now time.Time) bool {
+	if c.Career(r.Profession).Level < r.Level || c.CraftCooldown(now) > 0 {
+		return false
+	}
+	c.Inventory = append([]ItemStack{}, c.Inventory...)
+	return c.consumeRecipe(r)
+}
+func (c *Character) consumeRecipe(r Recipe) bool {
+	for _, i := range r.Inputs {
+		if !c.remove(i.ItemID, i.Quantity) {
+			return false
+		}
+	}
+	return c.add(r.Output.ItemID, r.Output.Quantity) == r.Output.Quantity
+}
+func (r Recipe) EffectiveXP(p Profession) int {
+	if p.Level >= 50 {
+		return 0
+	}
+	if r.Profession == Collector {
+		return int(math.Round(float64(r.XP) * math.Max(.1, 1-.22*float64(max(0, 1+p.Level/10-r.Tier)))))
+	}
+	return r.XP
+}
 func (s *Service) Craft(token, id, recipe string) (Character, error) {
 	r, ok := RecipeByID(recipe)
 	if !ok {
@@ -96,28 +130,22 @@ func (s *Service) Craft(token, id, recipe string) (Character, error) {
 	}
 	return s.mutateProgress(token, id, func(c *Character, _ *Progression) error {
 		p := c.Career(r.Profession)
-		if p.Level < r.Level || c.CraftReadyAt != nil && s.now().Before(*c.CraftReadyAt) {
+		if p.Level < r.Level || c.CraftCooldown(s.now()) > 0 || !c.consumeRecipe(r) {
 			return ErrRecipe
 		}
-		for _, i := range r.Inputs {
-			if !c.remove(i.ItemID, i.Quantity) {
-				return ErrRecipe
-			}
+		p.XP += r.EffectiveXP(p)
+		for p.Level < 50 && p.XP >= XPRequired(p.Level) {
+			p.XP -= XPRequired(p.Level)
+			p.Level++
 		}
-		if c.add(r.Output.ItemID, r.Output.Quantity) != r.Output.Quantity {
-			return ErrRecipe
+		if p.Level == 50 {
+			p.XP = 0
 		}
-		if p.Level < 50 {
-			p.XP += r.XP
-			for p.Level < 50 && p.XP >= XPRequired(p.Level) {
-				p.XP -= XPRequired(p.Level)
-				p.Level++
-			}
-			if p.Level == 50 {
-				p.XP = 0
-			}
+		if r.Profession == Collector {
+			c.Gatherer = &p
+		} else {
+			c.Careers[r.Profession] = p
 		}
-		c.Careers[r.Profession] = p
 		ready := s.now().Add(time.Duration(r.CooldownMS) * time.Millisecond)
 		c.CraftReadyAt = &ready
 		return nil

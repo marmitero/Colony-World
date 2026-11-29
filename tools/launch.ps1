@@ -31,7 +31,7 @@ function Find-Godot {
 function Get-Health {
     try {
         $h = Invoke-RestMethod -Uri "http://127.0.0.1:3000/healthz" -TimeoutSec 1
-        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P1.1" -and $h.protocol_version -eq 1)
+        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P1.2" -and $h.protocol_version -eq 1)
     } catch { return $false }
 }
 try {
@@ -64,11 +64,11 @@ try {
         if (-not $ready) { throw "Servidor nao respondeu. Verifique build\server.err.log e a porta 3000." }
     }
     Write-Host "Servidor local conectado. Preparando cliente..."
-    # Frozen P0 demonstrations are not used by the P1.1 source launcher.
+    # Frozen P0 demonstrations are not used by the P1.2 source launcher.
     if (Test-Path -LiteralPath (Join-Path $build "colony-client-p013.pck") -PathType Leaf) {
-        Write-Host "Pacote P0.13 antigo ignorado. Importando cliente P1.1."
+        Write-Host "Pacote P0.13 antigo ignorado. Importando cliente P1.2."
     }
-    if (Test-Path -LiteralPath (Join-Path $build "colony-client-p015.pck") -PathType Leaf) { Write-Host "Demonstracao P0.15 ignorada; iniciando fontes P1.1." }
+    if (Test-Path -LiteralPath (Join-Path $build "colony-client-p015.pck") -PathType Leaf) { Write-Host "Demonstracao P0.15 ignorada; iniciando fontes P1.2." }
     $gameLog = Join-Path $build "godot-game.$PID.log"
     $importOut = Join-Path $build "godot-import.$PID.out.log"
     $importErr = Join-Path $build "godot-import.$PID.err.log"

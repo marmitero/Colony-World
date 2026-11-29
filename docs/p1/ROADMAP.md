@@ -4,8 +4,8 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 
 | Etapa | Entrega e critério |
 |---|---|
-| P1.1 ⏳ entregue | Base de seis carreiras independentes, primeira receita Preparador em Nilo, consumo/produção persistentes |
-| P1.2 | Refino Coletor T1/T2, estações públicas, pranchas/carvão/lingotes; insumos e ferramentas |
+| P1.1 ✅ aprovada | Base de seis carreiras independentes, primeira receita Preparador em Nilo, consumo/produção persistentes |
+| P1.2 ⏳ entregue | Refino Coletor T1/T2, estações públicas, pranchas/carvão/lingotes; insumos e ferramentas |
 | P1.3 | Terreno residencial vazio instanciado, escritura/tutorial, acesso privado |
 | P1.4 | Construtor: colocação e rotação de estruturas básicas, receitas T1/T2 e decoração |
 | P1.5 | Fazendeiro: terrenos cultiváveis, sementes, ciclos, colheita/criação inicial, insumos |
@@ -18,4 +18,4 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 | P1.12 | Tutorial econômico integrado, receitas T1/T2 faltantes, consumo recorrente e especialização |
 | P1.13 | Simulação de economia, inventário de assets, auditoria, regressão e demonstração P1 |
 
-O número de entregas pode ser refinado antes de começar a etapa correspondente, mantendo escopo. O piloto deve permitir especialização civil sem combate obrigatório após mercado e cadeias disponíveis; não afirmar que isso já ocorre em P1.1. Persistência Go local preservada nesta entrada; requisito PostgreSQL/servidor público continua alvo de produção e deverá ser tratado antes de escala.
+O número de entregas pode ser refinado antes de começar a etapa correspondente, mantendo escopo. O piloto deve permitir especialização civil sem combate obrigatório após mercado e cadeias disponíveis; não afirmar que isso já ocorre integralmente em P1.2. Persistência Go local preservada nesta entrada; requisito PostgreSQL/servidor público continua alvo de produção e deverá ser tratado antes de escala.

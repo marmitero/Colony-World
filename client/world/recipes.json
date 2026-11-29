@@ -29,6 +29,104 @@
       "quantity": 2
     },
     "xp": 20,
-    "cooldown_ms": 4000
+    "cooldown_ms": 4000,
+    "station": "botica",
+    "duration_ms": 0
+  },
+  {
+    "id": "pine_plank_t1",
+    "name": "Pranchas de pinho",
+    "profession": "collector",
+    "level": 1,
+    "tier": 1,
+    "npc": "dara",
+    "station": "serraria",
+    "inputs": [
+      {
+        "item_id": "pine_log",
+        "quantity": 3
+      }
+    ],
+    "output": {
+      "item_id": "pine_plank",
+      "quantity": 2
+    },
+    "xp": 8,
+    "cooldown_ms": 0,
+    "duration_ms": 12000
+  },
+  {
+    "id": "charcoal_t1",
+    "name": "Carvão vegetal",
+    "profession": "collector",
+    "level": 1,
+    "tier": 1,
+    "npc": "dara",
+    "station": "serraria",
+    "inputs": [
+      {
+        "item_id": "pine_log",
+        "quantity": 2
+      }
+    ],
+    "output": {
+      "item_id": "charcoal",
+      "quantity": 2
+    },
+    "xp": 8,
+    "cooldown_ms": 0,
+    "duration_ms": 12000
+  },
+  {
+    "id": "copper_ingot_t1",
+    "name": "Lingotes de cobre",
+    "profession": "collector",
+    "level": 1,
+    "tier": 1,
+    "npc": "tovan",
+    "station": "forja",
+    "inputs": [
+      {
+        "item_id": "copper_ore",
+        "quantity": 3
+      },
+      {
+        "item_id": "charcoal",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "copper_ingot",
+      "quantity": 2
+    },
+    "xp": 8,
+    "cooldown_ms": 0,
+    "duration_ms": 20000
+  },
+  {
+    "id": "iron_ingot_t2",
+    "name": "Lingotes de ferro",
+    "profession": "collector",
+    "level": 10,
+    "tier": 2,
+    "npc": "tovan",
+    "station": "forja",
+    "inputs": [
+      {
+        "item_id": "iron_ore",
+        "quantity": 3
+      },
+      {
+        "item_id": "charcoal",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "iron_ingot",
+      "quantity": 2
+    },
+    "xp": 16,
+    "cooldown_ms": 0,
+    "duration_ms": 23000
   }
 ]

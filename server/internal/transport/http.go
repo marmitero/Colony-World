@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.1"
+const Phase = "P1.2"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -40,6 +40,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 	combat := world.NewCombat(movement)
 	var worldMu sync.Mutex
 	gather := world.NewGather(movement)
+	refiner := world.NewRefiner(movement)
 	if err := combat.Restore(gather, s.WorldCheckpoint()); err != nil {
 		return nil, err
 	}
@@ -62,6 +63,8 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		}
 		v := gather.View(ch, bearer(r))
 		st.Gather = &v
+		rv := refiner.View(ch.ID, bearer(r))
+		st.Refine = &rv
 		if err := save(r.URL.Path != "/v1/world/move"); err != nil {
 			authError(w, err)
 			return
@@ -111,6 +114,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		defer worldMu.Unlock()
 		if c, err := s.Selected(bearer(r)); err == nil {
 			gather.Stop(c.ID, "Sessão encerrada.")
+			refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 			combat.Leave(c.ID)
 			if err := save(true); err != nil {
 				authError(w, err)
@@ -149,6 +153,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			defer worldMu.Unlock()
 			if c, err := s.Selected(bearer(r)); err == nil {
 				gather.Stop(c.ID, "Sessão encerrada.")
+				refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 				combat.Leave(c.ID)
 				if err := save(true); err != nil {
 					authError(w, err)
@@ -184,6 +189,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Sessão encerrada.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		combat.Leave(c.ID)
 		if err := save(true); err != nil {
 			authError(w, err)
@@ -205,6 +211,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Sessão encerrada.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/move", func(w http.ResponseWriter, r *http.Request) {
@@ -234,8 +241,14 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		})
 		if err != nil {
 			gather.Stop(c.ID, "Coleta interrompida.")
+			refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		}
 		if err == nil && next.Gatherer != c.Gatherer {
+			pos = combat.State(next)
+			c = next
+		}
+		next, done := refiner.Step(c, pos.Combat, bearer(r), input.DX != 0 || input.DZ != 0, func(recipe string) (auth.Character, error) { return s.Craft(bearer(r), c.ID, recipe) })
+		if done {
 			pos = combat.State(next)
 		}
 		writeState(w, r, pos)
@@ -256,6 +269,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		state, e := combat.Attack(c, input.Target, input.Kind, func(level int, species string) (auth.KillResult, error) {
 			return s.AwardKillLoot(bearer(r), c.ID, level, species, combat.Checkpoint(gather))
 		})
@@ -288,6 +302,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		c, e = s.Allocate(bearer(r), c.ID, input.Attribute)
 		if e != nil {
 			authError(w, e)
@@ -315,6 +330,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		c, e = s.Equip(bearer(r), c.ID, input.Item, input.Slot)
 		if e != nil {
 			authError(w, e)
@@ -335,6 +351,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		state, e := combat.Potion(c, func() (auth.Character, error) { return s.ConsumeHealth(bearer(r), c.ID, combat.Checkpoint(gather)) })
 		if e != nil {
 			if errors.Is(e, world.ErrCombat) {
@@ -382,6 +399,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		state, e := combat.Respawn(c)
 		if e != nil {
 			write(w, 409, map[string]string{"error": "combat_unavailable"})
@@ -414,11 +432,36 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
+		if recipe.Profession == auth.Collector {
+			st := combat.State(c)
+			if e = refiner.Start(c, st.Combat, bearer(r), recipe); e != nil {
+				authError(w, e)
+				return
+			}
+			writeState(w, r, st)
+			return
+		}
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		c, e = s.Craft(bearer(r), c.ID, input.Recipe)
 		if e != nil {
 			authError(w, e)
 			return
 		}
+		writeState(w, r, combat.State(c))
+	})
+	mux.HandleFunc("POST /v1/world/refine_stop", func(w http.ResponseWriter, r *http.Request) {
+		var input struct{}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/gather", func(w http.ResponseWriter, r *http.Request) {
@@ -436,6 +479,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			authError(w, e)
 			return
 		}
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		st := combat.State(c)
 		if e = gather.Start(c, st.Position, st.Combat, bearer(r), input.Node, input.Continuous); e != nil {
 			v := gather.View(c, bearer(r))
@@ -458,6 +502,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			return
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/travel", func(w http.ResponseWriter, r *http.Request) {

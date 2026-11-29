@@ -13,12 +13,12 @@
   {
     "id": "tovan",
     "name": "Tovan",
-    "role": "Armas e reparos",
+    "role": "Armas, reparos e forja",
     "x": 22,
     "z": -9.3,
     "color": "#ac8370",
     "bio": "Ferreiro de família mineira.",
-    "dialog": "O aço começa nas mãos de quem minera. Eu trabalho madeira, minério e couro para fazer ferramentas, armas e estruturas. As oficinas e reparos serão habilitados na fase de produção. Tenho uma espada reforçada T1 à venda; saqueie ouro no bosque e aumente FOR para equipá-la.",
+    "dialog": "A forja pública transforma minério e carvão em lingotes. Cobre é T1; ferro exige Coletor nível 10. Também vendo armas e picareta.",
     "asset": "npc_warrior"
   },
   {
@@ -112,12 +112,12 @@
   {
     "id": "dara",
     "name": "Dara",
-    "role": "Coleta",
+    "role": "Coleta e serraria",
     "x": 30,
     "z": -13.6,
     "color": "#8bb7a7",
     "bio": "Coletora dos bosques e minas.",
-    "dialog": "Observe as árvores, pedras e veios de minério ao viajar. Cada ferramenta permite trabalhar recursos adequados ao seu nível. A coleta será liberada depois do Bosque do Orvalho.",
+    "dialog": "A serraria pública já funciona. Traga troncos de pinho para fazer pranchas ou carvão vegetal. Cada lote exige permanecer aqui até a conclusão.",
     "asset": "avatar"
   },
   {

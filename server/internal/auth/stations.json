@@ -1,0 +1,23 @@
+[
+  {
+    "id": "botica",
+    "name": "Botica pública de Nilo",
+    "npc": "nilo",
+    "profession": "preparer",
+    "tier": 1
+  },
+  {
+    "id": "serraria",
+    "name": "Serraria pública de Dara",
+    "npc": "dara",
+    "profession": "collector",
+    "tier": 1
+  },
+  {
+    "id": "forja",
+    "name": "Forja pública de Tovan",
+    "npc": "tovan",
+    "profession": "collector",
+    "tier": 2
+  }
+]

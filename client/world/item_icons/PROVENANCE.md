@@ -19,3 +19,7 @@ Atlas ampliado para 640×768 (28 itens). Nove novos ícones a partir dos GLBs ho
 ## P1.1
 Duas células antes vazias (índices 28–29) passam a representar água limpa e frasco vazio. Proxies de iconografia derivados por gradação de cor da célula de poção T1 original homologada; mesma forma, alpha e iluminação. Sem novo pacote externo e sem alterar as 28 células anteriores. Art final específica de recipiente e água pode ser refinada em P1.
 SHA256 atlas P1.1: ee1a2cb391a04908da9bc65bb963b0cc90436523cb2b35fbbb44223aaf4e3194
+
+## P1.2
+Atlas expandido de 640×768 para 640×896, 34 células ocupadas. As primeiras 30 células são byte-idênticas no RGBA. Quatro novos renders Blender 4.3.2: prancha original modelada com bordas chanfradas e veios; carvão derivado do boulder Q11 com material carvão; lingotes de cobre e ferro derivados de Q03 Gold_Ingots.fbx com cores de cobre/ferro e material fosco. Originais imutáveis, nenhuma arte proprietária de terceiros. scripts tools/p1_2/render_icons.py e assemble_icons.py.
+SHA256 atlas P1.2: 46394f8812c2d8dbf5d58976872d5c66ab74e8129154ebed4591f67e9e7b05e9
