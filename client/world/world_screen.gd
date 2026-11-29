@@ -87,6 +87,14 @@ var icon_atlas:Texture2D
 var camera_choice:OptionButton
 var settings_panel:PanelContainer
 var control_hint:Label
+var residence_panel:PanelContainer
+var residence_body:VBoxContainer
+var residence_name:LineEdit
+var residence_notice:Label
+var residence_overview:Label
+var residence_op:=""
+var residence_pending:=false
+var residence_view:Dictionary={}
 var quest:Dictionary={}
 var quest_http:HTTPRequest
 var quest_busy:=false
@@ -288,6 +296,9 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	settings_box.add_theme_constant_override("separation",7)
 	settings_panel.add_child(settings_box)
 	settings_box.add_child(app.label("MENU DE JOGO",17,Color("#ead2a3")))
+	var property_menu:=hud_button("R · Terrenos","Residências privadas")
+	property_menu.pressed.connect(open_residence)
+	settings_box.add_child(property_menu)
 	quest_label=app.label("Carregando missão…",12,Color("#ffdb80"))
 	quest_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	settings_box.add_child(quest_label)
@@ -338,6 +349,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	village.player.resynchronized.connect(reset_event_baseline)
 	village.camera_mode_changed.connect(on_camera_mode)
 	on_camera_mode(village.camera_mode)
+	build_residence_ui(style)
+	village.player.residence_response.connect(on_residence_response)
 	build_quest_ui(style)
 	build_attributes(style)
 	build_inventory(style)
@@ -363,12 +376,12 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 
 
 func update_status()->void:
-	region_title.text="DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
+	region_title.text="RESIDÊNCIA · TERRENO PRIVADO" if village.map_id=="residence" else "DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
 	if previous_region!=village.map_id:
 		previous_region=village.map_id
-		if is_instance_valid(world_audio):world_audio.set_region(previous_region)
+		if is_instance_valid(world_audio):world_audio.set_region("bosque" if previous_region=="residence" else previous_region)
 		show_region_banner()
-	zone_label.text="PvP futuro · sem PvP" if village.player.zone=="pvp_future" else "Não PvP" if village.map_id!="bravamar" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
+	zone_label.text="Área privada · segura" if village.map_id=="residence" else "PvP futuro · sem PvP" if village.player.zone=="pvp_future" else "Não PvP" if village.map_id!="bravamar" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
 	zone_label.add_theme_color_override("font_color",Color("#e5b77e") if village.player.zone in ["pvp_future","arena_future"] else Color("#a8d89b"))
 	update_combat()
 	status.text="Reconectando…" if not village.player.online else "Resposta lenta…" if village.player.slow_connection else ""
@@ -448,7 +461,13 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 
 func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_F8:
+		if event.keycode==KEY_R and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
+			open_residence()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_ESCAPE and is_instance_valid(residence_panel) and residence_panel.visible:
+			close_residence()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_F8:
 			toggle_activity()
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_ESCAPE and is_instance_valid(activity_panel) and activity_panel.visible:
@@ -538,6 +557,10 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			offer.expand_icon=true
 			offer.pressed.connect(func():village.player.action("/v1/world/buy",{"npc":active_npc,"item":id}))
 			choices.add_child(offer)
+		if active_npc=="sela":
+			var property_button:Button=app.button("Residências · escritura e acesso")
+			property_button.pressed.connect(func():close_dialog();open_residence())
+			choices.add_child(property_button)
 		craft_button=null
 		craft_recipe={}
 		craft_buttons={}
@@ -581,7 +604,7 @@ func refresh_quest()->void:
 Procure: "+", ".join(lines)
 	if quest["progress"]["land_deed_unlocked"]:journal_text.text+="
 
-Escritura: elegibilidade liberada (residência futura)."
+Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · Terrenos para consultar o registro."
 
 func close_dialog()->void:
 	if quest_busy:return
@@ -681,19 +704,19 @@ func update_combat()->void:
 		var d:float=village.player.authority.distance_to(Vector2(m["x"],m["z"]))
 		target_text.text="%s · %d/%d HP · %.1fm" % [m["name"],m["hp"],m["max_hp"],d]
 	else:target_text.text=""
-	target_text.visible=village.map_id!="bravamar" and village.mob_states.has(id)
+	target_text.visible=village.map_id not in ["bravamar","residence"] and village.mob_states.has(id)
 	target_hp.visible=target_text.visible
 	if target_hp.visible:
 		target_hp.max_value=maxf(1,float(village.mob_states[id]["max_hp"]))
 		target_hp.value=village.mob_states[id]["hp"]
-	basic_button.visible=village.map_id!="bravamar"
+	basic_button.visible=village.map_id not in ["bravamar","residence"]
 	cut_button.visible=basic_button.visible
 	attrs_button.text="C · Atrib. +" if int(data["points"])>0 else "C · Atrib."
 	var potions:int=item_quantity("potion_health")
 	var potion_cd:int=int(village.inventory.get("potion_cd_ms",0))
 	potion_button.text="H · %.0fs"%ceilf(float(potion_cd)/1000.0) if potion_cd>0 else "H · Poção ×%d"%potions
 	potion_button.disabled=potions<=0 or potion_cd>0 or bool(data["dead"])
-	basic_button.disabled=village.map_id=="bravamar" or data["dead"] or village.inventory.get("equipment",{}).get("weapon","")=="" or not village.mob_states.has(id)
+	basic_button.disabled=village.map_id in ["bravamar","residence"] or data["dead"] or village.inventory.get("equipment",{}).get("weapon","")=="" or not village.mob_states.has(id)
 	stop_button.visible=village.player.auto_target!=""
 	if stop_button.visible:target_text.text+=" • "+village.player.auto_status
 	cut_button.disabled=basic_button.disabled or int(data["energy"])<12 or int(data.get("cut_cd_ms",0))>0
@@ -945,6 +968,9 @@ func refresh_context()->void:
 	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible or gather_label.visible
 
 func _process(delta:float)->void:
+	if residence_pending and not village.player.online:
+		residence_pending=false
+		if is_instance_valid(residence_notice):residence_notice.text="Conexão interrompida. Atualize após reconectar."
 	if context_hud!=null:
 		refresh_context()
 		fit_bottom(action_hud,12.0)
@@ -973,7 +999,7 @@ func is_hud_point(point:Vector2)->bool:
 	if is_instance_valid(activity_toggle) and activity_toggle.get_global_rect().has_point(point):return true
 	for panel in hud_panels:
 		if panel.is_visible_in_tree() and panel.get_global_rect().has_point(point):return true
-	for panel in [dialog_panel,journal_panel,attribute_panel,inventory_panel]:
+	for panel in [dialog_panel,journal_panel,attribute_panel,inventory_panel,residence_panel]:
 		if is_instance_valid(panel) and panel.is_visible_in_tree() and panel.get_global_rect().has_point(point):return true
 	return false
 
@@ -1164,3 +1190,136 @@ func refresh_craft()->void:
 	if is_instance_valid(refine_cancel):refine_cancel.visible=active!=""
 	if active!="":
 		dialog_notice.text="Refinando… %.1fs · permaneça na estação."%(float(ref.get("remaining_ms",0))/1000.0)
+
+
+func build_residence_ui(style:StyleBoxFlat)->void:
+	residence_panel=hud_panel(style,Control.PRESET_CENTER)
+	residence_panel.custom_minimum_size=Vector2(510,430)
+	residence_panel.offset_left=-255
+	residence_panel.offset_right=255
+	residence_panel.offset_top=-215
+	residence_panel.offset_bottom=215
+	residence_panel.hide()
+	var box:=VBoxContainer.new()
+	box.add_theme_constant_override("separation",8)
+	residence_panel.add_child(box)
+	box.add_child(app.label("REGISTRO DE TERRAS · BRAVAMAR",19,Color("#ead2a3")))
+	residence_overview=app.label("Carregando…",13)
+	residence_overview.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(residence_overview)
+	residence_notice=app.label("",12,Color("#f2dfa0"))
+	residence_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(residence_notice)
+	var scroll:=ScrollContainer.new()
+	scroll.custom_minimum_size.y=220
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	box.add_child(scroll)
+	residence_body=VBoxContainer.new()
+	residence_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(residence_body)
+	residence_name=LineEdit.new()
+	residence_name.placeholder_text="Nome exato do personagem"
+	residence_name.max_length=20
+	box.add_child(residence_name)
+	var row:=HBoxContainer.new()
+	box.add_child(row)
+	var request:=hud_button("Solicitar visita","Solicitar autorização ao dono")
+	request.pressed.connect(func():residence_action("request",residence_name.text.strip_edges()))
+	row.add_child(request)
+	var invite:=hud_button("Convidar","Autorizar visitante no seu terreno")
+	invite.pressed.connect(func():residence_action("invite",residence_name.text.strip_edges()))
+	row.add_child(invite)
+	var refresh:=hud_button("Atualizar","Consultar solicitações e permissões")
+	refresh.pressed.connect(func():residence_action("inspect"))
+	row.add_child(refresh)
+	var close:=hud_button("Fechar · Esc","Voltar ao jogo")
+	close.pressed.connect(close_residence)
+	row.add_child(close)
+
+func open_residence()->void:
+	if residence_panel==null or residence_panel.visible or village.player.dead or not village.player.online:return
+	if village.dialog_open or inventory_panel.visible or journal_panel.visible or attribute_panel.visible:return
+	village.release_mouse()
+	settings_panel.hide()
+	village.player.cancel_auto_attack()
+	village.player.cancel_gather()
+	village.dialog_open=true
+	village.player.interaction_locked=true
+	residence_panel.show()
+	residence_notice.text="Consultando registro…"
+	residence_action("inspect")
+
+func close_residence()->void:
+	if residence_panel==null or not residence_panel.visible:return
+	residence_panel.hide()
+	village.dialog_open=false
+	village.player.interaction_locked=false
+	residence_name.release_focus()
+
+func residence_action(op:String,who:String="")->void:
+	if residence_pending or not village.player.online:return
+	if op in ["request","invite","approve","deny","revoke"] and who.is_empty():
+		residence_notice.text="Informe o nome do personagem."
+		return
+	residence_pending=true
+	residence_op=op
+	residence_notice.text="Aguardando servidor…"
+	village.player.action("/v1/world/residence",{"op":op,"name":who})
+
+func add_residence_row(label:String,op:String,who:String="",other:String="")->void:
+	var row:=HBoxContainer.new()
+	residence_body.add_child(row)
+	var name_label:Label=app.label(label,13)
+	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(name_label)
+	var titles:Dictionary={"buy":"Comprar · 10.000 G","enter":"Entrar","exit":"Sair para Bravamar","approve":"Autorizar","deny":"Recusar","revoke":"Revogar"}
+	var button:=hud_button(titles.get(op,op),label)
+	button.pressed.connect(func():residence_action(op,who))
+	row.add_child(button)
+	if other!="":
+		var second:=hud_button(titles.get(other,other),label)
+		second.pressed.connect(func():residence_action(other,who))
+		row.add_child(second)
+
+func render_residence()->void:
+	for child in residence_body.get_children():
+		residence_body.remove_child(child)
+		child.queue_free()
+	var owned:bool=residence_view.get("owned",false)
+	var eligible:bool=residence_view.get("eligible",false)
+	var gold:=int(residence_view.get("gold",0))
+	residence_overview.text="Escritura única · 10.000 gold  |  Bolsa: %d G
+%s"%[gold,"Seu terreno de 32 × 32 m está registrado." if owned else "Complete a chegada com Maia e procure Sela." if not eligible else "Elegível. A aquisição é feita com Sela, na vila."]
+	if village.instance_id!="":
+		add_residence_row("Terreno privado atual","exit")
+	elif not owned:
+		add_residence_row("Terreno vazio · propriedade permanente","buy")
+		var buy_button:Button=residence_body.get_child(0).get_child(1)
+		buy_button.disabled=not eligible or gold<10000 or village.nearest_npc()!="sela"
+	for owner in residence_view.get("access",[]):
+		if village.instance_id!="":continue
+		add_residence_row("Terreno de "+str(owner["name"]),"enter",owner["name"])
+		var entry:Button=residence_body.get_child(-1).get_child(1)
+		entry.disabled=village.nearest_npc()!="sela"
+	if owned:
+		residence_body.add_child(app.label("Solicitações de visita",14,Color("#ead2a3")))
+		if residence_view.get("requests",[]).is_empty():residence_body.add_child(app.label("Nenhuma solicitação pendente.",12))
+		for guest in residence_view.get("requests",[]):add_residence_row(guest["name"],"approve",guest["name"],"deny")
+		residence_body.add_child(app.label("Visitantes autorizados",14,Color("#ead2a3")))
+		if residence_view.get("guests",[]).is_empty():residence_body.add_child(app.label("Nenhum convidado autorizado.",12))
+		for guest in residence_view.get("guests",[]):add_residence_row(guest["name"],"revoke",guest["name"])
+
+func on_residence_response(data:Dictionary,success:bool)->void:
+	residence_pending=false
+	residence_view=data.get("residence",residence_view)
+	if not residence_panel.visible:return
+	render_residence()
+	if not success:
+		var messages:Dictionary={"residence_sela":"Procure Sela em Bravamar.","residence_purchase":"Escritura indisponível: confira missão, saldo e propriedade.","residence_access":"Visita não autorizada.","residence_permission":"Permissão indisponível: confira nome, escritura e solicitações."}
+		residence_notice.text=messages.get(data.get("error",""),"Não foi possível concluir.")
+		return
+	if residence_op in ["enter","exit"]:
+		close_residence()
+		notify_hud("Bem-vindo ao terreno privado." if residence_op=="enter" else "De volta a Bravamar.")
+	else:
+		residence_notice.text="Registro atualizado." if residence_op=="inspect" else "Escritura registrada com sucesso!" if residence_op=="buy" else "Permissões atualizadas."

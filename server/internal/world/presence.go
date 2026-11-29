@@ -67,7 +67,7 @@ func (c *Combat) peers(id string, p Position) []Peer {
 	c.expire(c.now())
 	out := []Peer{}
 	for other, q := range c.active {
-		if other == id || distance(p.X, p.Z, q.pos.X, q.pos.Z) > InterestRadius {
+		if other == id || p.Instance != q.pos.Instance || distance(p.X, p.Z, q.pos.X, q.pos.Z) > InterestRadius {
 			continue
 		}
 		e := c.players[other]

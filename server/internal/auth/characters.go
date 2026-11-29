@@ -33,6 +33,7 @@ type ItemStack struct {
 	Quantity int    `json:"quantity"`
 }
 type Character struct {
+	Residence     *Residence            `json:"residence,omitempty"`
 	ID            string                `json:"id"`
 	Slot          int                   `json:"slot"`
 	Name          string                `json:"name"`
@@ -117,7 +118,7 @@ func (s *Service) loadCharacters() error {
 				continue
 			}
 			key := strings.ToLower(c.Name)
-			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) || !validInventory(c) || !validGatherer(c) || !validCareers(c) {
+			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) || !validInventory(c) || !validGatherer(c) || !validCareers(c) || !validResidence(c) {
 				return errors.New("invalid character record")
 			}
 			ids[c.ID] = true

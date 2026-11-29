@@ -36,7 +36,7 @@ type checkpoint struct {
 func (c *Combat) Checkpoint(g *Gather) []byte {
 	d := checkpoint{Version: 1, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
 	for id, e := range c.players {
-		d.Players[id] = savedPlayer{c.movement.State(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill}
+		d.Players[id] = savedPlayer{c.movement.DurablePosition(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill}
 	}
 	for _, m := range c.mobs {
 		if m.HP <= 0 {

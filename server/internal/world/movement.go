@@ -52,6 +52,7 @@ type Geometry struct {
 	Boxes []Box `json:"boxes"`
 }
 type Position struct {
+	Instance    string  `json:"instance,omitempty"`
 	Map         string  `json:"map"`
 	X           float64 `json:"x"`
 	Z           float64 `json:"z"`
@@ -76,8 +77,9 @@ type Input struct {
 }
 type entry struct {
 	Position
-	last   time.Time
-	credit float64
+	last           time.Time
+	credit         float64
+	returnPosition *Position
 }
 type Service struct {
 	mu      sync.Mutex
@@ -176,6 +178,10 @@ func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position,
 		}
 		v.credit = math.Min(.06, math.Max(0, available))
 	}
+	if v.Instance != "" {
+		s.states[id] = v
+		return v.Position, nil
+	}
 	v.Map = s.Region(v.X, v.Z)
 	v.Zone = "safe"
 	if v.Map == "ferrugem" && v.X >= s.regions.FuturePVX {
@@ -205,14 +211,18 @@ func (s *Service) applyMotion(v *entry, dx, dz float64, run bool, dt, factor flo
 	steps := max(1, int(math.Ceil(math.Hypot(dx, dz)/.12)))
 	for i := 0; i < steps; i++ {
 		nx, nz := v.X+dx/float64(steps), v.Z+dz/float64(steps)
-		if s.Walkable(nx, nz) {
+		walkable := s.Walkable
+		if v.Instance != "" {
+			walkable = ResidenceWalkable
+		}
+		if walkable(nx, nz) {
 			v.X, v.Z = nx, nz
 			continue
 		}
-		if s.Walkable(nx, v.Z) {
+		if walkable(nx, v.Z) {
 			v.X = nx
 		}
-		if s.Walkable(v.X, nz) {
+		if walkable(v.X, nz) {
 			v.Z = nz
 		}
 	}

@@ -133,8 +133,12 @@ Seis carreiras independentes apresentadas no painel C, sem alterar Caçador ou C
 
 ## P1.2 — Refino e estações públicas
 
-Serraria pública de Dara e forja pública de Tovan, integradas às construções existentes em Bravamar. Refino gratuito durante o piloto, lotes temporizados e canceláveis, consumo/saída/XP de Coletor atômicos. Pranchas, carvão, cobre T1 e ferro T2 (Coletor 10), mais quatro ícones; catálogo 34 itens. Nilo permanece funcional. [Relatório e roteiro](docs/p1/P1.2.md). Entregue para aprovação.
+Serraria pública de Dara e forja pública de Tovan, integradas às construções existentes em Bravamar. Refino gratuito durante o piloto, lotes temporizados e canceláveis, consumo/saída/XP de Coletor atômicos. Pranchas, carvão, cobre T1 e ferro T2 (Coletor 10), mais quatro ícones; catálogo 34 itens. Nilo permanece funcional. [Relatório e roteiro](docs/p1/P1.2.md). Aprovado.
 
 ## P1.2.1 — Estabilidade e otimização
 
-Movimento reconciliado por entradas acumuladas, snapshots compactos, tolerância a respostas lentas e menor custo de HUD/animação/checkpoint. Compatível com contas existentes e mesmo `jogar.bat` na raiz. [Relatório e validação](docs/p1/P1.2.1.md). Entregue para aprovação.
+Movimento reconciliado por entradas acumuladas, snapshots compactos, tolerância a respostas lentas e menor custo de HUD/animação/checkpoint. Compatível com contas existentes e mesmo `jogar.bat` na raiz. [Relatório e validação](docs/p1/P1.2.1.md). Aprovado em 29/11/2026.
+
+## P1.3 — Residências privadas
+
+Conclua Chegada a Bravamar, procure Sela e adquira a escritura por **10.000 gold**. Terreno de 32 × 32 m separado, uma propriedade por personagem; acesso por proprietário ou autorização nominal. Abra o registro por R ou Menu → Terrenos. Acesso e saída por Sela; saída também pelo painel dentro da propriedade. Terreno vazio, construção na P1.4. Use `jogar.bat` para a progressão normal; `testar-residencia.bat` cria contas de demonstração isoladas com 10.000 G e não modifica os personagens normais. [Documentação e teste](docs/p1/P1.3.md). Entregue para aprovação.

@@ -9,6 +9,9 @@ var session_token:String=""
 var collision_count:=0
 var layout:Dictionary
 var map_id:="bravamar"
+var instance_id:=""
+var public_root:Node3D
+var residence_root:Node3D
 var forest_offset:Vector2
 var rust_offset:Vector2
 var region_geometry:Dictionary
@@ -113,6 +116,7 @@ func _ready()->void:
 	sun.light_energy=1.15
 	sun.shadow_enabled=true
 	add_child(sun)
+	var first_public:=get_child_count()
 	for m in layout["meshes"]:
 		make_surface(m)
 	var water:=MeshInstance3D.new()
@@ -197,6 +201,13 @@ func _ready()->void:
 		body.add_child(shape)
 		add_child(body)
 		collision_count+=1
+	var public_children:=get_children().slice(first_public)
+	public_root=Node3D.new()
+	public_root.name="PublicWorld"
+	add_child(public_root)
+	for node in public_children:
+		node.reparent(public_root)
+	show_instance(state.get("instance",""))
 	if not selected.is_empty() and not state.is_empty():
 		player=Player.new()
 		add_child(player)
@@ -369,6 +380,11 @@ func set_focus(pos:Vector3,size_:float)->void:
 	update_camera()
 func _process(delta:float)->void:
 	if not is_instance_valid(camera):return
+	if instance_id!="":
+		if is_instance_valid(player):
+			focus=focus.lerp(player.position,minf(delta*9,1))
+			update_camera()
+		return
 	if animate:
 		elapsed+=delta
 		for i in range(boats.size()):
@@ -577,6 +593,7 @@ func select_mob(id:String)->void:
 		target_changed.emit()
 
 func select_nearest()->void:
+	if instance_id!="":return
 	if map_id=="bravamar":return
 	var nearest:=""
 	var best:=14.0
@@ -590,6 +607,7 @@ func select_nearest()->void:
 	target_changed.emit()
 
 func mob_at_screen(point:Vector2)->String:
+	if instance_id!="":return ""
 	if map_id=="bravamar":return ""
 	var best:=40.0
 	var result:=""
@@ -646,7 +664,7 @@ func apply_gather(data:Dictionary)->void:
 			mark.modulate=Color("#e8b5a0")
 
 func nearest_resource()->String:
-	if map_id=="bravamar" or not is_instance_valid(player):return ""
+	if map_id in ["bravamar","residence"] or not is_instance_valid(player):return ""
 	var result:=""
 	var best:=2.8
 	for id in resource_states:
@@ -682,3 +700,63 @@ func apply_peers(peers:Array)->void:
 		if not seen.has(id):
 			peer_nodes[id].queue_free()
 			peer_nodes.erase(id)
+
+
+func show_instance(id:String)->void:
+	if id!=instance_id:
+		for peer in peer_nodes.values():peer.queue_free()
+		peer_nodes.clear()
+	instance_id=id
+	if id!="" and not is_instance_valid(residence_root):build_residence()
+	if is_instance_valid(public_root):
+		public_root.visible=id==""
+		public_root.process_mode=Node.PROCESS_MODE_INHERIT if id=="" else Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(residence_root):
+		residence_root.visible=id!=""
+		residence_root.process_mode=Node.PROCESS_MODE_INHERIT if id!="" else Node.PROCESS_MODE_DISABLED
+	if id!="":
+		selected_mob=""
+		if is_instance_valid(target_ring):target_ring.hide()
+
+func plot_plane(parent:Node3D,size_:Vector2,pos:Vector3,color:Color)->void:
+	var n:=MeshInstance3D.new()
+	var mesh:=PlaneMesh.new()
+	mesh.size=size_
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=color
+	mat.roughness=1.0
+	mesh.material=mat
+	n.mesh=mesh
+	n.position=pos
+	parent.add_child(n)
+
+func build_residence()->void:
+	residence_root=Node3D.new()
+	residence_root.name="PrivateResidence"
+	residence_root.position=Vector3(1000,0,0)
+	add_child(residence_root)
+	# Empty buildable 32 × 32 meadow; all scenery is outside its boundary.
+	plot_plane(residence_root,Vector2(108,108),Vector3(0,-.035,0),Color("#687e4c"))
+	plot_plane(residence_root,Vector2(32,32),Vector3.ZERO,Color("#91ac64"))
+	for side in [-1,1]:
+		plot_plane(residence_root,Vector2(32,.40),Vector3(0,.018,side*15.8),Color("#bcad78"))
+		plot_plane(residence_root,Vector2(.40,32),Vector3(side*15.8,.018,0),Color("#bcad78"))
+	var tree_asset:=preload("res://world/forest_assets/pine.glb")
+	var rock_asset:=preload("res://menu_assets/rock.glb")
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=207
+	for i in range(28):
+		var angle:=TAU*float(i)/28.0
+		var radius:=rng.randf_range(22,43)
+		var pos:=Vector3(cos(angle)*radius,0,sin(angle)*radius)
+		if absf(pos.x)<19 and absf(pos.z)<19:continue
+		var tree:=tree_asset.instantiate() as Node3D
+		residence_root.add_child(tree)
+		tree.position=pos
+		tree.rotation.y=rng.randf_range(0,TAU)
+		tree.scale=Vector3.ONE*rng.randf_range(.8,1.35)
+		if i%4==0:
+			var rock:=rock_asset.instantiate() as Node3D
+			residence_root.add_child(rock)
+			rock.position=pos+Vector3(1,0,1)
+			rock.scale=Vector3.ONE*.7

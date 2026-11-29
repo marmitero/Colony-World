@@ -5,9 +5,9 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 | Etapa | Entrega e critério |
 |---|---|
 | P1.1 ✅ aprovada | Base de seis carreiras independentes, primeira receita Preparador em Nilo, consumo/produção persistentes |
-| P1.2 ⏳ entregue | Refino Coletor T1/T2, estações públicas, pranchas/carvão/lingotes; insumos e ferramentas |
-| P1.2.1 ⏳ entregue | Estabilidade, reconciliação de movimento, comunicação compacta e otimização local; validação no PC do usuário |
-| P1.3 | Terreno residencial vazio instanciado, escritura/tutorial, acesso privado |
+| P1.2 ✅ aprovada | Refino Coletor T1/T2, estações públicas, pranchas/carvão/lingotes; insumos e ferramentas |
+| P1.2.1 ✅ aprovada | Estabilidade, reconciliação de movimento, comunicação compacta e otimização local; validação no PC do usuário |
+| P1.3 ⏳ entregue | Terreno 32 × 32 m instanciado, escritura de 10.000 G, tutorial, acesso privado e permissões |
 | P1.4 | Construtor: colocação e rotação de estruturas básicas, receitas T1/T2 e decoração |
 | P1.5 | Fazendeiro: terrenos cultiváveis, sementes, ciclos, colheita/criação inicial, insumos |
 | P1.6 | Preparador ampliado: refeições, bebidas, poções T1/T2, buffs e interdependência |

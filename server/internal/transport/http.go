@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.2.1"
+const Phase = "P1.3"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -66,6 +66,10 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		st.Gather = &v
 		rv := refiner.View(ch.ID, bearer(r))
 		st.Refine = &rv
+		if st.Instance != "" {
+			st.Combat.Mobs = nil
+			st.Gather.Nodes = nil
+		}
 		if err := save(r.URL.Path != "/v1/world/move"); err != nil {
 			authError(w, err)
 			return
@@ -75,9 +79,97 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			write(w, 200, cadence.view(ch.ID, st, time.Now(), force))
 		} else {
 			delete(cadence, ch.ID)
-			write(w, 200, st)
+			if r.URL.Path == "/v1/world/residence" {
+				write(w, 200, struct {
+					world.Snapshot
+					Residence auth.ResidenceView `json:"residence"`
+				}{st, s.ResidenceView(ch.ID)})
+			} else {
+				write(w, 200, st)
+			}
 		}
 	}
+	mux.HandleFunc("POST /v1/world/residence", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Op   string `json:"op"`
+			Name string `json:"name"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		p := movement.State(c.ID)
+		if p.Instance != "" && !s.ResidenceAccess(c.ID, p.Instance) {
+			movement.ExitResidence(c.ID)
+			p = movement.State(c.ID)
+		}
+		st := combat.State(c)
+		reject := func(code string) { write(w, 409, map[string]any{"error": code, "residence": s.ResidenceView(c.ID)}) }
+		sela, _ := world.NPCByID("sela")
+		near := movement.NearNPC(c.ID, sela)
+		switch in.Op {
+		case "inspect":
+		case "buy":
+			if !near || st.Combat.Dead {
+				reject("residence_sela")
+				return
+			}
+			next, e := s.PurchaseResidence(bearer(r), c.ID)
+			if e != nil {
+				if errors.Is(e, auth.ErrResidence) {
+					reject("residence_purchase")
+					return
+				}
+				authError(w, e)
+				return
+			}
+			c = next
+		case "enter":
+			if !near || st.Combat.Dead {
+				reject("residence_sela")
+				return
+			}
+			owner := c.ID
+			if in.Name != "" {
+				owner = s.ResidenceOwner(in.Name)
+			}
+			if owner == "" || !s.ResidenceAccess(c.ID, owner) {
+				reject("residence_access")
+				return
+			}
+			gather.Stop(c.ID, "Coleta encerrada.")
+			refiner.Stop(c.ID, "Refino encerrado.")
+			movement.EnterResidence(c.ID, owner)
+		case "exit":
+			if p.Instance == "" {
+				reject("residence_access")
+				return
+			}
+			movement.ExitResidence(c.ID)
+		case "request", "invite", "approve", "deny", "revoke":
+			if e = s.ResidencePermission(bearer(r), c.ID, in.Op, in.Name); e != nil {
+				if errors.Is(e, auth.ErrResidence) {
+					reject("residence_permission")
+					return
+				}
+				authError(w, e)
+				return
+			}
+			if in.Op == "revoke" {
+				combat.EjectGuests(c.ID, func(id string) bool { return s.ResidenceAccess(id, c.ID) })
+			}
+		default:
+			reject("residence_action")
+			return
+		}
+		writeState(w, r, combat.State(c))
+	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, Health{"colony-world", "ok", Phase, ProtocolVersion, "local_file"})
 	})
@@ -123,6 +215,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 			gather.Stop(c.ID, "Sessão encerrada.")
 			refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 			combat.Leave(c.ID)
+			movement.ExitResidence(c.ID)
 			if err := save(true); err != nil {
 				authError(w, err)
 				return
@@ -162,6 +255,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 				gather.Stop(c.ID, "Sessão encerrada.")
 				refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 				combat.Leave(c.ID)
+				movement.ExitResidence(c.ID)
 				if err := save(true); err != nil {
 					authError(w, err)
 					return
@@ -198,6 +292,7 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		gather.Stop(c.ID, "Sessão encerrada.")
 		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		combat.Leave(c.ID)
+		movement.ExitResidence(c.ID)
 		if err := save(true); err != nil {
 			authError(w, err)
 			return
@@ -219,6 +314,9 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		}
 		gather.Stop(c.ID, "Sessão encerrada.")
 		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
+		if p := movement.State(c.ID); p.Instance != "" && !s.ResidenceAccess(c.ID, p.Instance) {
+			movement.ExitResidence(c.ID)
+		}
 		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/move", func(w http.ResponseWriter, r *http.Request) {
@@ -236,6 +334,11 @@ func OpenHandler(s *auth.Service) (http.Handler, error) {
 		c, e = s.Selected(bearer(r))
 		if e != nil {
 			authError(w, e)
+			return
+		}
+		if p := movement.State(c.ID); p.Instance != "" && !s.ResidenceAccess(c.ID, p.Instance) {
+			movement.ExitResidence(c.ID)
+			writeState(w, r, combat.State(c))
 			return
 		}
 		pos, e := combat.Move(c, input)

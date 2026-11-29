@@ -121,6 +121,7 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	http.request_completed.connect(on_response)
 
 func walkable(p:Vector2)->bool:
+	if world.instance_id!="":return absf(p.x-1000.0)<=15.65 and absf(p.y)<=15.65
 	if p.x<float(regions["boundary_x"]):
 		var o:Array=regions["forest_offset"]
 		return local_walkable(p-Vector2(o[0],o[1]),forest_geo)
@@ -291,13 +292,14 @@ var request_action:=""
 var queued_path:=""
 var queued_body:Dictionary={}
 signal action_feedback(message:String)
+signal residence_response(data:Dictionary,success:bool)
 func action(path:String,body:Dictionary)->void:
 	if not online:return
 	if busy:
 		queued_path=path
 		queued_body=body
 		return
-	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn"]:
+	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn","/v1/world/residence"]:
 		pending_steps.clear()
 		pending_ms=0.0
 	request_action=path
@@ -314,6 +316,11 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var action_path:=request_action
 	request_action=""
 	if action_path=="/v1/world/gather":gathering_requested=false
+	if action_path=="/v1/world/residence" and code==409:
+		var rejection:Variant=JSON.parse_string(body.get_string_from_utf8())
+		if rejection is Dictionary:residence_response.emit(rejection,false)
+		state_changed.emit()
+		return
 	if action_path!="" and code==409:
 		var rejected:Variant=JSON.parse_string(body.get_string_from_utf8())
 		if rejected is Dictionary and rejected.has("state"):
@@ -347,7 +354,9 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	world.careers=data.get("careers",world.careers)
 	world.craft_cd_ms=int(data.get("craft_cd_ms",0))
 	world.refining=data.get("refine",{})
+	var changed_instance:bool=world.instance_id!=data.get("instance","")
 	world.map_id=data.get("map","bravamar")
+	if changed_instance:world.show_instance(data.get("instance",""))
 	world.inventory=data.get("inventory",world.inventory)
 	world.apply_gather(data.get("gather",{}))
 	if world.gathering.get("active","")=="":
@@ -362,7 +371,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	# A response acknowledges only sent inputs. Replay unsent input on the
 	# authoritative position instead of comparing it to a newer client frame.
 	var previous_display:=position+visual.position
-	var hard:bool=action_path=="/v1/world/respawn" or action_path=="reconnect" or dead
+	var hard:bool=changed_instance or action_path=="/v1/world/respawn" or action_path=="reconnect" or dead
 	if hard:
 		pending_steps.clear()
 		pending_ms=0.0
@@ -375,8 +384,13 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	else:
 		if correction.length()>.05:reconciliations+=1
 		visual.position=correction
+	if changed_instance:
+		target=null
+		cancel_auto_attack()
+		world.set_focus(position,world.zoom)
 	state_changed.emit()
-	if action_path=="/v1/world/craft":
+	if action_path=="/v1/world/residence":residence_response.emit(data,true)
+	elif action_path=="/v1/world/craft":
 		action_feedback.emit("Refino iniciado. Permaneça na estação." if world.refining.get("active","")!="" else "Preparo concluído: 2 poções de vida.")
 	elif action_path=="/v1/world/refine_stop":action_feedback.emit("Refino cancelado; materiais preservados.")
 	elif action_path=="/v1/world/equipment":action_feedback.emit("Equipamento atualizado.")

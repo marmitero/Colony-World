@@ -116,7 +116,7 @@ func (g *Gather) Stop(id, notice string) {
 	g.events[id] = ev
 }
 func (g *Gather) valid(ch auth.Character, pos Position, n *resourceNode, dead bool) bool {
-	if dead || pos.Map == "bravamar" || g.movement.Region(n.X, n.Z) != pos.Map || math.Hypot(pos.X-n.X, pos.Z-n.Z) > GatherRange || !ch.HasGatherTier(n.Tool, n.Tier) || !ch.CanAdd(n.Item) || n.Charges <= 0 {
+	if dead || (pos.Map == "bravamar" || pos.Instance != "") || g.movement.Region(n.X, n.Z) != pos.Map || math.Hypot(pos.X-n.X, pos.Z-n.Z) > GatherRange || !ch.HasGatherTier(n.Tool, n.Tier) || !ch.CanAdd(n.Item) || n.Charges <= 0 {
 		return false
 	}
 	// Resource center is solid for trees/rocks: validate path only up to its approach radius.

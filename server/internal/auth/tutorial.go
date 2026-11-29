@@ -184,7 +184,7 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 			case "arrival_return":
 				p.Phase = "orientation_offer"
 				p.LandDeedUnlocked = true
-				d.Text = "Sua chegada está registrada. A elegibilidade à escritura foi liberada; seu terreno será disponibilizado na fase de residência."
+				d.Text = "Sua chegada está registrada. A elegibilidade à escritura foi liberada; procure Sela para adquirir seu terreno por 10.000 gold."
 			case "orientation_return":
 				p.Phase = "routes_offer"
 				d.Text = "Você conhece os seis caminhos. Não precisa escolher uma profissão fixa."

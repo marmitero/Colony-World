@@ -348,7 +348,7 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, stri
 	pos := c.movement.State(ch.ID)
 	e := c.tick(ch, pos)
 	now := c.now()
-	if e.hp <= 0 || pos.Map == "bravamar" || now.Before(e.nextAttack) {
+	if e.hp <= 0 || (pos.Map == "bravamar" || pos.Instance != "") || now.Before(e.nextAttack) {
 		return c.view(ch, pos, e), ErrCombat
 	}
 	coef := 1.0
