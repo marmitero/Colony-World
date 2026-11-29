@@ -8,6 +8,7 @@ var collision_count:=0
 var layout:Dictionary
 var map_id:="bravamar"
 var forest_offset:Vector2
+var rust_offset:Vector2
 var region_geometry:Dictionary
 var camera:Camera3D
 var focus:=Vector3(0,0,0)
@@ -69,6 +70,19 @@ func _ready()->void:
 		p["z"]+=forest_offset.y
 		p["region"]="bosque"
 		layout["placements"].append(p)
+	var east:Array=region_geometry["rust_offset"]
+	rust_offset=Vector2(east[0],east[1])
+	var rust:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/rust.json"))
+	for m in rust["meshes"]:
+		for v in m["vertices"]:
+			v[0]+=rust_offset.x
+			v[2]+=rust_offset.y
+		layout["meshes"].append(m)
+	for p in rust["placements"]:
+		p["x"]+=rust_offset.x
+		p["z"]+=rust_offset.y
+		p["region"]="ferrugem"
+		layout["placements"].append(p)
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
@@ -117,7 +131,7 @@ func _ready()->void:
 						break
 		elif p["kind"]=="resource":
 			resource_nodes[p["id"]]=model
-			if p["asset"] in ["pine","rock"]:
+			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder"]:
 				var exhausted:Node3D
 				if p["asset"]=="pine":exhausted=preload("res://world/gather_assets/stump.glb").instantiate()
 				else:exhausted=preload("res://menu_assets/rock.glb").instantiate()
@@ -140,7 +154,9 @@ func _ready()->void:
 			add_marker(p["label"],model.position+Vector3(0,6.5,0),Color("#e0e5c8"),22)
 	add_marker("← Bosque do Orvalho · Nv. 1–5",Vector3(-44,2.6,-3),Color("#d4e8b4"),28)
 	add_marker("Bravamar →",Vector3(-53,2.6,-3),Color("#f4e3a7"),28)
-	add_marker("Desfiladeiro Ferrugem · futuro",Vector3(46,2.6,-3),Color("#b6b6b6"),25)
+	add_marker("Desfiladeiro Ferrugem → Nv. 10–15",Vector3(46,2.6,-3),Color("#e9c3a0"),25)
+	add_marker("← Bravamar",Vector3(53,2.6,-3),Color("#f4e3a7"),25)
+	add_marker("Setor de fronteira · PvP futuro",Vector3(123,2.8,-3),Color("#e4b883"),25)
 	add_marker("ARENA · PvP futuro",Vector3(0,2.8,-1),Color("#ffd0a1"),34)
 	add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
 	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
@@ -148,6 +164,11 @@ func _ready()->void:
 	for box in forest_geo["boxes"]:
 		box["x"]+=forest_offset.x
 		box["z"]+=forest_offset.y
+		geo["boxes"].append(box)
+	var rust_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/rust_collision.json"))
+	for box in rust_geo["boxes"]:
+		box["x"]+=rust_offset.x
+		box["z"]+=rust_offset.y
 		geo["boxes"].append(box)
 	for box in geo["boxes"]:
 		var body:=StaticBody3D.new()
@@ -211,7 +232,11 @@ func make_surface(data:Dictionary)->void:
 			var factor:=1.0
 			if data["variation"]:factor=.94+.09*sin(v.x*.69+v.z*.37)*cos(v.z*.74)
 			var tint:=base
-			if data["id"]=="forest_forest_floor":
+			if data["id"]=="rust_floor":
+				tint=base.lerp(Color("#79975c"),1.0-smoothstep(48.0,64.0,v.x))
+			elif data["id"]=="rust_trail_0":
+				tint=base.lerp(Color("#c5aa7e"),1.0-smoothstep(48.0,64.0,v.x))
+			elif data["id"]=="forest_forest_floor":
 				tint=base.lerp(Color("#79975c"),smoothstep(-64.0,-48.0,v.x))
 			elif data["id"]=="forest_trail_0":
 				tint=base.lerp(Color("#c5aa7e"),smoothstep(-64.0,-48.0,v.x))
@@ -234,6 +259,7 @@ func place(p:Dictionary)->Node3D:
 	var path:="res://world/assets/"+id+".glb"
 	if p.get("kind")=="resource" and id=="rock":path="res://world/gather_assets/copper_vein.glb"
 	if p.get("region")=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
+	if p.get("region")=="ferrugem" and ResourceLoader.exists("res://world/rust_assets/"+id+".glb"):path="res://world/rust_assets/"+id+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+id+".glb"
 	var scene:=load(path) as PackedScene if ResourceLoader.exists(path) else null
 	var node:Node3D
@@ -497,7 +523,11 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 		"slime":{"idle":"Slime_Idle","chase":"Slime_Walk","return":"Slime_Walk","attack":"Slime_Attack","hit":"Slime_Idle","dead":"Slime_Death"},
 		"deer":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_InPlace","hit":"HitRecieve","dead":"Death"},
 		"bee":{"idle":"Flying","chase":"Flying","return":"Flying","attack":"Bite_Front","hit":"Flying","dead":"Death"},
-		"pig":{"idle":"Idle","chase":"Jump","return":"Jump","attack":"Jump","hit":"Idle","dead":"Idle"}}
+		"pig":{"idle":"Idle","chase":"Jump","return":"Jump","attack":"Jump","hit":"Idle","dead":"Idle"},
+		"cave_bat":{"idle":"Flying","chase":"Flying","return":"Flying","attack":"Bite_Front","hit":"Flying","dead":"Death"},
+		"rust_raider":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_InPlace","hit":"HitRecieve","dead":"Death"},
+		"rock_crab":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_InPlace","hit":"HitRecieve","dead":"Death"},
+		"stone_cyclops":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_Front","hit":"HitRecieve","dead":"Death"}}
 	var clip:String=clips[species].get("chase" if action=="patrol" else action,clips[species]["idle"])
 	for a in node.find_children("*","AnimationPlayer",true,false):
 		var ap:=a as AnimationPlayer
@@ -513,12 +543,12 @@ func select_mob(id:String)->void:
 		target_changed.emit()
 
 func select_nearest()->void:
-	if map_id!="bosque":return
+	if map_id=="bravamar":return
 	var nearest:=""
 	var best:=14.0
 	for id in mob_states:
 		var m:Dictionary=mob_states[id]
-		if int(m["hp"])<=0:continue
+		if int(m["hp"])<=0 or region_at(float(m["x"]))!=map_id:continue
 		var d:float=player.authority.distance_to(Vector2(m["x"],m["z"]))
 		if d<best:best=d;nearest=id
 	if selected_mob!=nearest and is_instance_valid(player):player.cancel_auto_attack()
@@ -526,12 +556,12 @@ func select_nearest()->void:
 	target_changed.emit()
 
 func mob_at_screen(point:Vector2)->String:
-	if map_id!="bosque":return ""
+	if map_id=="bravamar":return ""
 	var best:=40.0
 	var result:=""
 	for id in mob_states:
 		var m:Dictionary=mob_states[id]
-		if int(m["hp"])<=0:continue
+		if int(m["hp"])<=0 or region_at(float(m["x"]))!=map_id:continue
 		if player.authority.distance_to(Vector2(m["x"],m["z"]))>14:continue
 		var node:Node3D=mob_nodes[id]
 		var p:=node.position+Vector3(0,.65,0)
@@ -582,11 +612,18 @@ func apply_gather(data:Dictionary)->void:
 			mark.modulate=Color("#e8b5a0")
 
 func nearest_resource()->String:
-	if map_id!="bosque" or not is_instance_valid(player):return ""
+	if map_id=="bravamar" or not is_instance_valid(player):return ""
 	var result:=""
 	var best:=2.8
 	for id in resource_states:
 		var r:Dictionary=resource_states[id]
+		if region_at(float(r["x"]))!=map_id:continue
 		var d:float=player.authority.distance_to(Vector2(r["x"],r["z"]))
 		if d<=best:best=d;result=id
 	return result
+
+
+func region_at(x:float)->String:
+	if x<float(region_geometry["boundary_x"]):return "bosque"
+	if x>float(region_geometry["rust_boundary_x"]):return "ferrugem"
+	return "bravamar"

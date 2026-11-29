@@ -2,7 +2,7 @@ import json,pathlib,collections
 root=pathlib.Path(__file__).resolve().parents[1]
 w=root/'client/world';data=(w/'resources.json').read_bytes()
 assert data==(root/'server/internal/world/resources.json').read_bytes()
-nodes=json.loads(data);layout=json.loads((w/'forest.json').read_text());offset=json.loads((w/'regions.json').read_text())['forest_offset']
+nodes=[n for n in json.loads(data) if not n['id'].startswith('rust_')];layout=json.loads((w/'forest.json').read_text());offset=json.loads((w/'regions.json').read_text())['forest_offset']
 p={x['id']:x for x in layout['placements'] if x['kind']=='resource'}
 assert len(nodes)==len(p)==38 and len({n['id'] for n in nodes})==38
 assert collections.Counter(n['item'] for n in nodes)=={'pine_log':12,'copper_ore':8,'dew_herb':12,'wild_mushroom':6}

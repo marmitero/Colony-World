@@ -1,6 +1,9 @@
 package auth
 
-import "math/rand/v2"
+import (
+	"math"
+	"math/rand/v2"
+)
 
 type Profession struct {
 	Level int `json:"level"`
@@ -28,7 +31,11 @@ func (c Character) CanAdd(id string) bool {
 	}
 	return false
 }
-func (c Character) HasGatherTool(slot string) bool {
+func (c Character) HasGatherTool(slot string) bool { return c.HasGatherTier(slot, 1) }
+func (c Character) HasGatherTier(slot string, tier int) bool {
+	if c.Collector().Level < max(1, 10*(tier-1)) {
+		return false
+	}
 	if slot == "hand" {
 		return true
 	}
@@ -42,7 +49,7 @@ func (c Character) HasGatherTool(slot string) bool {
 		return false
 	}
 	i, ok := ItemByID(id)
-	return ok && i.Slot == slot && i.Tier >= 1 && c.Quantity(id) > 0 && c.Meets(i)
+	return ok && i.Slot == slot && i.Tier >= tier && c.Quantity(id) > 0 && c.Meets(i)
 }
 
 type GatherResult struct {
@@ -54,7 +61,8 @@ func (s *Service) AwardGather(token, id, item, tool string, continuous bool) (Ga
 	result := GatherResult{}
 	c, e := s.mutateProgress(token, id, func(c *Character, _ *Progression) error {
 		// Caller picks item/tool from authoritative node definitions, never client values.
-		if !c.HasGatherTool(tool) || !c.CanAdd(item) {
+		def, ok := ItemByID(item)
+		if !ok || !c.HasGatherTier(tool, def.Tier) || !c.CanAdd(item) {
 			return ErrInventory
 		}
 		n := 1 + rand.IntN(2)
@@ -63,10 +71,11 @@ func (s *Service) AwardGather(token, id, item, tool string, continuous bool) (Ga
 			return ErrInventory
 		}
 		p := c.Collector()
-		xp := 8
+		xp := 8 * def.Tier
 		if continuous {
-			xp = 6
+			xp = 6 * def.Tier
 		}
+		xp = int(math.Round(float64(xp) * math.Max(.1, 1-.22*float64(max(0, 1+p.Level/10-def.Tier)))))
 		if p.Level >= 50 {
 			xp = 0
 		}
@@ -95,4 +104,19 @@ func validGatherer(c *Character) bool {
 		return p.XP == 0
 	}
 	return p.XP < XPRequired(p.Level)
+}
+
+func (c Character) GatherPower(slot string) float64 {
+	e := c.Equipped()
+	id := ""
+	if slot == "axe" {
+		id = e.Axe
+	} else if slot == "pickaxe" {
+		id = e.Pickaxe
+	}
+	i, ok := ItemByID(id)
+	if ok && i.Tier >= 2 {
+		return 1.1
+	}
+	return 1
 }

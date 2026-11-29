@@ -15,12 +15,18 @@ var collisionData []byte
 //go:embed forest_collision.json
 var forestData []byte
 
+//go:embed rust_collision.json
+var rustData []byte
+
 //go:embed regions.json
 var regionData []byte
 
 type Regions struct {
-	ForestOffset [2]float64 `json:"forest_offset"`
-	BoundaryX    float64    `json:"boundary_x"`
+	ForestOffset  [2]float64 `json:"forest_offset"`
+	RustOffset    [2]float64 `json:"rust_offset"`
+	RustBoundaryX float64    `json:"rust_boundary_x"`
+	FuturePVX     float64    `json:"future_pvp_x"`
+	BoundaryX     float64    `json:"boundary_x"`
 }
 
 type Box struct {
@@ -65,6 +71,7 @@ type Service struct {
 	mu      sync.Mutex
 	geom    Geometry
 	forest  Geometry
+	rust    Geometry
 	regions Regions
 	states  map[string]entry
 	now     func() time.Time
@@ -81,11 +88,15 @@ func New() *Service {
 	if e := json.Unmarshal(forestData, &forest); e != nil {
 		panic(e)
 	}
+	var rust Geometry
+	if e := json.Unmarshal(rustData, &rust); e != nil {
+		panic(e)
+	}
 	var regions Regions
 	if e := json.Unmarshal(regionData, &regions); e != nil {
 		panic(e)
 	}
-	return &Service{geom: g, forest: forest, regions: regions, states: map[string]entry{}, now: time.Now}
+	return &Service{geom: g, forest: forest, rust: rust, regions: regions, states: map[string]entry{}, now: time.Now}
 }
 func (s *Service) initial(id string) entry {
 	return entry{Position: Position{Map: "bravamar", X: s.geom.Spawn[0], Z: s.geom.Spawn[1], Zone: "safe", CharacterID: id}, last: s.now()}
@@ -140,6 +151,9 @@ func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position,
 	}
 	v.Map = s.Region(v.X, v.Z)
 	v.Zone = "safe"
+	if v.Map == "ferrugem" && v.X >= s.regions.FuturePVX {
+		v.Zone = "pvp_future"
+	}
 	if v.Map == "bravamar" && math.Hypot(v.X-s.geom.Arena.Center[0], v.Z-s.geom.Arena.Center[1]) <= s.geom.Arena.Radius {
 		v.Zone = "arena_future"
 	}
@@ -183,11 +197,17 @@ func (s *Service) Region(x, z float64) string {
 	if x < s.regions.BoundaryX {
 		return "bosque"
 	}
+	if x > s.regions.RustBoundaryX {
+		return "ferrugem"
+	}
 	return "bravamar"
 }
 func (s *Service) Walkable(x, z float64) bool {
 	if s.Region(x, z) == "bosque" {
 		return s.forest.Walkable(x-s.regions.ForestOffset[0], z-s.regions.ForestOffset[1])
+	}
+	if s.Region(x, z) == "ferrugem" {
+		return s.rust.Walkable(x-s.regions.RustOffset[0], z-s.regions.RustOffset[1])
 	}
 	return s.geom.Walkable(x, z)
 }

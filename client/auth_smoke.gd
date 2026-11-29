@@ -10,7 +10,7 @@ func wait_for_idle(app: Node) -> bool:
 	return false
 
 func fail(message: String) -> void:
-	push_error("P10_SMOKE_FAIL "+message)
+	push_error("P11_SMOKE_FAIL "+message)
 	quit(1)
 
 func run() -> void:
@@ -71,7 +71,7 @@ func run() -> void:
 	app.set_camera_preference(0)
 	if not is_instance_valid(world) or world.village.anchors.size()!=12 or world.village.layout["exits"].size()!=2:
 		fail("world anchors and exits");return
-	if world.village.instances!=776 or world.village.instances!=world.village.layout["placements"].size() or world.village.collision_count!=270:
+	if world.village.instances!=929 or world.village.instances!=world.village.layout["placements"].size() or world.village.collision_count!=395:
 		fail("world instances");return
 	await process_frame
 	await process_frame
@@ -359,6 +359,30 @@ func run() -> void:
 	if world.village.gathering["active"]!="" or int(world.village.resource_states["resource_023"]["charges"])!=4 or int(world.village.combat["level"])!=2:
 		fail("gather cancellation/accounting");return
 	print("CW_P10_GATHER_OK")
+	# Cross all three regions using actual shared movement, no scene replacement.
+	for waypoint in [Vector2(-18,-2),Vector2(20,-3),Vector2(56,-4)]:
+		for i in range(200):
+			if player.authority.distance_to(waypoint)<.55:break
+			player.test_direction=(waypoint-player.authority).normalized()
+			await create_timer(.1).timeout
+		player.test_direction=Vector2.ZERO
+		if player.authority.distance_to(waypoint)>1.2:fail("east route "+str(player.authority));return
+		if app.world_preview!=original_world or world.village.camera!=original_camera or world.village.player!=original_player:fail("east scene changed");return
+	if world.village.map_id!="ferrugem" or not world.region_title.text.begins_with("DESFILADEIRO") or player.zone!="safe" or world.village.mob_states.size()!=38 or world.village.resource_states.size()!=62:
+		fail("east region");return
+	for mode in [1,2,0]:
+		world.village.set_camera_mode(mode)
+		await process_frame
+		if not original_camera.is_current():fail("east camera");return
+	# return across the same seamless border
+	for i in range(70):
+		if player.authority.x<46:break
+		player.test_direction=Vector2(-1,0)
+		await create_timer(.12).timeout
+	player.test_direction=Vector2.ZERO
+	if world.village.map_id!="bravamar":fail("east return");return
+	print("CW_P11_RUST_WORLD_OK")
+
 
 	print("CW_P07_CONTINUOUS_WORLD_OK")
 	world.village.toggle_markers()
@@ -376,7 +400,7 @@ func run() -> void:
 	app.logout()
 	if not await wait_for_idle(app) or app.session_token!="" or not app.auth_form.visible:
 		fail("logout");return
-	print("CW_P10_UI_GATHER_OK")
+	print("CW_P11_UI_WORLD_OK")
 	app.sound.stop()
 	app.ambience.stop()
 	app.click_sound.stop()

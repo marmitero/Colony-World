@@ -3,6 +3,7 @@ const AvatarVisual=preload("res://avatar_visual.gd")
 var visual:Node3D
 var geo:Dictionary
 var forest_geo:Dictionary
+var rust_geo:Dictionary
 var regions:Dictionary
 var token:String
 var character:Dictionary
@@ -54,6 +55,7 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	token=session
 	geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
 	forest_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
+	rust_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/rust_collision.json"))
 	regions=JSON.parse_string(FileAccess.get_file_as_string("res://world/regions.json"))
 	collision_layer=2
 	collision_mask=1
@@ -105,6 +107,9 @@ func walkable(p:Vector2)->bool:
 	if p.x<float(regions["boundary_x"]):
 		var o:Array=regions["forest_offset"]
 		return local_walkable(p-Vector2(o[0],o[1]),forest_geo)
+	if p.x>float(regions["rust_boundary_x"]):
+		var o:Array=regions["rust_offset"]
+		return local_walkable(p-Vector2(o[0],o[1]),rust_geo)
 	return local_walkable(p,geo)
 
 func local_walkable(p:Vector2,g:Dictionary)->bool:
@@ -306,7 +311,7 @@ func apply_combat(data:Dictionary)->void:
 
 func start_auto_attack(id:String,kind:String="basic")->void:
 	cancel_gather()
-	if dead or interaction_locked or world.map_id!="bosque" or not world.mob_states.has(id):return
+	if dead or interaction_locked or world.map_id=="bravamar" or not world.mob_states.has(id):return
 	var mob:Dictionary=world.mob_states[id]
 	if int(mob["hp"])<=0:return
 	if auto_target!=id:
@@ -371,14 +376,14 @@ func route_to(a:Vector2,b:Vector2)->PackedVector2Array:
 	return PackedVector2Array()
 
 func auto_step()->Vector2:
-	if dead or interaction_locked or world.map_id!="bosque" or world.inventory.get("equipment",{}).get("weapon","")=="" or auto_target!=world.selected_mob or not world.mob_states.has(auto_target):
+	if dead or interaction_locked or world.map_id=="bravamar" or world.inventory.get("equipment",{}).get("weapon","")=="" or auto_target!=world.selected_mob or not world.mob_states.has(auto_target):
 		cancel_auto_attack()
 		return Vector2.ZERO
 	var mob:Dictionary=world.mob_states[auto_target]
 	var destination:=Vector2(mob["x"],mob["z"])
 	var pos:=Vector2(position.x,position.z)
 	var gap:=destination-authority
-	if int(mob["hp"])<=0 or gap.length()>22:
+	if int(mob["hp"])<=0 or world.region_at(float(mob["x"]))!=world.map_id or gap.length()>22:
 		cancel_auto_attack()
 		return Vector2.ZERO
 	var in_range:=gap.length()<=2.05 and pos.distance_to(destination)<=2.1 and route_clear(authority,destination)
@@ -422,7 +427,7 @@ func hide_weapons()->void:
 func show_equipped_weapon()->void:
 	hide_weapons()
 	var id:String=world.inventory.get("equipment",{}).get("weapon","")
-	if id=="weapon_iron_sword" and is_instance_valid(iron_weapon):iron_weapon.show()
+	if id in ["weapon_iron_sword","weapon_steel_sword"] and is_instance_valid(iron_weapon):iron_weapon.show()
 	elif id=="weapon_wood_sword" and is_instance_valid(weapon):weapon.show()
 
 

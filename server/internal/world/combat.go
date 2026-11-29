@@ -111,10 +111,10 @@ func NewCombat(m *Service) *Combat {
 func mobHP(s Spawn) int {
 	n := float64(s.Level)
 	factor := 1.0
-	if s.Species == "bee" {
+	if s.Species == "bee" || s.Species == "cave_bat" {
 		factor = .65
 	}
-	if s.Species == "pig" {
+	if s.Species == "pig" || s.Species == "stone_cyclops" {
 		factor = 1.5
 	}
 	return int(math.Round((120 + 25*n + 1.7*n*n) * factor))
@@ -183,10 +183,11 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 			continue
 		}
 		d := distance(m.X, m.Z, pos.X, pos.Z)
-		if !m.returning && pos.Map == "bosque" && (m.Species == "slime" || m.Species == "bee") && d < 4.2 && c.clear(m.X, m.Z, pos.X, pos.Z) {
+		homeRegion := c.movement.Region(m.homeX, m.homeZ)
+		if !m.returning && pos.Map == homeRegion && (m.Species == "slime" || m.Species == "bee" || m.Species == "rust_raider" || m.Species == "cave_bat" || m.Species == "rock_crab" || m.Species == "stone_cyclops") && d < 4.2 && c.clear(m.X, m.Z, pos.X, pos.Z) {
 			m.aggro = true
 		}
-		if m.aggro && (pos.Map != "bosque" || distance(m.homeX, m.homeZ, pos.X, pos.Z) > 12) {
+		if m.aggro && (pos.Map != homeRegion || distance(m.homeX, m.homeZ, pos.X, pos.Z) > 12) {
 			m.aggro = false
 			m.returning = true
 			m.patrolling = false
@@ -209,11 +210,11 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 				if m.Species == "slime" {
 					cd = 1467 * time.Millisecond
 				}
-				if m.Species == "bee" {
+				if m.Species == "bee" || m.Species == "cave_bat" {
 					raw *= .8
 					cd = 1650 * time.Millisecond
 				}
-				if m.Species == "pig" {
+				if m.Species == "pig" || m.Species == "stone_cyclops" {
 					raw *= .85
 				}
 				hit := damage(raw, ch.Defense(), m.Level, false)
@@ -277,7 +278,7 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, stri
 	pos := c.movement.State(ch.ID)
 	e := c.tick(ch, pos)
 	now := c.now()
-	if e.hp <= 0 || pos.Map != "bosque" || now.Before(e.nextAttack) {
+	if e.hp <= 0 || pos.Map == "bravamar" || now.Before(e.nextAttack) {
 		return c.view(ch, pos, e), ErrCombat
 	}
 	coef := 1.0
@@ -296,7 +297,7 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, stri
 		if m.ID != id {
 			continue
 		}
-		if m.HP <= 0 || distance(pos.X, pos.Z, m.X, m.Z) > 2.1 || !c.clear(pos.X, pos.Z, m.X, m.Z) {
+		if c.movement.Region(m.homeX, m.homeZ) != pos.Map || m.HP <= 0 || distance(pos.X, pos.Z, m.X, m.Z) > 2.1 || !c.clear(pos.X, pos.Z, m.X, m.Z) {
 			return c.view(ch, pos, e), ErrCombat
 		}
 		if _, ok := ch.Weapon(); !ok {
@@ -382,7 +383,7 @@ func (c *Combat) stepMob(m *Mob, x, z, step, stop float64) bool {
 	for _, offset := range []float64{0, .45, -.45, .9, -.9, 1.35, -1.35} {
 		a := heading + offset
 		nx, nz := m.X+math.Sin(a)*step, m.Z+math.Cos(a)*step
-		if c.movement.Region(nx, nz) == "bosque" && c.movement.Walkable(nx, nz) && distance(nx, nz, m.homeX, m.homeZ) <= 13 {
+		if c.movement.Region(nx, nz) == c.movement.Region(m.homeX, m.homeZ) && c.movement.Walkable(nx, nz) && distance(nx, nz, m.homeX, m.homeZ) <= 13 {
 			m.X = nx
 			m.Z = nz
 			m.Heading = a
@@ -398,14 +399,14 @@ func (c *Combat) patrol(m *Mob, now time.Time, dt float64) {
 			return
 		}
 		radius := 3.0
-		if m.Species == "deer" || m.Species == "bee" {
+		if m.Species == "deer" || m.Species == "bee" || m.Species == "cave_bat" {
 			radius = 4
 		}
 		for i := 0; i < 10; i++ {
 			angle := rand.Float64() * 2 * math.Pi
 			r := 1.5 + rand.Float64()*(radius-1.5)
 			x, z := m.homeX+math.Sin(angle)*r, m.homeZ+math.Cos(angle)*r
-			if c.movement.Region(x, z) == "bosque" && c.movement.Walkable(x, z) && c.clear(m.X, m.Z, x, z) {
+			if c.movement.Region(x, z) == c.movement.Region(m.homeX, m.homeZ) && c.movement.Walkable(x, z) && c.clear(m.X, m.Z, x, z) {
 				m.patrolX = x
 				m.patrolZ = z
 				m.patrolling = true
@@ -427,7 +428,7 @@ func (c *Combat) patrol(m *Mob, now time.Time, dt float64) {
 	if m.Species == "deer" {
 		speed = 1.2
 	}
-	if m.Species == "bee" {
+	if m.Species == "bee" || m.Species == "cave_bat" {
 		speed = 1.35
 	}
 	m.State = "patrol"

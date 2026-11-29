@@ -60,3 +60,37 @@ func TestContinuousWorld(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestRustSeam(t *testing.T) {
+	s := New()
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	v := s.initial("east")
+	v.X = 45
+	v.Z = -3
+	s.states["east"] = v
+	var p Position
+	for i := 0; i < 30; i++ {
+		now = now.Add(100 * time.Millisecond)
+		var e error
+		p, e = s.Move("east", Input{DX: 1})
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	if p.Map != "ferrugem" || p.X < 55 || p.Zone != "safe" {
+		t.Fatal(p)
+	}
+	v = s.initial("frontier")
+	v.X = 123
+	v.Z = -3
+	s.states["frontier"] = v
+	now = now.Add(100 * time.Millisecond)
+	p, e := s.Move("frontier", Input{})
+	if e != nil || p.Zone != "pvp_future" {
+		t.Fatal(p, e)
+	}
+	if s.Walkable(145, -3) {
+		t.Fatal("east boundary")
+	}
+}

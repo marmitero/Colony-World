@@ -116,7 +116,7 @@ func (g *Gather) Stop(id, notice string) {
 	g.events[id] = ev
 }
 func (g *Gather) valid(ch auth.Character, pos Position, n *resourceNode, dead bool) bool {
-	if dead || pos.Map != "bosque" || math.Hypot(pos.X-n.X, pos.Z-n.Z) > GatherRange || !ch.HasGatherTool(n.Tool) || !ch.CanAdd(n.Item) || n.Charges <= 0 {
+	if dead || pos.Map == "bravamar" || g.movement.Region(n.X, n.Z) != pos.Map || math.Hypot(pos.X-n.X, pos.Z-n.Z) > GatherRange || !ch.HasGatherTier(n.Tool, n.Tier) || !ch.CanAdd(n.Item) || n.Charges <= 0 {
 		return false
 	}
 	// Resource center is solid for trees/rocks: validate path only up to its approach radius.
@@ -140,7 +140,7 @@ func (g *Gather) Start(ch auth.Character, pos Position, cv CombatView, token, id
 	}
 	now := g.now()
 	n.owner = ch.ID
-	g.sessions[ch.ID] = gatherSession{node: id, token: token, continuous: continuous, started: now, last: now, next: now.Add(time.Duration(n.IntervalMS) * time.Millisecond), hurt: cv.HurtEvent}
+	g.sessions[ch.ID] = gatherSession{node: id, token: token, continuous: continuous, started: now, last: now, next: now.Add(time.Duration(math.Round(float64(n.IntervalMS)/ch.GatherPower(n.Tool))) * time.Millisecond), hurt: cv.HurtEvent}
 	ev := g.events[ch.ID]
 	ev.notice = ""
 	g.events[ch.ID] = ev
@@ -185,7 +185,7 @@ func (g *Gather) Step(ch auth.Character, pos Position, cv CombatView, token stri
 	} else if !ch.CanAdd(n.Item) {
 		g.Stop(ch.ID, "Bolsa cheia.")
 	} else {
-		s.next = now.Add(time.Duration(n.IntervalMS) * time.Millisecond)
+		s.next = now.Add(time.Duration(math.Round(float64(n.IntervalMS)/ch.GatherPower(n.Tool))) * time.Millisecond)
 		g.sessions[ch.ID] = s
 	}
 	return ch, nil

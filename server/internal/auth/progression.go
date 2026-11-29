@@ -63,9 +63,13 @@ func (c Character) CritChance() float64 {
 	return math.Min(.25, .05+.0012*float64(c.Progress().Attributes.Agility-10))
 }
 func (c Character) KillXP(mobLevel int) int {
-	tier := 1 + (c.Level-1)/10
-	factor := math.Max(.1, 1-.22*float64(tier-1)) * math.Max(.1, 1-.08*float64(max(0, c.Level-mobLevel)))
-	return max(1, int(math.Round(24*factor)))
+	tier := max(1, 1+c.Level/10)
+	mobTier := 1
+	if mobLevel >= 10 {
+		mobTier = 2
+	}
+	factor := math.Max(.1, 1-.22*float64(max(0, tier-mobTier))) * math.Max(.1, 1-.08*float64(max(0, c.Level-mobLevel)))
+	return max(1, int(math.Round(24*float64(mobTier)*factor)))
 }
 
 // Mutations are atomic with roster writes; only the server can award XP.

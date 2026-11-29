@@ -260,6 +260,18 @@ func (s *Service) AwardKillLoot(token, id string, level int, species string) (Ki
 		case "bee":
 			main = "honey"
 			extra = "wax"
+		case "rust_raider":
+			main = "rust_scrap"
+			extra = "bone"
+		case "cave_bat":
+			main = "bat_wing"
+			extra = "bone"
+		case "rock_crab":
+			main = "rock_shell"
+			extra = "rust_stone"
+		case "stone_cyclops":
+			main = "stone_core"
+			extra = "iron_ore"
 		default:
 			return ErrInventory
 		}

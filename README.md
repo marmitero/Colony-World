@@ -38,7 +38,7 @@ P0 iniciada após aprovação da P00.
 1. Baixe e extraia o repositório.
 2. Instale **Go 1.24+** uma vez e disponibilize **Godot 4.7.2** (executável na raiz, em tools/godot/GODOT_EXE.exe, no PATH ou variável GODOT_EXE).
 3. Dê duplo clique em `jogar.bat`. Ele compila e inicia o servidor local, importa o projeto Godot, abre o cliente e encerra apenas o servidor que iniciou ao fechar.
-4. Na P0.10, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
+4. Na P0.11, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
 
 Não há downloads automáticos, scripts de instalação nem credenciais versionadas.
 
@@ -92,4 +92,9 @@ A atualização de P0.9 elimina overrides de materiais do avatar e mantém varia
 
 
 ## P0.10 — Coleta
-38 nós no Bosque do Orvalho (pinho, cobre, erva e cogumelo). Aproxime-se a 2,8m: T coleta uma carga; G inicia/para coleta contínua, Esc ou movimento cancela. Ferramentas equipadas pela bolsa B; até 6 cargas por nó, 6s por carga, 120s de respawn. Coletor evolui independentemente do Caçador; materiais e XP persistem. [Relatório e testes](docs/p0/P0.10.md). Entregue para aprovação.
+38 nós no Bosque do Orvalho (pinho, cobre, erva e cogumelo). Aproxime-se a 2,8m: T coleta uma carga; G inicia/para coleta contínua, Esc ou movimento cancela. Ferramentas equipadas pela bolsa B; até 6 cargas por nó, 6s por carga, 120s de respawn. Coletor evolui independentemente do Caçador; materiais e XP persistem. [Relatório e testes](docs/p0/P0.10.md). Aprovada pelo usuário em 28/11/2026.
+
+
+## P0.11 — Desfiladeiro Ferrugem
+
+Segunda saída de Bravamar, a leste: região contínua recomendada para níveis 10–15, com mina, paredões, quatro novas espécies de inimigos e 24 nós T2. Picareta de ferro na loja de Tovan; Coletor nível 10 para extrair ferro, pedra ferrugem e sal-gema. Setor remoto sinalizado para PvP futuro, sem PvP funcional nesta etapa. [Relatório, balanceamento e roteiro](docs/p0/P0.11.md). Entregue para aprovação.

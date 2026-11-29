@@ -12,3 +12,6 @@ Iron sword GLB SHA256 c0bc5f80015eec99dd3dde63a90762a3396c694b925ea93e301f8c7f3b
 
 ## P0.10
 Atlas ampliado para 640×512, 19 células, uma vazia. Quatro novas artes renderizadas dos modelos de coleta. Ver gather_assets/PROVENANCE.md. SHA256 atual fb941c3d5533f001ddcf47e7deb8b5598ea2ad8eec6dee5705264f17bec62d9b
+
+## P0.11
+Atlas ampliado para 640×768 (28 itens). Nove novos ícones a partir dos GLBs homologados e derivados; asa, carapaça, núcleo e sucata usam representações provisórias de morcego, caranguejo, pedra e ferro. SHA256 892020a9a33db18e8b317c422ef10dbfcf2647e8434474cb049917148347fd4e

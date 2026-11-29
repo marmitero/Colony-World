@@ -11,7 +11,7 @@ func TestGatherLifecycle(t *testing.T) {
 	g := NewGather(m)
 	now := time.Now()
 	g.now = func() time.Time { return now }
-	if len(g.nodes) != 38 {
+	if len(g.nodes) != 62 {
 		t.Fatal(len(g.nodes))
 	}
 	n := g.byID["resource_023"]

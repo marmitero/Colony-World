@@ -1,0 +1,520 @@
+[
+  {
+    "id": "rust_raider",
+    "pack": "Q19",
+    "stem": "Demon",
+    "height": 1.65,
+    "category": "ferrugem",
+    "format": "fbx",
+    "source_member": "Cute Animated Monsters - Aug 2020/FBX/Demon.fbx",
+    "source_size_m": [
+      1.9781,
+      1.417,
+      1.6381
+    ],
+    "scale": 1.007265,
+    "mesh_count": 1,
+    "triangles": 1640,
+    "rig_count": 1,
+    "actions": [
+      {
+        "name": "MonsterArmature|MonsterArmature|Bite_Front",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Bite_InPlace",
+        "frames": [
+          1.0,
+          17.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Dance",
+        "frames": [
+          1.0,
+          21.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Death",
+        "frames": [
+          1.0,
+          12.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|HitRecieve",
+        "frames": [
+          1.0,
+          10.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Idle",
+        "frames": [
+          1.0,
+          61.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Jump",
+        "frames": [
+          1.0,
+          14.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|No",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Walk",
+        "frames": [
+          1.0,
+          14.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Yes",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      }
+    ],
+    "textures": [
+      {
+        "name": "Demon_Texture.png",
+        "resolved": true,
+        "size": [
+          512,
+          512
+        ]
+      }
+    ],
+    "output_bytes": 378496,
+    "sha256": "3d0cd1b6f8d5ba5ac1c092dcf91d672efc460e686ba427587ca1985d866e8835",
+    "exported_clips": [
+      "Bite_Front",
+      "Bite_InPlace",
+      "Dance",
+      "Death",
+      "HitRecieve",
+      "Idle",
+      "Jump",
+      "No",
+      "Walk",
+      "Yes"
+    ]
+  },
+  {
+    "id": "rock_crab",
+    "pack": "Q19",
+    "stem": "Crab",
+    "height": 0.75,
+    "category": "ferrugem",
+    "format": "fbx",
+    "source_member": "Cute Animated Monsters - Aug 2020/FBX/Crab.fbx",
+    "source_size_m": [
+      2.5668,
+      1.417,
+      1.5771
+    ],
+    "scale": 0.475554,
+    "mesh_count": 1,
+    "triangles": 1820,
+    "rig_count": 1,
+    "actions": [
+      {
+        "name": "MonsterArmature|MonsterArmature|Bite_Front",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Bite_InPlace",
+        "frames": [
+          1.0,
+          17.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Dance",
+        "frames": [
+          1.0,
+          21.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Death",
+        "frames": [
+          1.0,
+          12.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|HitRecieve",
+        "frames": [
+          1.0,
+          10.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Idle",
+        "frames": [
+          1.0,
+          61.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Jump",
+        "frames": [
+          1.0,
+          14.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|No",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Walk",
+        "frames": [
+          1.0,
+          14.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Yes",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      }
+    ],
+    "textures": [
+      {
+        "name": "Crab_Texture.png",
+        "resolved": true,
+        "size": [
+          512,
+          512
+        ]
+      }
+    ],
+    "output_bytes": 371536,
+    "sha256": "1ae2935fdfe811d66bb4430a98a5ee3da518bd16d518453111b00d51f1b41d69",
+    "exported_clips": [
+      "Bite_Front",
+      "Bite_InPlace",
+      "Dance",
+      "Death",
+      "HitRecieve",
+      "Idle",
+      "Jump",
+      "No",
+      "Walk",
+      "Yes"
+    ]
+  },
+  {
+    "id": "stone_cyclops",
+    "pack": "Q19",
+    "stem": "Cyclops",
+    "height": 2.3,
+    "category": "ferrugem",
+    "format": "fbx",
+    "source_member": "Cute Animated Monsters - Aug 2020/FBX/Cyclops.fbx",
+    "source_size_m": [
+      1.6367,
+      1.4727,
+      1.6777
+    ],
+    "scale": 1.370938,
+    "mesh_count": 1,
+    "triangles": 972,
+    "rig_count": 1,
+    "actions": [
+      {
+        "name": "MonsterArmature|MonsterArmature|Bite_Front",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Bite_InPlace",
+        "frames": [
+          1.0,
+          17.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Dance",
+        "frames": [
+          1.0,
+          21.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Death",
+        "frames": [
+          1.0,
+          12.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|HitRecieve",
+        "frames": [
+          1.0,
+          10.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Idle",
+        "frames": [
+          1.0,
+          61.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Jump",
+        "frames": [
+          1.0,
+          14.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|No",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Walk",
+        "frames": [
+          1.0,
+          14.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Yes",
+        "frames": [
+          1.0,
+          13.0
+        ]
+      }
+    ],
+    "textures": [
+      {
+        "name": "Cyclops_Texture.png",
+        "resolved": true,
+        "size": [
+          512,
+          512
+        ]
+      }
+    ],
+    "output_bytes": 373600,
+    "sha256": "6e6d2bce4ccc9ecdd3c957fdec2d010d2a5f8239cbc1fe299c79d64a5cbef29b",
+    "exported_clips": [
+      "Bite_Front",
+      "Bite_InPlace",
+      "Dance",
+      "Death",
+      "HitRecieve",
+      "Idle",
+      "Jump",
+      "No",
+      "Walk",
+      "Yes"
+    ]
+  },
+  {
+    "id": "cliff_rock",
+    "pack": "Q11",
+    "stem": "Rock_Medium_2",
+    "height": 3.5,
+    "category": "ferrugem",
+    "format": "gltf",
+    "source_member": "glTF/Rock_Medium_2.gltf",
+    "source_size_m": [
+      3.0488,
+      2.4791,
+      1.899
+    ],
+    "scale": 1.8431,
+    "mesh_count": 1,
+    "triangles": 244,
+    "rig_count": 0,
+    "actions": [],
+    "textures": [
+      {
+        "name": "Rocks_Diffuse",
+        "resolved": true,
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    ],
+    "output_bytes": 1111180,
+    "sha256": "5125d4fc456a0029e885693b0ba30613d832c8265cd6a5722e457ecde647fe01",
+    "exported_clips": []
+  },
+  {
+    "id": "boulder",
+    "pack": "Q11",
+    "stem": "Rock_Medium_3",
+    "height": 2.5,
+    "category": "ferrugem",
+    "format": "gltf",
+    "source_member": "glTF/Rock_Medium_3.gltf",
+    "source_size_m": [
+      3.4201,
+      3.4761,
+      2.3163
+    ],
+    "scale": 1.079316,
+    "mesh_count": 1,
+    "triangles": 522,
+    "rig_count": 0,
+    "actions": [],
+    "textures": [
+      {
+        "name": "Rocks_Diffuse",
+        "resolved": true,
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    ],
+    "output_bytes": 1121876,
+    "sha256": "4d081393fde55e5b475f94e5bdbb9c0b74c3ab7de38811fde890cc3ed56f032e",
+    "exported_clips": []
+  },
+  {
+    "id": "dead_tree",
+    "pack": "Q11",
+    "stem": "DeadTree_2",
+    "height": 4,
+    "category": "ferrugem",
+    "format": "gltf",
+    "source_member": "glTF/DeadTree_2.gltf",
+    "source_size_m": [
+      6.7296,
+      6.3785,
+      11.4882
+    ],
+    "scale": 0.348182,
+    "mesh_count": 1,
+    "triangles": 6557,
+    "rig_count": 0,
+    "actions": [],
+    "textures": [
+      {
+        "name": "Bark_DeadTree",
+        "resolved": true,
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      {
+        "name": "Bark_DeadTree_Normal",
+        "resolved": true,
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    ],
+    "output_bytes": 3533300,
+    "sha256": "fb16c441cf8eaf891c9a1e4f946949b72436bf211fa957aea7e5ae1c749d1bce",
+    "exported_clips": []
+  },
+  {
+    "id": "cave_bat",
+    "pack": "Q19",
+    "stem": "Bat",
+    "height": 0.8,
+    "category": "ferrugem",
+    "format": "fbx",
+    "source_member": "Cute Animated Monsters - Aug 2020/FBX/Bat.fbx",
+    "source_size_m": [
+      3.2063,
+      1.417,
+      1.7643
+    ],
+    "scale": 0.453435,
+    "mesh_count": 1,
+    "triangles": 1200,
+    "rig_count": 1,
+    "actions": [
+      {
+        "name": "MonsterArmature|MonsterArmature|Bite_Front",
+        "frames": [
+          1.0,
+          28.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Death",
+        "frames": [
+          1.0,
+          28.0
+        ]
+      },
+      {
+        "name": "MonsterArmature|MonsterArmature|Flying",
+        "frames": [
+          1.0,
+          28.0
+        ]
+      }
+    ],
+    "textures": [
+      {
+        "name": "Bat_Texture.png",
+        "resolved": true,
+        "size": [
+          512,
+          512
+        ]
+      }
+    ],
+    "output_bytes": 289664,
+    "sha256": "5b68abf926cb228f783dadb48e98b81b90c8d2fbc0b053f317f82256762f046a",
+    "exported_clips": [
+      "Bite_Front",
+      "Death",
+      "Flying"
+    ]
+  },
+  {
+    "id": "iron_vein",
+    "source": "P0.10 copper_vein.glb",
+    "pack": "Q11 derivative",
+    "sha256": "8121b95b004b19b0b7bce9d471fea8a9c69b23e493e72a10222f9fe556debf14",
+    "exported_clips": []
+  },
+  {
+    "id": "salt_vein",
+    "source": "P0.10 copper_vein.glb",
+    "pack": "Q11 derivative",
+    "sha256": "e6af4d9c38e8f53f4836eda3669fea5dd6623d2839251e96643beef206feafb3",
+    "exported_clips": []
+  }
+]

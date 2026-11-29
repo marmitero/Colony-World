@@ -289,8 +289,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 
 
 func update_status()->void:
-	region_title.text="BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
-	zone_label.text="Não PvP" if village.map_id=="bosque" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
+	region_title.text="DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
+	zone_label.text="PvP futuro · sem PvP" if village.player.zone=="pvp_future" else "Não PvP" if village.map_id!="bravamar" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
 	update_combat()
 	status.text="" if village.player.online else "Conexão interrompida"
 	status.visible=not village.player.online
@@ -544,11 +544,11 @@ func update_combat()->void:
 		var d:float=village.player.authority.distance_to(Vector2(m["x"],m["z"]))
 		target_text.text="%s · %d/%d HP · %.1fm" % [m["name"],m["hp"],m["max_hp"],d]
 	else:target_text.text=""
-	target_text.visible=village.map_id=="bosque" and village.mob_states.has(id)
-	basic_button.visible=village.map_id=="bosque"
+	target_text.visible=village.map_id!="bravamar" and village.mob_states.has(id)
+	basic_button.visible=village.map_id!="bravamar"
 	cut_button.visible=basic_button.visible
 	attrs_button.text="C · Atrib. +" if int(data["points"])>0 else "C · Atrib."
-	basic_button.disabled=village.map_id!="bosque" or data["dead"] or village.inventory.get("equipment",{}).get("weapon","")=="" or not village.mob_states.has(id)
+	basic_button.disabled=village.map_id=="bravamar" or data["dead"] or village.inventory.get("equipment",{}).get("weapon","")=="" or not village.mob_states.has(id)
 	stop_button.visible=village.player.auto_target!=""
 	if stop_button.visible:target_text.text+=" • "+village.player.auto_status
 	cut_button.disabled=basic_button.disabled or int(data["energy"])<12 or int(data.get("cut_cd_ms",0))>0
@@ -818,7 +818,7 @@ func update_gather_hud()->void:
 	if data.is_empty():return
 	var active:String=data.get("active","")
 	var id:String=active if active!="" else village.nearest_resource()
-	var show:bool=id!="" and not village.dialog_open and village.map_id=="bosque" and not village.player.dead
+	var show:bool=id!="" and not village.dialog_open and village.map_id!="bravamar" and not village.player.dead
 	gather_label.visible=show
 	gather_row.visible=show
 	gather_bar.visible=show and active!=""
@@ -827,10 +827,12 @@ func update_gather_hud()->void:
 		gather_label.text="%s · %d/%d • Coletor Nv. %d (%d/%d XP)" %[r["name"],r["charges"],r["capacity"],data["level"],data["xp"],data["xp_next"]]
 		if active!="":
 			gather_label.text+=" · %.1fs"%(float(data["remaining_ms"])/1000.0)
-			gather_bar.max_value=r["interval_ms"]
-			gather_bar.value=float(r["interval_ms"])-float(data["remaining_ms"])
+			var duration:float=float(r["interval_ms"])/(1.1 if village.inventory.get("equipment",{}).get("pickaxe","")=="tool_iron_pickaxe" and r["tool"]=="pickaxe" else 1.0)
+			gather_bar.max_value=duration
+			gather_bar.value=duration-float(data["remaining_ms"])
 		elif int(r["charges"])==0:gather_label.text+=" · volta em %ds"%ceili(float(r["remaining_ms"])/1000)
 		elif r.get("reserved",false):gather_label.text+=" · ocupado"
+		elif int(r["tier"])>=2:gather_label.text+=" · T2 (Coletor 10)"
 		gather_button.text="G · Parar" if active!="" else "G · Coletar"
 		gather_button.disabled=active=="" and (int(r["charges"])==0 or r.get("reserved",false))
 		single_button.visible=active==""
