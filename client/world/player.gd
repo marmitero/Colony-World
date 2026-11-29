@@ -257,6 +257,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		gather_cancel_pending=false
 		hide_tools()
 	world.apply_combat(data.get("combat",{}))
+	world.apply_peers(data.get("peers",[]))
 	received+=1
 	authority=Vector2(data["x"],data["z"])
 	zone=data.get("zone","safe")

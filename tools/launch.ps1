@@ -31,7 +31,7 @@ function Find-Godot {
 function Get-Health {
     try {
         $h = Invoke-RestMethod -Uri "http://127.0.0.1:3000/healthz" -TimeoutSec 1
-        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P0.11" -and $h.protocol_version -eq 1)
+        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P0.12" -and $h.protocol_version -eq 1)
     } catch { return $false }
 }
 try {
@@ -64,9 +64,9 @@ try {
         if (-not $ready) { throw "Servidor nao respondeu. Verifique build\server.err.log e a porta 3000." }
     }
     Write-Host "Servidor local conectado. Preparando cliente..."
-    $import = Start-Process -FilePath $godot -ArgumentList @("--headless", "--editor", "--import", "--path", ('"{0}"' -f $client)) -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $build "godot-import.out.log") -RedirectStandardError (Join-Path $build "godot-import.err.log")
+    $import = Start-Process -FilePath $godot -ArgumentList @("--headless", "--editor", "--import", "--path", ('"{0}"' -f $client)) -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $build "godot-import.$PID.out.log") -RedirectStandardError (Join-Path $build "godot-import.$PID.err.log")
     if ($import.ExitCode -ne 0) { throw "Falha ao importar o cliente Godot. Confira build\godot-import.err.log." }
-    $game = Start-Process -FilePath $godot -ArgumentList @("--path", ('"{0}"' -f $client), "--log-file", ('"{0}"' -f (Join-Path $build "godot-game.log"))) -Wait -PassThru
+    $game = Start-Process -FilePath $godot -ArgumentList @("--path", ('"{0}"' -f $client), "--log-file", ('"{0}"' -f (Join-Path $build "godot-game.$PID.log"))) -Wait -PassThru
     if ($game.ExitCode -ne 0) { throw "Cliente finalizado com erro: $($game.ExitCode)" }
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red

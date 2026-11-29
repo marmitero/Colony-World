@@ -387,6 +387,7 @@ func run() -> void:
 	print("CW_P07_CONTINUOUS_WORLD_OK")
 	world.village.toggle_markers()
 	app.close_world_preview()
+	if not await wait_for_idle(app):fail("leave timeout");return
 	await process_frame
 	if not screen.visible or app.world_preview!=null or int(screen.slots[2]["level"])!=2:
 		fail("return to selection");return

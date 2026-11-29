@@ -1,6 +1,8 @@
 extends Node3D
 ## P0.5 Bravamar, movement and collision; combat and NPC interaction pending.
 const Player=preload("res://world/player.gd")
+const RemoteAvatar=preload("res://world/remote_avatar.gd")
+var peer_nodes:Dictionary={}
 var player:CharacterBody3D
 var state:Dictionary={}
 var session_token:String=""
@@ -192,6 +194,7 @@ func _ready()->void:
 		player.setup(self,selected,state,session_token)
 		apply_combat(state.get("combat",{}))
 		apply_gather(gathering)
+		apply_peers(state.get("peers",[]))
 		var mark:=Label3D.new()
 		mark.text=String(selected.get("name","Viajante"))
 		mark.font_size=32
@@ -361,6 +364,8 @@ func _process(delta:float)->void:
 			boats[i].position.y=-.12+sin(elapsed*.8+i)*.08
 			boats[i].rotation.z=sin(elapsed*.7+i)*.025
 	if not enabled:return
+	for id in peer_nodes:
+		peer_nodes[id].set_labels(labels_enabled)
 	for id in mob_nodes:
 		var node:Node3D=mob_nodes[id]
 		if mob_states.has(id):
@@ -627,3 +632,24 @@ func region_at(x:float)->String:
 	if x<float(region_geometry["boundary_x"]):return "bosque"
 	if x>float(region_geometry["rust_boundary_x"]):return "ferrugem"
 	return "bravamar"
+
+
+func apply_peers(peers:Array)->void:
+	var seen:Dictionary={}
+	for data in peers:
+		if not data is Dictionary:continue
+		var id:String=data.get("character_id","")
+		if id=="" or id==selected.get("id"):continue
+		seen[id]=true
+		if not peer_nodes.has(id):
+			var remote:=RemoteAvatar.new()
+			add_child(remote)
+			remote.setup(data)
+			peer_nodes[id]=remote
+		else:
+			peer_nodes[id].apply(data)
+		peer_nodes[id].set_labels(labels_enabled)
+	for id in peer_nodes.keys():
+		if not seen.has(id):
+			peer_nodes[id].queue_free()
+			peer_nodes.erase(id)

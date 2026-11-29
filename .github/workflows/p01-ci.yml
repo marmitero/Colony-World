@@ -1,7 +1,7 @@
 name: Colony World foundation checks
 on:
   push:
-    paths: ["server/**", "client/world/**", "tools/launch.ps1", "jogar.bat", "shared/**", "migrations/**", "tests/**", ".github/workflows/p01-ci.yml"]
+    paths: ["server/**", "client/**", "tools/launch.ps1", "jogar.bat", "shared/**", "migrations/**", "tests/**", ".github/workflows/p01-ci.yml"]
   workflow_dispatch:
 permissions:
   contents: read

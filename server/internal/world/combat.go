@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"math/rand/v2"
+	"sort"
 	"time"
 )
 
@@ -35,6 +36,7 @@ type Mob struct {
 	patrolling, returning bool
 	homeX, homeZ          float64
 	aggro                 bool
+	target                string
 	nextAttack, deadAt    time.Time
 }
 type CombatView struct {
@@ -82,11 +84,11 @@ type Snapshot struct {
 	Combat    CombatView    `json:"combat"`
 	Inventory InventoryView `json:"inventory"`
 	Gather    *GatherView   `json:"gather,omitempty"`
+	Peers     []Peer        `json:"peers"`
 }
 type encounter struct {
 	loot                                              []auth.ItemStack
 	lootGold, lootLost, healEvent, heal               int
-	mobs                                              []Mob
 	hp                                                float64
 	maxHP                                             int
 	energy                                            float64
@@ -94,19 +96,22 @@ type encounter struct {
 	attackEvent, hurtEvent, damage, killEvent, reward int
 }
 type Combat struct {
-	movement *Service
-	spawns   []Spawn
-	players  map[string]*encounter
-	now      func() time.Time
+	movement  *Service
+	spawns    []Spawn
+	players   map[string]*encounter
+	now       func() time.Time
+	mobs      []Mob
+	active    map[string]participant
+	lastWorld time.Time
 }
 
-// Calls serialized by transport world mutex; instances deliberately private until P0.12.
+// Calls serialized by transport world mutex; one shared encounter population.
 func NewCombat(m *Service) *Combat {
 	var list []Spawn
 	if e := json.Unmarshal(mobData, &list); e != nil {
 		panic(e)
 	}
-	return &Combat{movement: m, spawns: list, players: map[string]*encounter{}, now: time.Now}
+	return &Combat{movement: m, spawns: list, players: map[string]*encounter{}, active: map[string]participant{}, now: time.Now}
 }
 func mobHP(s Spawn) int {
 	n := float64(s.Level)
@@ -123,9 +128,11 @@ func (c *Combat) get(ch auth.Character) *encounter {
 	e := c.players[ch.ID]
 	if e == nil {
 		e = &encounter{hp: float64(ch.MaxHP()), maxHP: ch.MaxHP(), energy: float64(ch.MaxEnergy()), last: c.now()}
-		for _, s := range c.spawns {
-			hp := mobHP(s)
-			e.mobs = append(e.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z, nextPatrol: c.now().Add(time.Duration(1+rand.IntN(4)) * time.Second)})
+		if c.mobs == nil {
+			for _, s := range c.spawns {
+				hp := mobHP(s)
+				c.mobs = append(c.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z, nextPatrol: c.now().Add(time.Duration(1+rand.IntN(4)) * time.Second)})
+			}
 		}
 		c.players[ch.ID] = e
 	}
@@ -158,15 +165,37 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 	now := c.now()
 	dt := math.Max(0, math.Min(.16, now.Sub(e.last).Seconds()))
 	e.last = now
-	if e.hp <= 0 {
-		return e
+	if e.hp > 0 {
+		e.energy = math.Min(float64(ch.MaxEnergy()), e.energy+12*dt)
+		if now.Sub(e.lastFight) > 8*time.Second {
+			e.hp = math.Min(float64(e.maxHP), e.hp+float64(e.maxHP)*.01*dt)
+		}
 	}
-	e.energy = math.Min(float64(ch.MaxEnergy()), e.energy+12*dt)
-	if now.Sub(e.lastFight) > 8*time.Second {
-		e.hp = math.Min(float64(e.maxHP), e.hp+float64(e.maxHP)*.01*dt)
+	c.touch(ch, pos, false, false)
+	c.advance(now)
+	return e
+}
+func hostile(species string) bool {
+	switch species {
+	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops":
+		return true
 	}
-	for i := range e.mobs {
-		m := &e.mobs[i]
+	return false
+}
+func (c *Combat) advance(now time.Time) {
+	dt := 0.0
+	if !c.lastWorld.IsZero() {
+		dt = math.Max(0, math.Min(.16, now.Sub(c.lastWorld).Seconds()))
+	}
+	c.lastWorld = now
+	c.expire(now)
+	ids := make([]string, 0, len(c.active))
+	for id := range c.active {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for i := range c.mobs {
+		m := &c.mobs[i]
 		if m.HP <= 0 {
 			if now.Sub(m.deadAt) >= time.Duration(30+5*m.Level)*time.Second {
 				m.HP = m.MaxHP
@@ -174,6 +203,7 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 				m.Z = m.homeZ
 				m.State = "idle"
 				m.aggro = false
+				m.target = ""
 				m.returning = false
 				m.patrolling = false
 				m.nextPatrol = now.Add(2 * time.Second)
@@ -182,18 +212,40 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 			}
 			continue
 		}
-		d := distance(m.X, m.Z, pos.X, pos.Z)
 		homeRegion := c.movement.Region(m.homeX, m.homeZ)
-		if !m.returning && pos.Map == homeRegion && (m.Species == "slime" || m.Species == "bee" || m.Species == "rust_raider" || m.Species == "cave_bat" || m.Species == "rock_crab" || m.Species == "stone_cyclops") && d < 4.2 && c.clear(m.X, m.Z, pos.X, pos.Z) {
-			m.aggro = true
+		valid := func(id string) bool {
+			q, ok := c.active[id]
+			return ok && c.players[id].hp > 0 && q.pos.Map == homeRegion && distance(m.homeX, m.homeZ, q.pos.X, q.pos.Z) <= 12
 		}
-		if m.aggro && (pos.Map != homeRegion || distance(m.homeX, m.homeZ, pos.X, pos.Z) > 12) {
+		if m.aggro && !valid(m.target) {
 			m.aggro = false
+			m.target = ""
 			m.returning = true
 			m.patrolling = false
-			m.State = "return"
+		}
+		if !m.aggro && !m.returning && hostile(m.Species) {
+			best := 4.2
+			for _, id := range ids {
+				if !valid(id) {
+					continue
+				}
+				q := c.active[id]
+				d := distance(m.X, m.Z, q.pos.X, q.pos.Z)
+				if d < best && c.clear(m.X, m.Z, q.pos.X, q.pos.Z) {
+					best = d
+					m.target = id
+				}
+			}
+			if m.target != "" {
+				m.aggro = true
+			}
 		}
 		if m.aggro {
+			q := c.active[m.target]
+			pos := q.pos
+			ch := q.ch
+			e := c.players[m.target]
+			d := distance(m.X, m.Z, pos.X, pos.Z)
 			m.returning = false
 			m.patrolling = false
 			if d > .05 {
@@ -226,7 +278,9 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 				m.Event++
 				if e.hp <= 0 {
 					e.deadAt = now
-					break
+					m.aggro = false
+					m.target = ""
+					m.returning = true
 				}
 			} else if m.State != "attack" || now.Sub(m.nextAttack) > -time.Second {
 				m.State = "idle"
@@ -247,16 +301,19 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 		}
 
 	}
-	return e
 }
 func (c *Combat) view(ch auth.Character, pos Position, e *encounter) Snapshot {
 	p := ch.Progress()
+	if q, ok := c.active[ch.ID]; ok {
+		q.ch = ch
+		c.active[ch.ID] = q
+	}
 	now := c.now()
 	respawn := int64(0)
 	if e.hp <= 0 {
 		respawn = max(0, e.deadAt.Add(3*time.Second).Sub(now).Milliseconds())
 	}
-	return Snapshot{pos, CombatView{Level: ch.Level, XP: p.XP, XPNext: auth.XPRequired(ch.Level), Points: p.Points, Attributes: p.Attributes, HP: int(math.Ceil(e.hp)), MaxHP: e.maxHP, Mana: ch.MaxMana(), Energy: int(e.energy), Attack: int(math.Round(ch.SwordPower())), Armor: int(math.Round(ch.Defense())), Crit: ch.CritChance(), Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent, Damage: e.damage, KillEvent: e.killEvent, Reward: e.reward, Mobs: append([]Mob{}, e.mobs...), BasicCD: max(0, e.nextAttack.Sub(now).Milliseconds()), CutCD: max(0, e.nextSkill.Sub(now).Milliseconds()), RespawnMS: respawn, Loot: append([]auth.ItemStack{}, e.loot...), LootGold: e.lootGold, LootLost: e.lootLost, HealEvent: e.healEvent, Heal: e.heal}, InventoryView{Items: append([]auth.ItemStack{}, ch.Inventory...), Equipment: ch.Equipped(), Gold: ch.Gold, Weight: ch.Weight(), MaxWeight: auth.BagGrams, Slots: len(ch.Inventory), MaxSlots: auth.BagSlots, MoveFactor: ch.MoveFactor(), PotionCD: ch.PotionCooldown(now)}, nil}
+	return Snapshot{pos, CombatView{Level: ch.Level, XP: p.XP, XPNext: auth.XPRequired(ch.Level), Points: p.Points, Attributes: p.Attributes, HP: int(math.Ceil(e.hp)), MaxHP: e.maxHP, Mana: ch.MaxMana(), Energy: int(e.energy), Attack: int(math.Round(ch.SwordPower())), Armor: int(math.Round(ch.Defense())), Crit: ch.CritChance(), Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent, Damage: e.damage, KillEvent: e.killEvent, Reward: e.reward, Mobs: append([]Mob{}, c.mobs...), BasicCD: max(0, e.nextAttack.Sub(now).Milliseconds()), CutCD: max(0, e.nextSkill.Sub(now).Milliseconds()), RespawnMS: respawn, Loot: append([]auth.ItemStack{}, e.loot...), LootGold: e.lootGold, LootLost: e.lootLost, HealEvent: e.healEvent, Heal: e.heal}, InventoryView{Items: append([]auth.ItemStack{}, ch.Inventory...), Equipment: ch.Equipped(), Gold: ch.Gold, Weight: ch.Weight(), MaxWeight: auth.BagGrams, Slots: len(ch.Inventory), MaxSlots: auth.BagSlots, MoveFactor: ch.MoveFactor(), PotionCD: ch.PotionCooldown(now)}, nil, c.peers(ch.ID, pos)}
 }
 func (c *Combat) State(ch auth.Character) Snapshot {
 	p := c.movement.State(ch.ID)
@@ -271,6 +328,12 @@ func (c *Combat) Move(ch auth.Character, in Input) (Snapshot, error) {
 	p, err := c.movement.moveWithFactor(ch.ID, in, ch.MoveFactor())
 	if err != nil {
 		return Snapshot{}, err
+	}
+	c.touch(ch, p, in.DX != 0 || in.DZ != 0, in.Run)
+	if in.DX == 0 && in.DZ == 0 {
+		q := c.active[ch.ID]
+		q.motion = "idle"
+		c.active[ch.ID] = q
 	}
 	return c.view(ch, p, e), nil
 }
@@ -292,8 +355,8 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, stri
 	default:
 		return c.view(ch, pos, e), ErrCombat
 	}
-	for i := range e.mobs {
-		m := &e.mobs[i]
+	for i := range c.mobs {
+		m := &c.mobs[i]
 		if m.ID != id {
 			continue
 		}
@@ -324,14 +387,21 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, stri
 			m.deadAt = now
 			m.State = "dead"
 			m.aggro = false
+			m.target = ""
 		} else {
 			m.HP -= hit
 			m.aggro = true
+			m.target = ch.ID
+			m.returning = false
 			m.State = "hit"
 		}
 		m.Event++
 		m.Hit = hit
 		e.attackEvent++
+		q := c.active[ch.ID]
+		q.heading = math.Atan2(m.X-pos.X, m.Z-pos.Z)
+		q.motion = "idle"
+		c.active[ch.ID] = q
 		e.lastFight = now
 		e.nextAttack = now.Add(900 * time.Millisecond)
 		if kind == "cut" {
@@ -356,19 +426,7 @@ func (c *Combat) Respawn(ch auth.Character) (Snapshot, error) {
 	e.lastFight = time.Time{}
 	e.nextAttack = now
 	e.nextSkill = now
-	for i := range e.mobs {
-		m := &e.mobs[i]
-		if m.HP > 0 {
-			m.X = m.homeX
-			m.Z = m.homeZ
-			m.HP = m.MaxHP
-			m.State = "idle"
-			m.aggro = false
-			m.returning = false
-			m.patrolling = false
-			m.nextPatrol = now.Add(2 * time.Second)
-		}
-	}
+	c.touch(ch, p, false, false)
 	return c.view(ch, p, e), nil
 }
 

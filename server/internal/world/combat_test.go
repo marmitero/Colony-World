@@ -22,7 +22,7 @@ func TestCombatLifecycle(t *testing.T) {
 		t.Fatal("city attack", e)
 	}
 	e := c.get(ch)
-	mob := &e.mobs[0]
+	mob := &c.mobs[0]
 	p := m.initial(ch.ID)
 	p.Map = "bosque"
 	p.X = mob.X + 1.6
@@ -58,10 +58,10 @@ func TestCombatLifecycle(t *testing.T) {
 	if mob.HP != mob.MaxHP {
 		t.Fatal("respawn")
 	}
-	// Different character gets a fresh instance.
+	// Different character sees the same respawned monster.
 	other := auth.Character{ID: "b", Level: 1}
 	if c.State(other).Combat.Mobs[0].HP != mob.MaxHP {
-		t.Fatal("instance isolation")
+		t.Fatal("shared respawn")
 	}
 	e.hp = 0
 	e.deadAt = now
@@ -89,15 +89,15 @@ func TestPatrolAndSlimeTiming(t *testing.T) {
 	c.now = m.now
 	ch := auth.Character{ID: "patrol", Level: 1}
 	e := c.get(ch)
-	for i := range e.mobs {
-		mob := &e.mobs[i]
+	for i := range c.mobs {
+		mob := &c.mobs[i]
 		mob.nextPatrol = now
 	}
 	moved := map[string]bool{}
 	for i := 0; i < 100; i++ {
 		now = now.Add(100 * time.Millisecond)
 		c.State(ch)
-		for _, mob := range e.mobs {
+		for _, mob := range c.mobs {
 			if !m.Walkable(mob.X, mob.Z) || distance(mob.homeX, mob.homeZ, mob.X, mob.Z) > 4.5 {
 				t.Fatal("patrol invalid", mob)
 			}
@@ -109,8 +109,8 @@ func TestPatrolAndSlimeTiming(t *testing.T) {
 	if len(moved) != 8 {
 		t.Fatal("species not roaming", moved)
 	}
-	e.mobs = e.mobs[:1]
-	mob := &e.mobs[0]
+	c.mobs = c.mobs[:1]
+	mob := &c.mobs[0]
 	mob.X = mob.homeX
 	mob.Z = mob.homeZ
 	mob.nextAttack = time.Time{}

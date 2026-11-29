@@ -12,7 +12,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P0.11"
+const Phase = "P0.12"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -46,7 +46,7 @@ func NewHandler(s *auth.Service) http.Handler {
 		write(w, 200, Health{"colony-world", "ok", Phase, ProtocolVersion, "local_file"})
 	})
 	mux.HandleFunc("GET /v1/hello", func(w http.ResponseWriter, r *http.Request) {
-		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "gathering", "gameplay": true})
+		write(w, 200, map[string]any{"service": "colony-world", "phase": Phase, "protocol_version": ProtocolVersion, "world": "Bravamar", "mode": "multiplayer", "gameplay": true})
 	})
 	mux.HandleFunc("POST /v1/auth/register", func(w http.ResponseWriter, r *http.Request) {
 		var c credentials
@@ -85,6 +85,7 @@ func NewHandler(s *auth.Service) http.Handler {
 		defer worldMu.Unlock()
 		if c, err := s.Selected(bearer(r)); err == nil {
 			gather.Stop(c.ID, "Sessão encerrada.")
+			combat.Leave(c.ID)
 		}
 		s.Logout(bearer(r))
 		w.WriteHeader(204)
@@ -115,6 +116,7 @@ func NewHandler(s *auth.Service) http.Handler {
 			defer worldMu.Unlock()
 			if c, err := s.Selected(bearer(r)); err == nil {
 				gather.Stop(c.ID, "Sessão encerrada.")
+				combat.Leave(c.ID)
 			}
 			roster, e := s.ChangeCharacter(bearer(r), r.PathValue("id"), action)
 			if e != nil {
@@ -135,6 +137,18 @@ func NewHandler(s *auth.Service) http.Handler {
 			return
 		}
 		write(w, 200, roster)
+	})
+	mux.HandleFunc("POST /v1/world/leave", func(w http.ResponseWriter, r *http.Request) {
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		gather.Stop(c.ID, "Sessão encerrada.")
+		combat.Leave(c.ID)
+		w.WriteHeader(204)
 	})
 	mux.HandleFunc("GET /v1/world/state", func(w http.ResponseWriter, r *http.Request) {
 		c, e := s.Selected(bearer(r))

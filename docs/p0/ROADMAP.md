@@ -14,8 +14,8 @@ P00 aprovada em 27/11/2026. Cada etapa exige código, teste, registro e aprovaç
 | P0.8 ✅ aprovada | Combate, XP e atributos; regras autoritativas |
 | P0.9 ✅ aprovada | Inventário, equipamentos e consumíveis |
 | P0.10 ✅ aprovada | Coleta, ferramentas iniciais, nós e respawn |
-| P0.11 ⏳ entregue | Desfiladeiro Ferrugem |
-| P0.12 | Sincronização multiplayer e dois clientes |
+| P0.11 ✅ aprovada | Desfiladeiro Ferrugem |
+| P0.12 ⏳ entregue | Sincronização multiplayer e dois clientes |
 | P0.13 | Persistência, transações e reconexão |
 | P0.14 | HUD, som e polimento |
 | P0.15 | Auditoria, regresso, build e demonstração completa |

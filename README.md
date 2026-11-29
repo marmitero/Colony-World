@@ -38,7 +38,7 @@ P0 iniciada após aprovação da P00.
 1. Baixe e extraia o repositório.
 2. Instale **Go 1.24+** uma vez e disponibilize **Godot 4.7.2** (executável na raiz, em tools/godot/GODOT_EXE.exe, no PATH ou variável GODOT_EXE).
 3. Dê duplo clique em `jogar.bat`. Ele compila e inicia o servidor local, importa o projeto Godot, abre o cliente e encerra apenas o servidor que iniciou ao fechar.
-4. Na P0.11, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
+4. Na P0.12, após login e seleção do personagem, use Entrar em Bravamar para controlar seu avatar. PostgreSQL/Docker não são obrigatórios. Aproxime-se de Maia, pressione E para conversar e J para acompanhar as missões.
 
 Não há downloads automáticos, scripts de instalação nem credenciais versionadas.
 
@@ -97,4 +97,9 @@ A atualização de P0.9 elimina overrides de materiais do avatar e mantém varia
 
 ## P0.11 — Desfiladeiro Ferrugem
 
-Segunda saída de Bravamar, a leste: região contínua recomendada para níveis 10–15, com mina, paredões, quatro novas espécies de inimigos e 24 nós T2. Picareta de ferro na loja de Tovan; Coletor nível 10 para extrair ferro, pedra ferrugem e sal-gema. Setor remoto sinalizado para PvP futuro, sem PvP funcional nesta etapa. [Relatório, balanceamento e roteiro](docs/p0/P0.11.md). Entregue para aprovação.
+Segunda saída de Bravamar, a leste: região contínua recomendada para níveis 10–15, com mina, paredões, quatro novas espécies de inimigos e 24 nós T2. Picareta de ferro na loja de Tovan; Coletor nível 10 para extrair ferro, pedra ferrugem e sal-gema. Setor remoto sinalizado para PvP futuro, sem PvP funcional nesta etapa. [Relatório, balanceamento e roteiro](docs/p0/P0.11.md). Aprovada pelo usuário em 28/11/2026.
+
+
+## P0.12 — Multiplayer local
+
+Dois clientes Godot podem entrar no mesmo servidor local (porta 3000), usando contas distintas. Avatares próximos são sincronizados com nome, aparência, nível, deslocamento e animação; monstros, HP, mortes e respawn são únicos no servidor, assim como reservas e cargas de recursos. Recompensa de PvE ao último golpe, uma única vez; não há grupos, PvP, chat ou conexão via internet nesta etapa. Abra jogar.bat duas vezes, mantenha a primeira janela aberta (ela controla o servidor) e entre com contas diferentes. [Relatório e teste](docs/p0/P0.12.md). Entregue para aprovação.

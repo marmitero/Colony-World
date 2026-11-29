@@ -31,7 +31,7 @@ func TestAPILifecycle(t *testing.T) {
 	}
 	w := call("GET", "/healthz", "", "", 200)
 	var health Health
-	if json.Unmarshal(w.Body.Bytes(), &health) != nil || health.Database != "local_file" || health.Phase != "P0.11" {
+	if json.Unmarshal(w.Body.Bytes(), &health) != nil || health.Database != "local_file" || health.Phase != "P0.12" {
 		t.Fatal(w.Body.String())
 	}
 	call("GET", "/v1/hello", "", "", 200)
@@ -113,4 +113,74 @@ func TestWorldRequiresSelectedCharacter(t *testing.T) {
 	call("POST", "/v1/world/move", `{"dx":0,"dz":-1,"run":false}`, login.Token, 200)
 	call("POST", "/v1/world/move", `{"dx":2,"dz":0,"run":false}`, login.Token, 400)
 	call("POST", "/v1/characters/"+id+"/appearance", `{"body":"sturdy","outfit":"ocean","face":"angular","skin":"deep","hair":"swept","hair_color":"copper"}`, login.Token, 200)
+}
+
+func TestMultiplayerSessionPrivacyAndLeave(t *testing.T) {
+	s, e := auth.Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	h := NewHandler(s)
+	call := func(method, path, body, token string, status int) map[string]any {
+		t.Helper()
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+		out := map[string]any{}
+		if w.Body.Len() > 0 {
+			if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return out
+	}
+	newPlayer := func(name string) (string, string) {
+		cred := `{"email":"` + name + `@example.test","password":"fixture-only-1234"}`
+		call("POST", "/v1/auth/register", cred, "", 201)
+		token := call("POST", "/v1/auth/login", cred, "", 200)["token"].(string)
+		roster := call("POST", "/v1/characters", `{"slot":1,"name":"`+name+`","appearance":{"body":"standard","outfit":"forest"}}`, token, 201)
+		id := roster["slots"].([]any)[0].(map[string]any)["id"].(string)
+		call("POST", "/v1/characters/"+id+"/select", "{}", token, 200)
+		return token, id
+	}
+	a, aid := newPlayer("Alice")
+	b, bid := newPlayer("Beto")
+	call("GET", "/v1/world/state", "", a, 200)
+	state := call("GET", "/v1/world/state", "", b, 200)
+	peers := state["peers"].([]any)
+	if len(peers) != 1 {
+		t.Fatal(peers)
+	}
+	peer := peers[0].(map[string]any)
+	if peer["character_id"] != aid || peer["name"] != "Alice" {
+		t.Fatal(peer)
+	}
+	for _, key := range []string{"email", "account", "token", "inventory", "gold", "progression", "equipment"} {
+		if _, ok := peer[key]; ok {
+			t.Fatal("private field", key)
+		}
+	}
+	state = call("GET", "/v1/world/state", "", a, 200)
+	if state["peers"].([]any)[0].(map[string]any)["character_id"] != bid {
+		t.Fatal("mutual")
+	}
+	call("POST", "/v1/world/leave", "{}", a, 204)
+	state = call("POST", "/v1/world/move", `{"dx":0,"dz":0,"run":false}`, b, 200)
+	if len(state["peers"].([]any)) != 0 {
+		t.Fatal("leave")
+	}
+	call("GET", "/v1/world/state", "", a, 200)
+	call("POST", "/v1/auth/logout", "{}", a, 204)
+	state = call("POST", "/v1/world/move", `{"dx":0,"dz":0,"run":false}`, b, 200)
+	if len(state["peers"].([]any)) != 0 {
+		t.Fatal("logout")
+	}
+	call("POST", "/v1/world/leave", "{}", a, 401)
 }
