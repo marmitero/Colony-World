@@ -1,5 +1,5 @@
 extends Control
-const Moderna = preload("res://ui/moderna.gd")
+const RPGUI = preload("res://ui/rpg_ui.gd")
 const BASE := "http://127.0.0.1:3000"
 const Harbor = preload("res://harbor.gd")
 const Characters = preload("res://character_screen.gd")
@@ -39,8 +39,8 @@ var camera_option:OptionButton
 var reduced_motion := false
 
 func _ready() -> void:
-	theme=Moderna.theme_default()
-	Input.set_custom_mouse_cursor(Moderna.tex("cursor"))
+	theme=RPGUI.theme_default()
+	Input.set_custom_mouse_cursor(RPGUI.tex("cursor"))
 	harbor = Harbor.new()
 	add_child(harbor)
 	config.load("user://settings.cfg")
@@ -82,7 +82,7 @@ func button(text: String, primary: bool = false) -> Button:
 	b.pressed.connect(func(): click_sound.play())
 	b.custom_minimum_size.y = 42
 	b.add_theme_font_size_override("font_size",16)
-	Moderna.button(b,primary)
+	RPGUI.button(b,primary)
 	return b
 func field(placeholder: String, secret: bool = false) -> LineEdit:
 	var e := LineEdit.new()
@@ -91,7 +91,7 @@ func field(placeholder: String, secret: bool = false) -> LineEdit:
 	e.max_length = 128 if secret else 254
 	e.custom_minimum_size.y = 43
 	e.add_theme_font_size_override("font_size",16)
-	e.add_theme_stylebox_override("normal",Moderna.skin("input",5,12,8))
+	e.add_theme_stylebox_override("normal",RPGUI.skin("input",5,12,8))
 	return e
 func build_ui() -> void:
 	var veil := ColorRect.new()
@@ -144,7 +144,7 @@ func build_ui() -> void:
 	style.content_margin_right=28
 	style.content_margin_top=24
 	style.content_margin_bottom=24
-	panel.add_theme_stylebox_override("panel",Moderna.panel(style))
+	panel.add_theme_stylebox_override("panel",RPGUI.panel(style))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation",10)
@@ -218,10 +218,10 @@ func build_ui() -> void:
 	var refresh:=button("Verificar servidor")
 	refresh.pressed.connect(func(): request("health","/healthz"))
 	settings_box.add_child(refresh)
-	var gallery:=button("Interface Moderna · créditos")
-	gallery.pressed.connect(func():Moderna.show_gallery(self))
+	var gallery:=button("Interface RPG · créditos")
+	gallery.pressed.connect(func():RPGUI.show_gallery(self))
 	settings_box.add_child(gallery)
-	overall.add_child(label("P1.7.2  •  Ambiente local de desenvolvimento  •  Contas de teste",13,Color("#e0ddcb")))
+	overall.add_child(label("P1.7.3  •  Ambiente local de desenvolvimento  •  Contas de teste",13,Color("#e0ddcb")))
 	update_mode()
 func enter_world_audio()->void:
 	sound.stop()
@@ -290,7 +290,7 @@ func on_response(result: int,code: int,_headers: PackedStringArray,body: PackedB
 	if result==HTTPRequest.RESULT_SUCCESS and body.size()>0:
 		data=JSON.parse_string(body.get_string_from_utf8())
 	if kind=="health":
-		online=result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary and data.get("service")=="colony-world" and data.get("phase")=="P1.7.2" and data.get("protocol_version")==1
+		online=result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary and data.get("service")=="colony-world" and data.get("phase")=="P1.7.3" and data.get("protocol_version")==1
 		status_label.text="● SERVIDOR LOCAL" if online else "● SERVIDOR OFFLINE"
 		status_label.add_theme_color_override("font_color",Color("#a9d7a8") if online else Color("#e5a589"))
 		print("CW_P17_CONNECTED" if online else "CW_P17_OFFLINE")

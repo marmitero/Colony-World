@@ -1,5 +1,5 @@
 extends Control
-const Moderna = preload("res://ui/moderna.gd")
+const RPGUI = preload("res://ui/rpg_ui.gd")
 const Bravamar=preload("res://world/bravamar.gd")
 const WorldAudio=preload("res://world/world_audio.gd")
 var world_audio:Node
@@ -275,7 +275,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	status.hide()
 
 	action_hud=hud_panel(small,Control.PRESET_CENTER_BOTTOM)
-	action_hud.add_theme_stylebox_override("panel",Moderna.skin("action_bar",6,9,6))
+	action_hud.add_theme_stylebox_override("panel",RPGUI.skin("panel",16,9,6))
 	action_hud.offset_bottom=-12
 	action_hud.grow_horizontal=Control.GROW_DIRECTION_BOTH
 	action_hud.grow_vertical=Control.GROW_DIRECTION_BEGIN
@@ -283,8 +283,6 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	combat_row.add_theme_constant_override("separation",5)
 	action_hud.add_child(combat_row)
 	basic_button=hud_button("F · Atq","Ataque automático (F)")
-	basic_button.icon=Moderna.tex("spell_sword")
-	basic_button.add_theme_constant_override("icon_max_width",16)
 	basic_button.pressed.connect(func():attack("basic"))
 	combat_row.add_child(basic_button)
 	stop_button=hud_button("Esc · Parar","Cancelar ataque")
@@ -292,8 +290,6 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	combat_row.add_child(stop_button)
 	stop_button.hide()
 	cut_button=hud_button("1 · Corte","Habilidade Corte (1)")
-	cut_button.icon=Moderna.tex("spell_fire")
-	cut_button.add_theme_constant_override("icon_max_width",16)
 	cut_button.pressed.connect(func():attack("cut"))
 	combat_row.add_child(cut_button)
 	potion_button=hud_button("H · Poção","Consumir poção de vida (H)")
@@ -376,7 +372,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	var settings_box:=VBoxContainer.new()
 	settings_box.add_theme_constant_override("separation",7)
 	settings_panel.add_child(settings_box)
-	settings_box.add_child(Moderna.title("MENU DE JOGO",15))
+	settings_box.add_child(RPGUI.title("MENU DE JOGO",15))
 	var property_menu:=hud_button("R · Terrenos","Residências privadas")
 	property_menu.pressed.connect(open_residence)
 	settings_box.add_child(property_menu)
@@ -509,7 +505,7 @@ func on_camera_mode(mode:int)->void:
 
 func build_quest_ui(style:StyleBoxFlat)->void:
 	dialog_panel=PanelContainer.new()
-	dialog_panel.add_theme_stylebox_override("panel",Moderna.panel(style))
+	dialog_panel.add_theme_stylebox_override("panel",RPGUI.panel(style))
 	add_child(dialog_panel)
 	dialog_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	dialog_panel.offset_left=-300
@@ -548,7 +544,7 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	box.add_child(close)
 	dialog_panel.hide()
 	journal_panel=PanelContainer.new()
-	journal_panel.add_theme_stylebox_override("panel",Moderna.panel(style))
+	journal_panel.add_theme_stylebox_override("panel",RPGUI.panel(style))
 	add_child(journal_panel)
 	journal_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	journal_panel.offset_left=-280
@@ -556,7 +552,7 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_panel.offset_top=-160
 	var jbox:=VBoxContainer.new()
 	journal_panel.add_child(jbox)
-	jbox.add_child(Moderna.title("DIÁRIO DE AVENTURA",18))
+	jbox.add_child(RPGUI.title("DIÁRIO DE AVENTURA",18))
 	journal_text=app.label("",17)
 	journal_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	journal_text.custom_minimum_size=Vector2(510,150)
@@ -815,11 +811,11 @@ func close_dialog()->void:
 	update_status()
 
 func bar_style(c:Color)->StyleBoxTexture:
-	return Moderna.bar(c)
+	return RPGUI.bar(c)
 
 func build_attributes(style:StyleBoxFlat)->void:
 	attribute_panel=PanelContainer.new()
-	attribute_panel.add_theme_stylebox_override("panel",Moderna.panel(style))
+	attribute_panel.add_theme_stylebox_override("panel",RPGUI.panel(style))
 	add_child(attribute_panel)
 	attribute_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	attribute_panel.offset_left=-270
@@ -976,7 +972,7 @@ func item_icon(id:String)->Texture2D:
 
 func build_inventory(style:StyleBoxFlat)->void:
 	inventory_panel=PanelContainer.new()
-	inventory_panel.add_theme_stylebox_override("panel",Moderna.panel(style))
+	inventory_panel.add_theme_stylebox_override("panel",RPGUI.panel(style))
 	add_child(inventory_panel)
 	inventory_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	inventory_panel.offset_left=-420
@@ -1119,8 +1115,8 @@ func refresh_inventory()->void:
 		for i in range(40):
 			var b:=Button.new()
 			b.custom_minimum_size=Vector2(42,40) if market_panel.visible else Vector2(60,58)
-			b.add_theme_stylebox_override("normal",Moderna.skin("slot",4,2,2))
-			b.add_theme_stylebox_override("disabled",Moderna.skin("slot",4,2,2))
+			b.add_theme_stylebox_override("normal",RPGUI.skin("slot",4,2,2))
+			b.add_theme_stylebox_override("disabled",RPGUI.skin("slot",4,2,2))
 			b.expand_icon=true
 			if i<stacks.size():
 				var stack:Dictionary=stacks[i]
@@ -1178,7 +1174,7 @@ func show_item_feedback(message:String)->void:
 
 func hud_panel(style:StyleBoxFlat,preset:Control.LayoutPreset)->PanelContainer:
 	var panel:=PanelContainer.new()
-	panel.add_theme_stylebox_override("panel",Moderna.panel(style))
+	panel.add_theme_stylebox_override("panel",RPGUI.panel(style))
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(preset)
 	hud_panels.append(panel)
@@ -1191,7 +1187,7 @@ func hud_button(text:String,tip:String)->Button:
 	b.focus_mode=Control.FOCUS_NONE
 	b.custom_minimum_size.y=26
 	b.add_theme_font_size_override("font_size",12)
-	Moderna.button(b)
+	RPGUI.button(b)
 	b.pressed.connect(func():app.click_sound.play())
 	return b
 
@@ -2040,7 +2036,7 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	market_panel.offset_bottom=270
 	var box:=VBoxContainer.new()
 	market_panel.add_child(box)
-	box.add_child(Moderna.title("MERCADO DE BRAVAMAR · OREN",16))
+	box.add_child(RPGUI.title("MERCADO DE BRAVAMAR · OREN",16))
 	market_balance=app.label("",13)
 	box.add_child(market_balance)
 	market_tabs=TabBar.new()
@@ -2267,7 +2263,7 @@ func render_market()->void:
 	var wallet:Dictionary=market_data.get("wallet",{})
 	var gold:=int(wallet.get("gold",0))
 	if gold>0:
-		market_claims.add_item("%d gold"%gold,Moderna.tex("coin_gold"))
+		market_claims.add_item("%d gold"%gold,RPGUI.tex("coin_gold"))
 		market_claim_ids.append("gold")
 	var items:Dictionary=wallet.get("items",{})
 	for id in items:

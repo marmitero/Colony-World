@@ -172,5 +172,5 @@ Converse com Oren em Bravamar e abra Mercado. Escolha item, compra/venda, quanti
 ### P1.7.1 — Mercado mais intuitivo
 Comprar: ofertas ativas, busca, preço fixo, quantidade e confirmação. Vender: somente itens comerciáveis em bolsa. Minhas ordens e custódia. Encomendas preservadas como opção avançada; compra imediata não gera taxa de anúncio.
 
-### Interface Moderna (P1.7.2)
-Mercado e bolsa lado a lado, anúncio independente da demanda e botão destacado para encomenda. Interface com recursos de **Moderna Graphical Interface**, por Jorge Avila ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). [Auditoria e inventário de camadas](docs/p1/MODERNA_UI.md).
+### Interface RPG (P1.7.3)
+Mercado e bolsa lado a lado, sem alterar as regras econômicas. Tema medieval dourado/escuro com recursos de [RPG User Interface](https://opengameart.org/content/rpg-user-interface), KodiakGraphics, CC0. Substitui integralmente Moderna no cliente. [Auditoria](docs/p1/RPG_UI.md).
