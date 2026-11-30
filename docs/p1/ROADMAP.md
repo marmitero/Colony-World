@@ -8,8 +8,8 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 | P1.2 ✅ aprovada | Refino Coletor T1/T2, estações públicas, pranchas/carvão/lingotes; insumos e ferramentas |
 | P1.2.1 ✅ aprovada | Estabilidade, reconciliação de movimento, comunicação compacta e otimização local; validação no PC do usuário |
 | P1.3 ✅ aprovada | Terreno 32 × 32 m instanciado, escritura de 10.000 G, tutorial, acesso privado e permissões |
-| P1.4 ⏳ entregue | Construtor: 8 receitas T1/T2, prévia, colocação/rotação, colisões, XP, desmontagem e persistência |
-| P1.5 | Fazendeiro: terrenos cultiváveis, sementes, ciclos, colheita/criação inicial, insumos |
+| P1.4 ✅ aprovada | Construtor: 8 receitas T1/T2, prévia, colocação/rotação, colisões, XP, desmontagem e persistência |
+| P1.5 ⏳ entregue | Fazendeiro: canteiros, trigo/abóbora, irrigação, adubo, porcos, produção e ciclos persistentes |
 | P1.6 | Preparador ampliado: refeições, bebidas, poções T1/T2, buffs e interdependência |
 | P1.7 | Mercador: mercado local, ordens, taxas, escrow, comércio e XP legítimo |
 | P1.8 | Contratos de serviço com pagamentos, prazo, escrow e validação; trabalho NPC avançado P2 |

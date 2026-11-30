@@ -11,6 +11,7 @@ import (
 // always refresh the whole view; compact move replies never omit the player's own stats.
 type cadence struct{ mobs, details, last time.Time }
 type compactView struct {
+	Farm      *[]auth.FarmView `json:"farm,omitempty"`
 	Creative  bool             `json:"creative"`
 	Buildings *[]auth.Building `json:"buildings,omitempty"`
 	world.Position
@@ -33,7 +34,7 @@ func (c compactCadence) view(key string, st world.Snapshot, now time.Time, force
 	}
 	prev := c[key]
 	prev.last = now
-	result := compactView{st.Creative, nil, st.Position, st.Combat, nil, st.Gather, st.Peers, st.Careers, st.Refine, st.CraftCD, true}
+	result := compactView{nil, st.Creative, nil, st.Position, st.Combat, nil, st.Gather, st.Peers, st.Careers, st.Refine, st.CraftCD, true}
 	if force || now.Sub(prev.mobs) >= 200*time.Millisecond {
 		mobs := make([]world.Mob, 0, len(st.Combat.Mobs))
 		for _, m := range st.Combat.Mobs {
@@ -48,6 +49,7 @@ func (c compactCadence) view(key string, st world.Snapshot, now time.Time, force
 	}
 	if force || now.Sub(prev.details) >= 500*time.Millisecond {
 		result.Buildings = st.Buildings
+		result.Farm = st.Farm
 		inv := st.Inventory
 		result.Inventory = &inv
 		prev.details = now

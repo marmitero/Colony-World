@@ -13,6 +13,9 @@ var instance_id:=""
 var public_root:Node3D
 var residence_root:Node3D
 var building_root:Node3D
+var farm_root:Node3D
+var farm:Array=[]
+var farm_signature:=""
 var building_preview:Node3D
 var building_selection:Node3D
 var selected_building_id:=0
@@ -218,6 +221,7 @@ func _ready()->void:
 		building_catalog[recipe["id"]]=recipe
 	show_instance(state.get("instance",""))
 	if state.has("buildings"):apply_buildings(state["buildings"])
+	if state.has("farm"):apply_farm(state["farm"])
 	if not selected.is_empty() and not state.is_empty():
 		player=Player.new()
 		add_child(player)
@@ -719,6 +723,7 @@ func show_instance(id:String)->void:
 		clear_build_preview()
 		show_building_selection(0)
 		apply_buildings([])
+		apply_farm([])
 		for peer in peer_nodes.values():peer.queue_free()
 		peer_nodes.clear()
 	instance_id=id
@@ -753,6 +758,9 @@ func build_residence()->void:
 	building_root=Node3D.new()
 	building_root.name="Structures"
 	residence_root.add_child(building_root)
+	farm_root=Node3D.new()
+	farm_root.name="FarmContents"
+	residence_root.add_child(farm_root)
 	# Empty buildable 32 × 32 meadow; all scenery is outside its boundary.
 	plot_plane(residence_root,Vector2(108,108),Vector3(0,-.035,0),Color("#687e4c"))
 	plot_plane(residence_root,Vector2(32,32),Vector3.ZERO,Color("#91ac64"))
@@ -829,6 +837,8 @@ func apply_buildings(value:Array)->void:
 		if building_catalog.has(b.get("recipe","")):
 			make_building(building_root,b,false)
 	show_building_selection(selected_building_id)
+	farm_signature=""
+	apply_farm(farm)
 
 func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 	var r:Dictionary=building_catalog[b["recipe"]]
@@ -839,7 +849,7 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 	wrapper.rotation_degrees.y=float(b["rotation"])
 	if building_connection(b)!="":
 		make_connected_piece(wrapper,b,ghost)
-		wrapper.set_meta("pick_height",.12 if building_connection(b)=="floor" else 1.18)
+		wrapper.set_meta("pick_height",.12 if building_connection(b)=="floor" else .65 if building_connection(b)=="crop" else 1.18)
 		return wrapper
 	var path:="res://world/assets/"+str(r["asset"])+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+str(r["asset"])+".glb"
@@ -937,6 +947,32 @@ func fence_ends(b:Dictionary)->Array[Vector2]:
 func make_connected_piece(wrapper:Node3D,b:Dictionary,ghost:bool)->void:
 	var valid:=valid_build_preview(b) if ghost else true
 	var tint:=Color(.36,.85,.55,.48) if valid else Color(.92,.26,.25,.48)
+	if building_connection(b) in ["crop","pen"]:
+		var size:=Vector2(3,3) if building_connection(b)=="crop" else Vector2(4,4)
+		piece_box(wrapper,Vector3(0,.09,0),Vector3(size.x,.18,size.y),tint if ghost else Color("#725033") if building_connection(b)=="crop" else Color("#9c8d61"))
+		var color:=tint if ghost else Color("#a77c4d")
+		for v in [-1,1]:
+			piece_box(wrapper,Vector3(0,.23,v*(size.y*.5-.1)),Vector3(size.x,.30,.18),color)
+			piece_box(wrapper,Vector3(v*(size.x*.5-.1),.23,0),Vector3(.18,.30,size.y),color)
+		if building_connection(b)=="pen":
+			for v in [-1,1]:
+				for y in [.5,1.0]:
+					piece_box(wrapper,Vector3(0,y,v*1.9),Vector3(4,.13,.14),color)
+					piece_box(wrapper,Vector3(v*1.9,y,0),Vector3(.14,.13,4),color)
+			for x in [-1.9,1.9]:
+				for z in [-1.9,1.9]:piece_box(wrapper,Vector3(x,.6,z),Vector3(.18,1.2,.18),color)
+		if not ghost:
+			var body:=StaticBody3D.new()
+			body.collision_layer=1
+			body.collision_mask=0
+			var shape:=CollisionShape3D.new()
+			var collider:=BoxShape3D.new()
+			collider.size=Vector3(size.x,.5 if building_connection(b)=="crop" else 1.2,size.y)
+			shape.shape=collider
+			shape.position.y=collider.size.y*.5
+			body.add_child(shape)
+			wrapper.add_child(body)
+		return
 	if building_connection(b)=="floor":
 		for i in range(5):
 			var color:=tint if ghost else Color("#a77c4d") if i%2==0 else Color("#b58a59")
@@ -1016,3 +1052,60 @@ func show_building_selection(id:int)->void:
 	for side in [-1,1]:
 		piece_box(building_selection,Vector3(0,0,side*h.y),Vector3(h.x*2+.1,.08,.09),color)
 		piece_box(building_selection,Vector3(side*h.x,0,0),Vector3(.09,.08,h.y*2+.1),color)
+
+func farm_slot(id:int)->Dictionary:
+	for slot in farm:
+		if int(slot["building_id"])==id:return slot
+	return {}
+
+func apply_farm(value:Array)->void:
+	farm=value.duplicate(true)
+	if not is_instance_valid(farm_root):return
+	var signature:Array=[]
+	for slot in farm:signature.append([slot["building_id"],slot["product"],slot["status"],slot["stage"],building_by_id(int(slot["building_id"]))])
+	var key:=JSON.stringify(signature)
+	if key==farm_signature:return
+	farm_signature=key
+	for child in farm_root.get_children():
+		farm_root.remove_child(child)
+		child.queue_free()
+	for slot in farm:
+		var b:=building_by_id(int(slot["building_id"]))
+		if b.is_empty():continue
+		var parent:=Node3D.new()
+		farm_root.add_child(parent)
+		parent.position=Vector3(b["x"],.18,b["z"])
+		parent.rotation_degrees.y=float(b["rotation"])
+		if slot["kind"]=="crop":
+			var stage:=int(slot["stage"])
+			if stage==0:
+				for x in [-.8,0,.8]:
+					for z in [-.8,0,.8]:piece_box(parent,Vector3(x,.05,z),Vector3(.12,.08,.12),Color("#dcb775"))
+				continue
+			var path:="res://world/assets/"+str(slot["product"])+".glb"
+			var model:PackedScene=load(path)
+			for x in [-.8,0,.8]:
+				for z in [-.8,0,.8]:
+					var crop:Node3D=model.instantiate()
+					parent.add_child(crop)
+					crop.position=Vector3(x,0,z)
+					crop.scale=Vector3.ONE*(.22 if stage==1 else .40 if stage==2 else .62)
+		else:
+			var pig:Node3D=preload("res://world/forest_assets/pig.glb").instantiate()
+			parent.add_child(pig)
+			pig.position=Vector3(0,0,.2)
+			pig.scale=Vector3.ONE*.72
+			for ap in pig.find_children("*","AnimationPlayer",true,false):
+				for clip in ap.get_animation_list():
+					if str(clip).to_lower().contains("idle"):
+						ap.play(clip)
+						break
+		if int(slot["stage"])==3:
+			var marker:=Label3D.new()
+			marker.text="PRONTO"
+			marker.font_size=24
+			marker.pixel_size=.008
+			marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			marker.modulate=Color("#f9d77c")
+			marker.position=Vector3(0,1.8,0)
+			parent.add_child(marker)

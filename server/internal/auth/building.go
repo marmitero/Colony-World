@@ -167,6 +167,11 @@ func (s *Service) Dismantle(token, id string, building int) (Character, error) {
 			return ErrBuilding
 		}
 		r := *c.Residence
+		for _, f := range r.Farm {
+			if f.BuildingID == building {
+				return ErrBuilding
+			}
+		}
 		r.Buildings = append([]Building{}, r.Buildings...)
 		for i, b := range r.Buildings {
 			if b.ID != building {

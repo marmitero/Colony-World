@@ -87,3 +87,6 @@ POST /v1/world/dev/creative {} alterna modo por sessão/personagem autenticado, 
 P1.4.1: health/hello phase=P1.4.1, protocolo v1. Cliente/launcher recusam fase anterior; comando de teste não suportado informa erro sem encerrar sessão.
 
 P1.4.2: POST /v1/world/building op=edit aceita building.id,x,z,rotation. Receita e origem criativa são obtidas do registro existente, edição não concede XP nem modifica inventário; proprietário no próprio terreno e posição válida, desconsiderando o próprio footprint. Snapshot e persistência permanecem iguais. Health/hello phase=P1.4.2.
+
+## P1.5 — Fazenda
+Health/hello phase=P1.5. POST /v1/world/farm {op,product,building_id}; owner selected in own residence. Plant wheat/pumpkin, water, fertilize, harvest, adopt pig, feed, collect, clear. Snapshot farm array of FarmView (building_id,kind,product,status,started_at,ready_at,fertilized,creative,remaining_ms,stage) when in residence, compact at details cadence. Farm state bound to stable building ID; editing preserves crops/animals; dismantle occupied rejected. Atomic inventory/XP and state, server clock. Creative cycles 5 s, no outputs/XP.

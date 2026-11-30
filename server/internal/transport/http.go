@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.4.2"
+const Phase = "P1.5"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -74,6 +74,8 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			st.Gather.Nodes = nil
 			buildings := s.ResidenceBuildings(ch.ID, st.Instance)
 			st.Buildings = &buildings
+			farm := s.ResidenceFarm(ch.ID, st.Instance)
+			st.Farm = &farm
 			movement.SetResidenceBuildings(st.Instance, buildings)
 		}
 		if err := save(r.URL.Path != "/v1/world/move"); err != nil {
@@ -95,6 +97,39 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			}
 		}
 	}
+	mux.HandleFunc("POST /v1/world/farm", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Op         string `json:"op"`
+			Product    string `json:"product"`
+			BuildingID int    `json:"building_id"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		p := movement.State(c.ID)
+		reject := func() { write(w, 409, map[string]string{"error": "farm_unavailable"}) }
+		if p.Instance != c.ID || c.Residence == nil || combat.State(c).Combat.Dead {
+			reject()
+			return
+		}
+		next, e := s.FarmAction(bearer(r), c.ID, in.Op, in.Product, in.BuildingID, devResidence && creative[bearer(r)] == c.ID)
+		if e != nil {
+			if errors.Is(e, auth.ErrFarm) {
+				reject()
+				return
+			}
+			authError(w, e)
+			return
+		}
+		writeState(w, r, combat.State(next))
+	})
 	mux.HandleFunc("POST /v1/world/building", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Op       string        `json:"op"`

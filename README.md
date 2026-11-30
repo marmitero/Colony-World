@@ -145,7 +145,7 @@ Conclua Chegada a Bravamar, procure Sela e adquira a escritura por **10.000 gold
 
 ## P1.4 — Construtor
 
-Entre no próprio terreno por Sela e pressione **V** (ou Menu → Construção). Nove receitas de estruturas e decoração T1/T2, prévia 3D, grade de 1 m, rotação R de 90°, custo real de insumos e XP de Construtor. Desmontar devolve metade de cada insumo arredondada para baixo, sem XP. Visitantes podem observar, não construir. [Documentação e teste](docs/p1/P1.4.md). Entregue para aprovação.
+Entre no próprio terreno por Sela e pressione **V** (ou Menu → Construção). Nove receitas de estruturas e decoração T1/T2, prévia 3D, grade de 1 m, rotação R de 90°, custo real de insumos e XP de Construtor. Desmontar devolve metade de cada insumo arredondada para baixo, sem XP. Visitantes podem observar, não construir. [Documentação e teste](docs/p1/P1.4.md). P1.4 e P1.4.2 aprovadas em 29/11/2026.
 
 ### Auxiliar de testes da P1.4
 No jogo iniciado por `jogar.bat`, pressione Enter, digite `/residence` e confirme. Libera elegibilidade e completa o saldo até 10.000 G se ainda não possuir escritura, levando o personagem a Sela. Pressione R para comprar/entrar e V para construir. Insumos continuam exigidos. O campo é local, não chat multiplayer; servidor fora do launcher não habilita esse comando por padrão.
@@ -159,3 +159,6 @@ Identificação de versão P1.4.1 evita cliente novo conectado a servidor P1.4 a
 
 ### P1.4.2 — Editor de residência
 V abre construção. Clique na peça para selecioná-la (contorno dourado), M para mover, R para girar, Aplicar para confirmar e Del para desmontar após confirmação. Esc cancela a seleção/edição. Nova peça volta à colocação. Edição mantém ID, insumos e XP.
+
+## P1.5 — Fazendeiro
+Construa Canteiro cultivável ou Curral de porcos com V (abrigo reforçado também funciona). Pressione K · Fazenda, selecione instalação pelo clique/lista, plante e irrigue trigo T1 ou abóbora T2, colha após 60/120 s. Adote leitão, alimente com 2 trigo, recolha adubo/trufa após 90 s. Nara vende sementes e leitões; Nilo vende água. /creative permite testar ciclos de 5 s sem insumos, XP ou recursos reais. [Documentação](docs/p1/P1.5.md). Entregue para aprovação.

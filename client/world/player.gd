@@ -296,6 +296,7 @@ var queued_body:Dictionary={}
 signal action_feedback(message:String)
 signal residence_response(data:Dictionary,success:bool)
 signal building_response(success:bool)
+signal farm_response(success:bool)
 func action(path:String,body:Dictionary)->void:
 	if not online:return
 	if busy:
@@ -321,10 +322,14 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	if action_path=="/v1/world/gather":gathering_requested=false
 	if action_path in ["/v1/world/dev/residence","/v1/world/dev/creative"] and code in [404,405,409]:
 		if code in [404,405]:
-			action_feedback.emit("Comando indisponível nesta versão do servidor. Feche o jogo e inicie a versão P1.4.2 pelo jogar.bat.")
+			action_feedback.emit("Comando indisponível nesta versão do servidor. Feche o jogo e inicie a versão P1.5 pelo jogar.bat.")
 			state_changed.emit()
 			return
 		action_feedback.emit("Comando de teste indisponível. Inicie pelo jogar.bat com personagem vivo.")
+		state_changed.emit()
+		return
+	if action_path=="/v1/world/farm" and code==409:
+		farm_response.emit(false)
 		state_changed.emit()
 		return
 	if action_path=="/v1/world/building" and code==409:
@@ -375,6 +380,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	world.map_id=data.get("map","bravamar")
 	if changed_instance:world.show_instance(data.get("instance",""))
 	if data.has("buildings"):world.apply_buildings(data["buildings"])
+	if data.has("farm"):world.apply_farm(data["farm"])
 	world.inventory=data.get("inventory",world.inventory)
 	world.apply_gather(data.get("gather",{}))
 	if world.gathering.get("active","")=="":
@@ -411,6 +417,8 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		action_feedback.emit("Modo criativo ATIVADO · sem custo ou XP." if creative else "Modo criativo DESATIVADO.")
 	elif action_path=="/v1/world/dev/residence":
 		action_feedback.emit("Teste de residência preparado. Abra R ou fale com Sela.")
+	elif action_path=="/v1/world/farm":
+		farm_response.emit(true)
 	elif action_path=="/v1/world/building":
 		building_response.emit(true)
 		action_feedback.emit("Construção atualizada.")

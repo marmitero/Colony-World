@@ -89,6 +89,17 @@ var settings_panel:PanelContainer
 var control_hint:Label
 var command_panel:PanelContainer
 var command_input:LineEdit
+var farm_panel:PanelContainer
+var farm_picker:OptionButton
+var farm_info:Label
+var farm_notice:Label
+var farm_buttons:Dictionary={}
+var farm_selected:=0
+var farm_pending:=false
+var farm_signature:=""
+var farm_menu:Button
+var farm_clear_dialog:ConfirmationDialog
+var farm_clear_id:=0
 var build_panel:PanelContainer
 var build_selected_id:=0
 var build_editing:=false
@@ -327,6 +338,10 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	build_button=hud_button("V · Construção","Construir no terreno próprio")
 	build_button.pressed.connect(open_construction)
 	settings_box.add_child(build_button)
+	farm_menu=hud_button("K · Fazenda","Cultivar e criar animais")
+	farm_menu.pressed.connect(open_farm)
+	settings_box.add_child(farm_menu)
+	farm_menu.hide()
 	build_button.hide()
 	quest_label=app.label("Carregando missão…",12,Color("#ffdb80"))
 	quest_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -380,6 +395,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	on_camera_mode(village.camera_mode)
 	build_residence_ui(style)
 	build_construction_ui(style)
+	build_farm_ui(style)
+	village.player.farm_response.connect(on_farm_response)
 	build_command_ui(style)
 	village.player.building_response.connect(on_building_response)
 	village.player.residence_response.connect(on_residence_response)
@@ -408,6 +425,10 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 
 
 func update_status()->void:
+	if is_instance_valid(farm_menu):farm_menu.visible=village.instance_id==village.selected.get("id")
+	if is_instance_valid(farm_panel) and farm_panel.visible:
+		if village.instance_id!=village.selected.get("id"):close_farm()
+		else:refresh_farm()
 	if is_instance_valid(build_button):build_button.visible=village.instance_id==village.selected.get("id")
 	if is_instance_valid(build_panel) and build_panel.visible:
 		if village.instance_id!=village.selected.get("id"):close_construction()
@@ -496,6 +517,25 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_panel.hide()
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(farm_clear_dialog) and farm_clear_dialog.visible:return
+	if is_instance_valid(farm_panel) and farm_panel.visible:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not is_hud_point(event.position):
+			var id:int=village.building_at_screen(event.position)
+			if not farm_kind(village.building_by_id(id)).is_empty():select_farm(id)
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ESCAPE,KEY_K]:
+				close_farm()
+				get_viewport().set_input_as_handled()
+			elif event.keycode==KEY_F5:
+				village.set_camera_mode((village.camera_mode+1)%3)
+				get_viewport().set_input_as_handled()
+			elif event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SLASH]:
+				close_farm()
+				open_command(event.keycode==KEY_SLASH)
+				get_viewport().set_input_as_handled()
+			return
 	if is_instance_valid(build_delete_dialog) and build_delete_dialog.visible:return
 	if is_instance_valid(build_panel) and build_panel.visible and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not is_hud_point(event.position):
 		if build_pending:
@@ -550,6 +590,9 @@ func _input(event:InputEvent)->void:
 			return
 		if event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SLASH] and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible and not settings_panel.visible:
 			open_command(event.keycode==KEY_SLASH)
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_K and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
+			open_farm()
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_V and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
 			open_construction()
@@ -862,6 +905,8 @@ func update_combat()->void:
 		attribute_buttons[key].disabled=int(data["points"])<=0 or int(data["attributes"][key])>=120 or data["dead"]
 
 func item_icon(id:String)->Texture2D:
+	var custom_path:="res://world/item_icons/farm/"+id+".svg"
+	if ResourceLoader.exists(custom_path):return load(custom_path) as Texture2D
 	var i:=item_order.find(id)
 	if i<0 or icon_atlas==null:return null
 	var tex:=AtlasTexture.new()
@@ -1063,6 +1108,9 @@ func refresh_context()->void:
 	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible or gather_label.visible
 
 func _process(delta:float)->void:
+	if farm_pending and not village.player.online:
+		farm_pending=false
+		farm_notice.text="Conexão interrompida; confira o estado após reconectar."
 	if build_pending and not village.player.online:
 		build_pending=false
 		if is_instance_valid(build_notice):build_notice.text="Conexão interrompida; confira o terreno após reconectar."
@@ -1636,6 +1684,9 @@ func dismantle_construction()->void:
 	if build_pending or build_selected_id==0:return
 	var old:Dictionary=village.building_by_id(build_selected_id)
 	if old.is_empty():return
+	if not village.farm_slot(build_selected_id).is_empty():
+		build_notice.text="Instalação ocupada; limpe pelo painel Fazenda (K) antes de desmontar."
+		return
 	build_delete_id=build_selected_id
 	build_delete_dialog.dialog_text="Desmontar "+str(village.building_catalog[old["recipe"]]["name"])+" #"+str(build_delete_id)+"?"
 	build_delete_dialog.popup_centered()
@@ -1702,3 +1753,160 @@ func submit_command(value:String)->void:
 	else:
 		notify_hud("Comando desconhecido. Use /residence ou /creative.")
 
+
+func farm_kind(b:Dictionary)->String:
+	if b.get("recipe","")=="crop_bed":return "crop"
+	if b.get("recipe","") in ["pig_pen","animal_shelter"]:return "animal"
+	return ""
+
+func build_farm_ui(style:StyleBoxFlat)->void:
+	farm_panel=hud_panel(style,Control.PRESET_CENTER_LEFT)
+	farm_panel.offset_left=12
+	farm_panel.offset_right=330
+	farm_panel.offset_top=-200
+	farm_panel.offset_bottom=200
+	var box:=VBoxContainer.new()
+	farm_panel.add_child(box)
+	box.add_child(app.label("FAZENDEIRO · MANEJO",17,Color("#ead2a3")))
+	box.add_child(app.label("Escolha o canteiro ou curral no terreno.",12))
+	farm_picker=OptionButton.new()
+	box.add_child(farm_picker)
+	farm_picker.item_selected.connect(func(i):select_farm(farm_picker.get_item_id(i)))
+	farm_info=app.label("",13)
+	farm_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(farm_info)
+	for op in ["wheat","pumpkin","water","fertilize","harvest","adopt","feed","collect","clear"]:
+		var titles:Dictionary={"wheat":"Plantar trigo · 1 semente","pumpkin":"Plantar abóbora · Nv.10","water":"Irrigar · 1 água","fertilize":"Adubar · 1 adubo","harvest":"Colher","adopt":"Adotar leitão · 1 leitão","feed":"Alimentar · 2 trigo","collect":"Recolher produção","clear":"Limpar canteiro / liberar animal"}
+		var button:=hud_button(titles[op],titles[op])
+		box.add_child(button)
+		farm_buttons[op]=button
+		button.pressed.connect(func():farm_action(op))
+	farm_clear_dialog=ConfirmationDialog.new()
+	farm_clear_dialog.title="Limpar instalação"
+	farm_clear_dialog.dialog_text="Remover a cultura ou liberar o animal? Não há reembolso."
+	farm_clear_dialog.ok_button_text="Confirmar"
+	farm_clear_dialog.cancel_button_text="Cancelar"
+	farm_clear_dialog.confirmed.connect(confirm_farm_clear)
+	add_child(farm_clear_dialog)
+	farm_notice=app.label("",12,Color("#f2dfa0"))
+	farm_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(farm_notice)
+	var close:=hud_button("Fechar · Esc","Voltar ao jogo")
+	close.pressed.connect(close_farm)
+	box.add_child(close)
+	farm_panel.hide()
+
+func open_farm()->void:
+	if village.instance_id=="" or village.instance_id!=village.selected.get("id") or not village.player.online or village.player.dead:
+		notify_hud("Manejo disponível no próprio terreno.")
+		return
+	if village.dialog_open or inventory_panel.visible or journal_panel.visible or attribute_panel.visible:return
+	settings_panel.hide()
+	village.release_mouse()
+	village.player.cancel_auto_attack()
+	village.player.cancel_gather()
+	village.dialog_open=true
+	village.build_mode=true
+	village.player.interaction_locked=false
+	farm_panel.show()
+	farm_signature=""
+	farm_notice.text="Sementes e leitões: Nara · água: Nilo."
+	refresh_farm()
+
+func close_farm()->void:
+	if not is_instance_valid(farm_panel) or not farm_panel.visible:return
+	farm_panel.hide()
+	village.show_building_selection(0)
+	village.build_mode=false
+	village.dialog_open=false
+
+func select_farm(id:int)->void:
+	if farm_pending:return
+	farm_selected=id
+	village.show_building_selection(id)
+	for i in range(farm_picker.item_count):
+		if farm_picker.get_item_id(i)==id:farm_picker.select(i);break
+	refresh_farm()
+
+func refresh_farm()->void:
+	if not is_instance_valid(farm_panel) or not farm_panel.visible:return
+	var signature:=JSON.stringify(village.buildings)
+	if signature!=farm_signature:
+		farm_signature=signature
+		farm_picker.clear()
+		farm_picker.add_item("Escolher instalação…",0)
+		for b in village.buildings:
+			if farm_kind(b)!="":
+				farm_picker.add_item("%s · #%d"%[village.building_catalog[b["recipe"]]["name"],b["id"]],int(b["id"]))
+		if farm_kind(village.building_by_id(farm_selected))=="":farm_selected=0
+		for i in range(farm_picker.item_count):
+			if farm_picker.get_item_id(i)==farm_selected:farm_picker.select(i);break
+	var b:Dictionary=village.building_by_id(farm_selected)
+	var kind:=farm_kind(b)
+	var slot:Dictionary=village.farm_slot(farm_selected)
+	var status_:String=slot.get("status","")
+	var remaining:=int(ceil(float(slot.get("remaining_ms",0))/1000))
+	var career:Dictionary=village.careers.get("farmer",{"level":1,"xp":0})
+	var free:bool=village.player.creative
+	var test_piece:bool=b.get("creative",false) or slot.get("creative",false)
+	var ready:bool=not farm_pending and village.player.online and (free or not test_piece)
+	farm_info.text="Fazendeiro Nv.%d · XP %d\n%s"%[career["level"],career["xp"],"CRIATIVO · ciclos 5s, sem produção real" if free else "Modo normal"]
+	if kind=="":farm_info.text+="\nConstrua um canteiro ou curral (V)."
+	elif slot.is_empty():farm_info.text+="\nInstalação vazia."
+	else:
+		var names:Dictionary={"wheat":"Trigo","pumpkin":"Abóbora","pig":"Porco"}
+		var stages:Dictionary={"planted":"Aguardando água","growing":"Em crescimento","hungry":"Aguardando alimento","fed":"Produzindo"}
+		farm_info.text+="\n%s · %s"%[names.get(slot["product"],slot["product"]),"Pronto" if int(slot.get("stage",0))==3 else stages.get(status_,status_)]
+		if status_ in ["growing","fed"]:farm_info.text+=" · %ds"%remaining
+	if test_piece and not free:farm_info.text+="\nInstalação de teste: ative /creative."
+	for key in farm_buttons:farm_buttons[key].hide()
+	var available:Dictionary={}
+	if kind=="crop":
+		if slot.is_empty():
+			available["wheat"]=free or item_quantity("wheat_seed")>=1
+			available["pumpkin"]=free or (int(career["level"])>=10 and item_quantity("pumpkin_seed")>=1)
+		elif status_=="planted":available["water"]=free or item_quantity("water")>=1
+		elif status_=="growing":
+			available["harvest"]=remaining==0
+			if not slot.get("fertilized",false) and remaining>0:available["fertilize"]=free or item_quantity("manure")>=1
+	elif kind=="animal":
+		if slot.is_empty():available["adopt"]=free or item_quantity("piglet")>=1
+		elif status_=="hungry":available["feed"]=free or item_quantity("wheat")>=2
+		elif status_=="fed":available["collect"]=remaining==0
+	for key in available:
+		farm_buttons[key].show()
+		farm_buttons[key].disabled=not ready or not available[key]
+	if not slot.is_empty():
+		farm_buttons["clear"].show()
+		farm_buttons["clear"].disabled=farm_pending
+
+func farm_action(op:String)->void:
+	if farm_pending or farm_selected<=0:return
+	if farm_buttons.has(op) and farm_buttons[op].disabled:return
+	if op=="clear":
+		farm_clear_id=farm_selected
+		farm_clear_dialog.popup_centered()
+		return
+	var product:=""
+	if op in ["wheat","pumpkin"]:
+		product=op
+		op="plant"
+	elif op=="adopt":product="pig"
+	farm_pending=true
+	farm_notice.text="Atualizando…"
+	village.player.action("/v1/world/farm",{"op":op,"product":product,"building_id":farm_selected})
+	refresh_farm()
+
+func on_farm_response(success:bool)->void:
+	farm_pending=false
+	if not farm_panel.visible:return
+	farm_notice.text="Manejo atualizado." if success else "Ação indisponível: confira insumos, ciclo e instalação."
+	refresh_farm()
+
+
+func confirm_farm_clear()->void:
+	if farm_pending or farm_clear_id<=0 or village.farm_slot(farm_clear_id).is_empty():return
+	farm_pending=true
+	village.player.action("/v1/world/farm",{"op":"clear","product":"","building_id":farm_clear_id})
+	farm_clear_id=0
+	refresh_farm()
