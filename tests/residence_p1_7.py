@@ -19,7 +19,7 @@ def start(env):
  p=subprocess.Popen([str(server)],env=env)
  for i in range(100):
   try:
-   assert req("/healthz")["phase"]=="P1.7.1";return p
+   assert req("/healthz")["phase"]=="P1.7.2";return p
   except OSError:time.sleep(.1)
  p.kill();p.wait();raise RuntimeError("server unavailable")
 def stop(p):

@@ -1,4 +1,5 @@
 extends Control
+const Moderna = preload("res://ui/moderna.gd")
 const Bravamar=preload("res://world/bravamar.gd")
 const WorldAudio=preload("res://world/world_audio.gd")
 var world_audio:Node
@@ -94,7 +95,10 @@ var market_panel:PanelContainer
 var market_catalog:OptionButton
 var market_tab:=0
 var market_tabs:TabBar
-var market_advanced:CheckBox
+var market_advanced:Button
+var market_list_box:VBoxContainer
+var market_custody:VBoxContainer
+var inventory_detail_box:VBoxContainer
 var market_search:LineEdit
 var market_form:HBoxContainer
 var market_list_title:Label
@@ -271,6 +275,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	status.hide()
 
 	action_hud=hud_panel(small,Control.PRESET_CENTER_BOTTOM)
+	action_hud.add_theme_stylebox_override("panel",Moderna.skin("action_bar",6,9,6))
 	action_hud.offset_bottom=-12
 	action_hud.grow_horizontal=Control.GROW_DIRECTION_BOTH
 	action_hud.grow_vertical=Control.GROW_DIRECTION_BEGIN
@@ -278,6 +283,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	combat_row.add_theme_constant_override("separation",5)
 	action_hud.add_child(combat_row)
 	basic_button=hud_button("F · Atq","Ataque automático (F)")
+	basic_button.icon=Moderna.tex("spell_sword")
+	basic_button.add_theme_constant_override("icon_max_width",16)
 	basic_button.pressed.connect(func():attack("basic"))
 	combat_row.add_child(basic_button)
 	stop_button=hud_button("Esc · Parar","Cancelar ataque")
@@ -285,6 +292,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	combat_row.add_child(stop_button)
 	stop_button.hide()
 	cut_button=hud_button("1 · Corte","Habilidade Corte (1)")
+	cut_button.icon=Moderna.tex("spell_fire")
+	cut_button.add_theme_constant_override("icon_max_width",16)
 	cut_button.pressed.connect(func():attack("cut"))
 	combat_row.add_child(cut_button)
 	potion_button=hud_button("H · Poção","Consumir poção de vida (H)")
@@ -367,7 +376,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	var settings_box:=VBoxContainer.new()
 	settings_box.add_theme_constant_override("separation",7)
 	settings_panel.add_child(settings_box)
-	settings_box.add_child(app.label("MENU DE JOGO",17,Color("#ead2a3")))
+	settings_box.add_child(Moderna.title("MENU DE JOGO",15))
 	var property_menu:=hud_button("R · Terrenos","Residências privadas")
 	property_menu.pressed.connect(open_residence)
 	settings_box.add_child(property_menu)
@@ -500,7 +509,7 @@ func on_camera_mode(mode:int)->void:
 
 func build_quest_ui(style:StyleBoxFlat)->void:
 	dialog_panel=PanelContainer.new()
-	dialog_panel.add_theme_stylebox_override("panel",style)
+	dialog_panel.add_theme_stylebox_override("panel",Moderna.panel(style))
 	add_child(dialog_panel)
 	dialog_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	dialog_panel.offset_left=-300
@@ -539,7 +548,7 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	box.add_child(close)
 	dialog_panel.hide()
 	journal_panel=PanelContainer.new()
-	journal_panel.add_theme_stylebox_override("panel",style)
+	journal_panel.add_theme_stylebox_override("panel",Moderna.panel(style))
 	add_child(journal_panel)
 	journal_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	journal_panel.offset_left=-280
@@ -547,7 +556,7 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_panel.offset_top=-160
 	var jbox:=VBoxContainer.new()
 	journal_panel.add_child(jbox)
-	jbox.add_child(app.label("DIÁRIO DE AVENTURA",22,Color("#ead2a3")))
+	jbox.add_child(Moderna.title("DIÁRIO DE AVENTURA",18))
 	journal_text=app.label("",17)
 	journal_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	journal_text.custom_minimum_size=Vector2(510,150)
@@ -805,15 +814,12 @@ func close_dialog()->void:
 	village.player.interaction_locked=false
 	update_status()
 
-func bar_style(c:Color)->StyleBoxFlat:
-	var box:=StyleBoxFlat.new()
-	box.bg_color=c
-	box.set_corner_radius_all(3)
-	return box
+func bar_style(c:Color)->StyleBoxTexture:
+	return Moderna.bar(c)
 
 func build_attributes(style:StyleBoxFlat)->void:
 	attribute_panel=PanelContainer.new()
-	attribute_panel.add_theme_stylebox_override("panel",style)
+	attribute_panel.add_theme_stylebox_override("panel",Moderna.panel(style))
 	add_child(attribute_panel)
 	attribute_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	attribute_panel.offset_left=-270
@@ -970,7 +976,7 @@ func item_icon(id:String)->Texture2D:
 
 func build_inventory(style:StyleBoxFlat)->void:
 	inventory_panel=PanelContainer.new()
-	inventory_panel.add_theme_stylebox_override("panel",style)
+	inventory_panel.add_theme_stylebox_override("panel",Moderna.panel(style))
 	add_child(inventory_panel)
 	inventory_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	inventory_panel.offset_left=-420
@@ -995,6 +1001,7 @@ func build_inventory(style:StyleBoxFlat)->void:
 	inventory_grid.add_theme_constant_override("v_separation",4)
 	body.add_child(inventory_grid)
 	var detail:=VBoxContainer.new()
+	inventory_detail_box=detail
 	detail.custom_minimum_size.x=280
 	detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_child(detail)
@@ -1014,6 +1021,7 @@ func build_inventory(style:StyleBoxFlat)->void:
 	inventory_panel.hide()
 
 func toggle_inventory()->void:
+	if is_instance_valid(market_panel) and market_panel.visible:close_market();return
 	if village.dialog_open or journal_panel.visible or attribute_panel.visible:return
 	village.player.cancel_auto_attack()
 	village.player.cancel_gather()
@@ -1050,6 +1058,42 @@ func equip_selected()->void:
 	var equipped:String=village.inventory.get("equipment",{}).get(slot,"")
 	village.player.action("/v1/world/equipment",{"slot":slot,"item":"" if equipped==inventory_selection else inventory_selection})
 
+func select_inventory_item(id:String)->void:
+	inventory_selection=id
+	if market_panel.visible:
+		market_search.clear()
+		market_tabs.current_tab=1
+		change_market_tab(1)
+		var index:=market_item_ids.find(id)
+		if index>=0:
+			market_catalog.select(index)
+			market_selected_order=0
+			render_market_orders()
+			refresh_market_controls()
+		else:market_status.text="Este item está equipado ou vinculado e não pode ser anunciado."
+	refresh_inventory()
+
+func market_inventory_layout(active:bool)->void:
+	inventory_grid.columns=5 if active else 8
+	inventory_detail_box.custom_minimum_size.x=190 if active else 280
+	inventory_details.custom_minimum_size.x=180 if active else 270
+	inventory_signature=""
+	if active:
+		inventory_panel.set_anchor(SIDE_LEFT,.5)
+		inventory_panel.set_anchor(SIDE_RIGHT,1)
+		inventory_panel.set_anchor(SIDE_TOP,.5)
+		inventory_panel.set_anchor(SIDE_BOTTOM,.5)
+		inventory_panel.offset_left=6
+		inventory_panel.offset_right=-12
+		inventory_panel.offset_top=-265
+		inventory_panel.offset_bottom=265
+	else:
+		inventory_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		inventory_panel.offset_left=-420
+		inventory_panel.offset_right=420
+		inventory_panel.offset_top=-248
+	inventory_title.add_theme_font_size_override("font_size",14 if active else 21)
+
 func refresh_inventory()->void:
 	if inventory_panel==null or village.inventory.is_empty():return
 	var data:Dictionary=village.inventory
@@ -1074,7 +1118,9 @@ func refresh_inventory()->void:
 		var stacks:Array=data["items"]
 		for i in range(40):
 			var b:=Button.new()
-			b.custom_minimum_size=Vector2(60,58)
+			b.custom_minimum_size=Vector2(42,40) if market_panel.visible else Vector2(60,58)
+			b.add_theme_stylebox_override("normal",Moderna.skin("slot",4,2,2))
+			b.add_theme_stylebox_override("disabled",Moderna.skin("slot",4,2,2))
 			b.expand_icon=true
 			if i<stacks.size():
 				var stack:Dictionary=stacks[i]
@@ -1091,7 +1137,7 @@ func refresh_inventory()->void:
 					b.add_theme_stylebox_override("normal",border)
 				if equipment.values().has(id):b.modulate=Color("#c2e9b4")
 				if inventory_selection==id:b.modulate=Color("#ffcf72")
-				b.pressed.connect(func():inventory_selection=id;refresh_inventory())
+				b.pressed.connect(func():select_inventory_item(id))
 			else:b.disabled=true
 			inventory_grid.add_child(b)
 	if not item_catalog.has(inventory_selection) or item_quantity(inventory_selection)<=0:
@@ -1114,11 +1160,11 @@ func refresh_inventory()->void:
 	if float(item["power"])>0:desc+="\nDano base: %.1f"%item["power"]
 	if float(item["armor"])>0:desc+="\nArmadura: %.1f · Resistência: %.1f"%[item["armor"],item["resistance"]]
 	inventory_details.text=desc
-	inventory_equip.visible=item["slot"]!=""
+	inventory_equip.visible=item["slot"]!="" and not market_panel.visible
 	inventory_equip.disabled=not meets or village.player.dead
 	inventory_equip.text="Desequipar" if equipment.get(item["slot"],"")==inventory_selection else "Equipar"
 	var is_potion:=inventory_selection in ["potion_health","potion_health_t2"]
-	inventory_use.visible=is_potion or inventory_selection in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"]
+	inventory_use.visible=not market_panel.visible and (is_potion or inventory_selection in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"])
 	inventory_use.text="Consumir "+str(item["name"])
 	inventory_use.disabled=village.player.dead or (is_potion and potion_button.disabled)
 
@@ -1132,7 +1178,7 @@ func show_item_feedback(message:String)->void:
 
 func hud_panel(style:StyleBoxFlat,preset:Control.LayoutPreset)->PanelContainer:
 	var panel:=PanelContainer.new()
-	panel.add_theme_stylebox_override("panel",style)
+	panel.add_theme_stylebox_override("panel",Moderna.panel(style))
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(preset)
 	hud_panels.append(panel)
@@ -1145,18 +1191,7 @@ func hud_button(text:String,tip:String)->Button:
 	b.focus_mode=Control.FOCUS_NONE
 	b.custom_minimum_size.y=26
 	b.add_theme_font_size_override("font_size",12)
-	var style:=StyleBoxFlat.new()
-	style.bg_color=Color(.14,.23,.18,.88)
-	style.set_corner_radius_all(4)
-	style.content_margin_left=7
-	style.content_margin_right=7
-	style.content_margin_top=3
-	style.content_margin_bottom=3
-	b.add_theme_stylebox_override("normal",style)
-	var hover:=style.duplicate() as StyleBoxFlat
-	hover.bg_color=Color(.25,.36,.27,.95)
-	b.add_theme_stylebox_override("hover",hover)
-	b.add_theme_color_override("font_color",Color("#e9e8db"))
+	Moderna.button(b)
 	b.pressed.connect(func():app.click_sound.play())
 	return b
 
@@ -1997,24 +2032,26 @@ func refresh_buffs(data:Dictionary)->void:
 
 func build_market_ui(style:StyleBoxFlat)->void:
 	market_panel=hud_panel(style,Control.PRESET_CENTER)
-	market_panel.offset_left=-438
-	market_panel.offset_right=438
+	market_panel.set_anchor(SIDE_LEFT,0)
+	market_panel.set_anchor(SIDE_RIGHT,.5)
+	market_panel.offset_left=12
+	market_panel.offset_right=-6
 	market_panel.offset_top=-270
 	market_panel.offset_bottom=270
 	var box:=VBoxContainer.new()
 	market_panel.add_child(box)
-	box.add_child(app.label("MERCADO DE BRAVAMAR · OREN",19,Color("#ead2a3")))
+	box.add_child(Moderna.title("MERCADO DE BRAVAMAR · OREN",16))
 	market_balance=app.label("",13)
 	box.add_child(market_balance)
 	market_tabs=TabBar.new()
-	for title in ["COMPRAR","VENDER","MINHAS ORDENS"]:market_tabs.add_tab(title)
+	for title in ["COMPRAR","VENDER","MINHAS ORDENS","CUSTÓDIA"]:market_tabs.add_tab(title)
 	box.add_child(market_tabs)
 	market_tabs.tab_changed.connect(change_market_tab)
 	var filters:=HBoxContainer.new()
 	box.add_child(filters)
 	market_search=LineEdit.new()
 	market_search.placeholder_text="Buscar item…"
-	market_search.custom_minimum_size.x=145
+	market_search.custom_minimum_size.x=105
 	market_search.text_changed.connect(func(_v):rebuild_market_catalog();render_market_orders();refresh_market_controls())
 	filters.add_child(market_search)
 	market_catalog=OptionButton.new()
@@ -2026,23 +2063,25 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	var refresh:=hud_button("Atualizar","Consultar ordens")
 	refresh.pressed.connect(func():market_action("inspect"))
 	filters.add_child(refresh)
-	var columns:=HBoxContainer.new()
-	columns.add_theme_constant_override("separation",12)
+	var columns:=VBoxContainer.new()
+	columns.add_theme_constant_override("separation",6)
 	box.add_child(columns)
 	var left:=VBoxContainer.new()
+	market_list_box=left
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	columns.add_child(left)
 	market_list_title=app.label("",12,Color("#ead2a3"))
 	left.add_child(market_list_title)
 	market_orders=ItemList.new()
-	market_orders.custom_minimum_size=Vector2(465,165)
+	market_orders.custom_minimum_size=Vector2(0,140)
 	market_orders.fixed_icon_size=Vector2i(24,24)
 	left.add_child(market_orders)
 	market_orders.item_selected.connect(select_market_order)
 	market_empty=app.label("",12,Color("#a8b8ad"))
 	left.add_child(market_empty)
-	market_advanced=CheckBox.new()
-	market_advanced.text="Encomendar · criar ordem de compra"
+	market_advanced=app.button("+ CRIAR ORDEM DE COMPRA",true)
+	market_advanced.toggle_mode=true
+	market_advanced.custom_minimum_size.y=36
 	market_advanced.toggled.connect(func(_v):market_selected_order=0;market_catalog_signature="";rebuild_market_catalog();render_market_orders();refresh_market_controls())
 	left.add_child(market_advanced)
 	market_form=HBoxContainer.new()
@@ -2063,14 +2102,17 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	left.add_child(market_cost)
 	var actions:=HBoxContainer.new()
 	left.add_child(actions)
-	market_place=hud_button("Comprar","Revisar item, quantidade e valor")
+	market_place=app.button("Comprar",true)
+	market_place.custom_minimum_size.y=36
+	market_place.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	market_place.pressed.connect(open_market_confirmation)
 	actions.add_child(market_place)
 	market_cancel=hud_button("Cancelar minha ordem","Devolver saldo não negociado à custódia")
 	market_cancel.pressed.connect(func():market_action("cancel"))
 	actions.add_child(market_cancel)
 	var right:=VBoxContainer.new()
-	right.custom_minimum_size.x=290
+	market_custody=right
+	right.custom_minimum_size.x=0
 	columns.add_child(right)
 	right.add_child(app.label("CUSTÓDIA · retire os recursos",13,Color("#ead2a3")))
 	market_claims=ItemList.new()
@@ -2110,6 +2152,9 @@ func open_market()->void:
 	village.dialog_open=true
 	village.player.interaction_locked=true
 	market_panel.show()
+	market_inventory_layout(true)
+	inventory_panel.show()
+	refresh_inventory()
 	market_data={}
 	market_selected_order=0
 	market_selected_claim=""
@@ -2124,6 +2169,8 @@ func close_market()->void:
 	market_confirm.hide()
 	market_confirm_body={}
 	market_panel.hide()
+	inventory_panel.hide()
+	market_inventory_layout(false)
 	village.dialog_open=false
 	village.player.interaction_locked=false
 
@@ -2138,6 +2185,8 @@ func market_order(id:int)->Dictionary:
 
 func change_market_tab(tab:int)->void:
 	market_tab=tab
+	market_list_box.visible=tab!=3
+	market_custody.visible=tab==3
 	market_selected_order=0
 	market_advanced.set_pressed_no_signal(false)
 	market_catalog_signature=""
@@ -2198,14 +2247,14 @@ func render_market_orders()->void:
 		if int(o["id"])==market_selected_order:selected=market_orders.item_count-1
 	if selected>=0:market_orders.select(selected)
 	else:market_selected_order=0
-	market_empty.text="Nenhuma oferta disponível para este item." if market_tab==0 else "Nenhuma ordem de compra para este item." if market_tab==1 else "Nenhuma ordem sua."
+	market_empty.text="Nenhuma oferta disponível para este item." if market_tab==0 else "Sem demanda ativa. Você pode anunciar normalmente." if market_tab==1 else "Nenhuma ordem sua."
 	market_empty.visible=market_order_ids.is_empty()
 
 func select_market_order(index:int)->void:
 	if index<0 or index>=market_order_ids.size():return
 	market_selected_order=market_order_ids[index]
 	var o:=market_order(market_selected_order)
-	if not o.is_empty() and market_tab!=2:
+	if not o.is_empty() and market_tab==0 and not market_advanced.button_pressed:
 		market_price.value=float(o["price"])
 		market_qty.value=1
 	refresh_market_controls()
@@ -2218,7 +2267,7 @@ func render_market()->void:
 	var wallet:Dictionary=market_data.get("wallet",{})
 	var gold:=int(wallet.get("gold",0))
 	if gold>0:
-		market_claims.add_item("%d gold"%gold)
+		market_claims.add_item("%d gold"%gold,Moderna.tex("coin_gold"))
 		market_claim_ids.append("gold")
 	var items:Dictionary=wallet.get("items",{})
 	for id in items:
@@ -2253,13 +2302,14 @@ func refresh_market_controls()->void:
 	var fee:=0 if direct else maxi(1,ceili(total*.02))
 	var gold:=int(village.inventory.get("gold",0))
 	var career:Dictionary=village.careers.get("merchant",{"level":1,"xp":0})
-	market_balance.text="Mercador Nv.%d · XP %d   |   Bolsa: %d G   |   Taxa anúncio 2%% · venda 5%%"%[career["level"],career["xp"],gold]
-	market_catalog.visible=market_tab!=2
+	market_balance.text="Mercador Nv.%d · XP %d | Bolsa: %d G | Taxas 2%% / 5%%"%[career["level"],career["xp"],gold]
+	market_catalog.visible=market_tab<2
 	market_advanced.visible=market_tab==0
-	market_form.visible=market_tab!=2
-	market_place.visible=market_tab!=2
+	market_advanced.text="← VOLTAR ÀS OFERTAS" if market_advanced.button_pressed else "+ CRIAR ORDEM DE COMPRA"
+	market_form.visible=market_tab<2
+	market_place.visible=market_tab<2
 	market_cancel.visible=market_tab==2
-	market_list_title.text=["OFERTAS À VENDA · menor preço primeiro","DEMANDA · maior preço primeiro","ORDENS DO PERSONAGEM"][market_tab]
+	market_list_title.text=["OFERTAS À VENDA · menor preço primeiro","DEMANDA EXISTENTE (opcional)","ORDENS DO PERSONAGEM","CUSTÓDIA"][market_tab]
 	market_place.text="Comprar" if direct else "Criar ordem de compra" if market_tab==0 else "Anunciar venda"
 	if market_tab==2:market_cost.text="Selecione uma ordem para cancelar o saldo restante."
 	elif direct:market_cost.text="Selecione uma oferta." if o.is_empty() else "Total a pagar: %d G · sem taxa de anúncio"%total
@@ -2271,6 +2321,13 @@ func refresh_market_controls()->void:
 	var invalid:bool=item=="" or (direct and (o.is_empty() or o.get("side")!="sell" or o.get("mine",false) or q>int(o.get("remaining",0)))) or (market_tab==1 and (available<q or own_equipped))
 	var cost:=total+fee if market_tab==0 else fee
 	market_place.disabled=market_pending or not village.player.online or invalid or gold<cost
+	if market_tab==1:
+		if item=="":market_cost.text="Clique em um item negociável na bolsa."
+		elif own_equipped:market_cost.text="Retire o equipamento antes de anunciar."
+		elif available<q:market_cost.text="Quantidade insuficiente."
+		elif gold<cost:market_cost.text+=" · Faltam %d G para a taxa."%(cost-gold)
+		else:market_cost.text+=" · Não exige ordem de compra."
+
 	market_cancel.disabled=market_pending or not o.get("mine",false)
 	market_claim.disabled=market_pending or market_selected_claim==""
 
@@ -2314,4 +2371,4 @@ func on_market_response(data:Dictionary,success:bool)->void:
 	if not market_panel.visible:return
 	if data.has("market"):market_data=data["market"]
 	render_market()
-	market_status.text=("Mercado atualizado." if market_op=="inspect" else "Operação concluída. Confira ordens e custódia.") if success else "Oferta indisponível ou saldo insuficiente. Nenhuma compra foi feita; confira os preços atualizados."
+	market_status.text=("Mercado atualizado." if market_op=="inspect" else "Operação concluída. Confira ordens e custódia.") if success else "Operação recusada: confira saldo, itens, limites e preços atualizados."

@@ -1,4 +1,5 @@
 extends Control
+const Moderna = preload("res://ui/moderna.gd")
 const Hall=preload("res://character_hall.gd")
 var app: Control
 var hall: Node3D
@@ -85,7 +86,7 @@ func setup(parent:Control)->void:
 	style.content_margin_right=18
 	style.content_margin_top=14
 	style.content_margin_bottom=14
-	right.add_theme_stylebox_override("panel",style)
+	right.add_theme_stylebox_override("panel",Moderna.panel(style))
 	row.add_child(right)
 	var scroll:=ScrollContainer.new()
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED

@@ -27,8 +27,12 @@ func run()->void:
 	var w=app.world_preview
 	w.open_market()
 	if not await wait_market(w) or not w.market_panel.visible:fail("panel near Oren");return
+	await process_frame
+	await process_frame
+	if not w.inventory_panel.visible or w.market_panel.get_global_rect().intersects(w.inventory_panel.get_global_rect()):fail("side by side "+str(w.market_panel.get_global_rect())+" "+str(w.inventory_panel.get_global_rect()));return
 	if role=="seller":
-		w.change_market_tab(1)
+		w.select_inventory_item("pine_log")
+		if not w.market_order_ids.is_empty():fail("unexpected demand");return
 		if w.market_item_ids.has("pumpkin") or not w.market_item_ids.has("pine_log"):fail("sell inventory only");return
 		w.market_catalog.select(w.market_item_ids.find("pine_log"))
 		w.render_market_orders()
@@ -58,12 +62,14 @@ func run()->void:
 		w.market_confirm.confirmed.emit()
 		w.market_confirm.hide()
 		if not await wait_market(w) or int(w.market_data["wallet"]["items"].get("pine_log",0))!=3:fail("match");return
+		w.change_market_tab(3)
 		w.market_selected_claim="pine_log"
 		w.refresh_market_controls()
 		w.market_claim.pressed.emit()
 		if not await wait_market(w) or w.item_quantity("pine_log")!=3:fail("claim");return
 	print("CW_P17_MARKET_UI_OK ",role)
 	w.close_market()
+	if w.inventory_panel.visible:fail("inventory not closed");return
 	app.close_world_preview()
 	await idle(app)
 	app.logout()
