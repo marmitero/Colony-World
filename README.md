@@ -168,3 +168,6 @@ Botica de Nilo T1/T2: poções de vida, ensopados, chá e tônico; receitas cons
 
 ## P1.7 — Mercador e mercado
 Converse com Oren em Bravamar e abra Mercado. Escolha item, compra/venda, quantidade e preço unitário. Ordens compatíveis cruzam automaticamente por preço e antiguidade, inclusive quando outro jogador está offline. Taxa de anúncio 2%, de venda 5%, custódia de gold e itens, cancelamento e retirada. Mercador recebe XP de negócios entre contas distintas. [Documentação e balanceamento](docs/p1/P1.7.md). Entregue para aprovação.
+
+### P1.7.1 — Mercado mais intuitivo
+Comprar: ofertas ativas, busca, preço fixo, quantidade e confirmação. Vender: somente itens comerciáveis em bolsa. Minhas ordens e custódia. Encomendas preservadas como opção avançada; compra imediata não gera taxa de anúncio.

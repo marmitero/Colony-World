@@ -192,3 +192,73 @@ func TestMarketPriceTimePriorityAndBuyEscrow(t *testing.T) {
 		t.Fatal(after.Market)
 	}
 }
+
+func TestInstantPurchaseExactOffer(t *testing.T) {
+	s, e := Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	makePlayer := func(name string) (string, string) {
+		t.Helper()
+		email := name + "@example.test"
+		_, e := s.Register(email, "fixture-only-password-123")
+		if e != nil {
+			t.Fatal(e)
+		}
+		l, e := s.Login(email, "fixture-only-password-123")
+		if e != nil {
+			t.Fatal(e)
+		}
+		r, e := s.CreateCharacter(l.Token, CharacterInput{1, name, Appearance{Body: "standard", Outfit: "earth"}})
+		if e != nil {
+			t.Fatal(e)
+		}
+		id := r.Slots[0].ID
+		_, e = s.ChangeCharacter(l.Token, id, "select")
+		if e != nil {
+			t.Fatal(e)
+		}
+		_, e = s.mutateProgress(l.Token, id, func(c *Character, _ *Progression) error { c.Gold = 100; return nil })
+		if e != nil {
+			t.Fatal(e)
+		}
+		return l.Token, id
+	}
+	ta, a := makePlayer("Seller")
+	tb, b := makePlayer("Buyer")
+	if _, e = s.MarketAction(ta, a, MarketInput{Op: "place", Side: "sell", Item: "pine_log", Price: 10, Quantity: 3}); !errors.Is(e, ErrMarket) {
+		t.Fatal("absent inventory", e)
+	}
+	c, _ := s.Selected(ta)
+	if c.Gold != 100 {
+		t.Fatal("charged rejected sale")
+	}
+	_, e = s.mutateProgress(ta, a, func(c *Character, _ *Progression) error { c.add("pine_log", 3); return nil })
+	if e != nil {
+		t.Fatal(e)
+	}
+	_, e = s.MarketAction(ta, a, MarketInput{Op: "place", Side: "sell", Item: "pine_log", Price: 10, Quantity: 3})
+	if e != nil {
+		t.Fatal(e)
+	}
+	o := s.MarketView(b).Orders[0]
+	for _, in := range []MarketInput{
+		{Op: "take", OrderID: o.ID, Item: "pine_log", Price: 11, Quantity: 2},
+		{Op: "take", OrderID: o.ID, Item: "pine_log", Price: 10, Quantity: 4},
+	} {
+		if _, e = s.MarketAction(tb, b, in); !errors.Is(e, ErrMarket) {
+			t.Fatal("stale offer", e)
+		}
+	}
+	c, _ = s.Selected(tb)
+	if c.Gold != 100 || len(s.MarketView(b).Orders) != 1 {
+		t.Fatal("rejected purchase changed state")
+	}
+	c, e = s.MarketAction(tb, b, MarketInput{Op: "take", OrderID: o.ID, Item: "pine_log", Price: 10, Quantity: 2})
+	if e != nil || c.Gold != 80 || c.Market.Items["pine_log"] != 2 || len(s.MarketView(b).Orders) != 1 {
+		t.Fatal(c, e)
+	}
+	if _, e = s.MarketAction(tb, b, MarketInput{Op: "take", OrderID: o.ID, Item: "pine_log", Price: 10, Quantity: 2}); !errors.Is(e, ErrMarket) {
+		t.Fatal("remaining quantity", e)
+	}
+}

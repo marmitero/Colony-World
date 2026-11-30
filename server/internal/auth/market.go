@@ -324,6 +324,41 @@ func (s *Service) MarketAction(token, id string, in MarketInput) (Character, err
 			kept = append(kept, incoming)
 		}
 		book.Orders = kept
+	case "take":
+		// An instant purchase is bound to the offer and confirmed unit price;
+		// stale or partially depleted offers never produce a different order.
+		found := false
+		for i, o := range book.Orders {
+			if o.ID != in.OrderID {
+				continue
+			}
+			seller, account := marketClone(m, o.Owner)
+			if seller == nil || account == actorAccount || o.Side != "sell" || o.Item != in.Item || o.Price != in.Price || in.Quantity < 1 || in.Quantity > o.Remaining {
+				return Character{}, ErrMarket
+			}
+			gross := o.Price * in.Quantity
+			if actor.Gold < gross {
+				return Character{}, ErrMarket
+			}
+			tax := marketTax(gross)
+			actor.Gold -= gross
+			if !creditItem(actor, o.Item, in.Quantity) || !creditGold(seller, gross-tax) {
+				return Character{}, ErrMarket
+			}
+			marketReceipt(actor, MarketReceipt{"buy", o.Item, in.Quantity, o.Price, 0, now})
+			marketReceipt(seller, MarketReceipt{"sell", o.Item, in.Quantity, o.Price, tax, now})
+			marketXP(actor, gross, tax, now)
+			marketXP(seller, gross, tax, now)
+			book.Orders[i].Remaining -= in.Quantity
+			if book.Orders[i].Remaining == 0 {
+				book.Orders = append(book.Orders[:i], book.Orders[i+1:]...)
+			}
+			found = true
+			break
+		}
+		if !found {
+			return Character{}, ErrMarket
+		}
 	case "cancel":
 		found := false
 		for i, o := range book.Orders {

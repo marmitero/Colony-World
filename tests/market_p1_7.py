@@ -16,7 +16,7 @@ def req(path,body=None,token="",status=200):
 def start(env):
  p=subprocess.Popen([str(server)],env=env)
  for i in range(100):
-  try:assert req("/healthz")["phase"]=="P1.7";return p
+  try:assert req("/healthz")["phase"]=="P1.7.1";return p
   except OSError:time.sleep(.1)
  p.kill();p.wait();raise RuntimeError("server unavailable")
 def stop(p):p.terminate();p.wait(timeout=10)
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as d:
   order=v["market"]["orders"][0]["id"]
   market(s,"cancel",order_id=order);market(s,"claim",item="gold");v=market(s,"claim",item="pine_log")
   assert v["inventory"]["gold"]==127 and sum(x["quantity"] for x in v["inventory"]["items"] if x["item_id"]=="pine_log")==5
-  v=market(b,"claim",item="gold");assert v["inventory"]["gold"]==69
+  v=market(b,"inspect");assert v["inventory"]["gold"]==70 and v["market"]["wallet"]["gold"]==0
   stop(p);p=start(env);s,_=login("seller");v=market(s,"inspect")
   assert v["inventory"]["gold"]==127 and v["careers"]["merchant"]["xp"]==3 and not v["market"]["orders"]
   print("CW_P17_MARKET_PERSISTENCE_OK")

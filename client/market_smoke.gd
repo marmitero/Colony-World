@@ -27,24 +27,36 @@ func run()->void:
 	var w=app.world_preview
 	w.open_market()
 	if not await wait_market(w) or not w.market_panel.visible:fail("panel near Oren");return
-	w.market_catalog.select(w.market_item_ids.find("pine_log"))
-	w.render_market_orders()
 	if role=="seller":
-		w.market_side.select(1)
+		w.change_market_tab(1)
+		if w.market_item_ids.has("pumpkin") or not w.market_item_ids.has("pine_log"):fail("sell inventory only");return
+		w.market_catalog.select(w.market_item_ids.find("pine_log"))
+		w.render_market_orders()
+		w.refresh_market_controls()
 		w.market_qty.value=5
 		w.market_price.value=10
 		w.refresh_market_controls()
 		if w.market_place.disabled:fail("sell button");return
 		w.market_place.pressed.emit()
-		if not await wait_market(w) or w.item_quantity("pine_log")!=3 or w.market_data["orders"].size()!=1:fail("listed");return
+		if not w.market_confirm.visible:fail("confirm sell");return
+		w.market_confirm.confirmed.emit()
+		w.market_confirm.hide()
+		if not await wait_market(w) or w.item_quantity("pine_log")!=3 or w.market_data["orders"].size()!=1:fail("listed "+str(w.market_data)+" qty="+str(w.item_quantity("pine_log"))+" status="+w.market_status.text);return
 	else:
 		if w.market_order_ids.size()!=1:fail("order visible");return
 		w.select_market_order(0)
 		w.market_qty.value=3
-		w.market_price.value=12
+		w.market_price.value=10
 		w.refresh_market_controls()
 		if w.market_place.disabled:fail("buy button");return
 		w.market_place.pressed.emit()
+		if not w.market_confirm.visible or not w.market_confirm.dialog_text.contains("30 gold"):fail("confirm exact price");return
+		w.market_confirm.canceled.emit()
+		w.market_confirm.hide()
+		if w.market_pending or w.item_quantity("pine_log")!=0:fail("cancel changed state");return
+		w.market_place.pressed.emit()
+		w.market_confirm.confirmed.emit()
+		w.market_confirm.hide()
 		if not await wait_market(w) or int(w.market_data["wallet"]["items"].get("pine_log",0))!=3:fail("match");return
 		w.market_selected_claim="pine_log"
 		w.refresh_market_controls()

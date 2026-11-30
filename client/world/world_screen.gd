@@ -92,7 +92,16 @@ var command_panel:PanelContainer
 var command_input:LineEdit
 var market_panel:PanelContainer
 var market_catalog:OptionButton
-var market_side:OptionButton
+var market_tab:=0
+var market_tabs:TabBar
+var market_advanced:CheckBox
+var market_search:LineEdit
+var market_form:HBoxContainer
+var market_list_title:Label
+var market_empty:Label
+var market_confirm:ConfirmationDialog
+var market_confirm_body:Dictionary={}
+var market_catalog_signature:=""
 var market_price:SpinBox
 var market_qty:SpinBox
 var market_orders:ItemList
@@ -101,7 +110,6 @@ var market_history:Label
 var market_status:Label
 var market_cost:Label
 var market_balance:Label
-var market_mine:CheckBox
 var market_place:Button
 var market_cancel:Button
 var market_claim:Button
@@ -455,7 +463,9 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 
 
 func update_status()->void:
-	if is_instance_valid(market_panel) and market_panel.visible:refresh_market_controls()
+	if is_instance_valid(market_panel) and market_panel.visible:
+		rebuild_market_catalog()
+		refresh_market_controls()
 	if is_instance_valid(farm_menu):farm_menu.visible=village.instance_id==village.selected.get("id")
 	if is_instance_valid(farm_panel) and farm_panel.visible:
 		if village.instance_id!=village.selected.get("id"):close_farm()
@@ -549,6 +559,7 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 
 func _input(event:InputEvent)->void:
 	if is_instance_valid(market_panel) and market_panel.visible:
+		if is_instance_valid(market_confirm) and market_confirm.visible:return
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
 			close_market()
 			get_viewport().set_input_as_handled()
@@ -1986,29 +1997,32 @@ func refresh_buffs(data:Dictionary)->void:
 
 func build_market_ui(style:StyleBoxFlat)->void:
 	market_panel=hud_panel(style,Control.PRESET_CENTER)
-	market_panel.offset_left=-430
-	market_panel.offset_right=430
-	market_panel.offset_top=-260
-	market_panel.offset_bottom=260
+	market_panel.offset_left=-438
+	market_panel.offset_right=438
+	market_panel.offset_top=-270
+	market_panel.offset_bottom=270
 	var box:=VBoxContainer.new()
 	market_panel.add_child(box)
 	box.add_child(app.label("MERCADO DE BRAVAMAR · OREN",19,Color("#ead2a3")))
 	market_balance=app.label("",13)
 	box.add_child(market_balance)
+	market_tabs=TabBar.new()
+	for title in ["COMPRAR","VENDER","MINHAS ORDENS"]:market_tabs.add_tab(title)
+	box.add_child(market_tabs)
+	market_tabs.tab_changed.connect(change_market_tab)
 	var filters:=HBoxContainer.new()
 	box.add_child(filters)
+	market_search=LineEdit.new()
+	market_search.placeholder_text="Buscar item…"
+	market_search.custom_minimum_size.x=145
+	market_search.text_changed.connect(func(_v):rebuild_market_catalog();render_market_orders();refresh_market_controls())
+	filters.add_child(market_search)
 	market_catalog=OptionButton.new()
 	market_catalog.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for id in item_order:
-		if item_catalog[id]["bound"]:continue
-		market_item_ids.append(id)
-		market_catalog.add_item(item_catalog[id]["name"])
+	market_catalog.get_popup().add_theme_constant_override("icon_max_width",24)
+	market_catalog.add_theme_constant_override("icon_max_width",24)
 	filters.add_child(market_catalog)
-	market_catalog.item_selected.connect(func(_i):render_market_orders();refresh_market_controls())
-	market_mine=CheckBox.new()
-	market_mine.text="Minhas ordens"
-	market_mine.toggled.connect(func(_on):render_market_orders())
-	filters.add_child(market_mine)
+	market_catalog.item_selected.connect(func(_i):market_selected_order=0;render_market_orders();refresh_market_controls())
 	var refresh:=hud_button("Atualizar","Consultar ordens")
 	refresh.pressed.connect(func():market_action("inspect"))
 	filters.add_child(refresh)
@@ -2018,26 +2032,29 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	var left:=VBoxContainer.new()
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	columns.add_child(left)
-	left.add_child(app.label("ORDENS · escolha oferta para preencher preço",12,Color("#ead2a3")))
+	market_list_title=app.label("",12,Color("#ead2a3"))
+	left.add_child(market_list_title)
 	market_orders=ItemList.new()
-	market_orders.custom_minimum_size=Vector2(430,175)
+	market_orders.custom_minimum_size=Vector2(465,165)
+	market_orders.fixed_icon_size=Vector2i(24,24)
 	left.add_child(market_orders)
 	market_orders.item_selected.connect(select_market_order)
-	var form:=HBoxContainer.new()
-	left.add_child(form)
-	market_side=OptionButton.new()
-	market_side.add_item("Comprar")
-	market_side.add_item("Vender")
-	market_side.item_selected.connect(func(_i):refresh_market_controls())
-	form.add_child(market_side)
+	market_empty=app.label("",12,Color("#a8b8ad"))
+	left.add_child(market_empty)
+	market_advanced=CheckBox.new()
+	market_advanced.text="Encomendar · criar ordem de compra"
+	market_advanced.toggled.connect(func(_v):market_selected_order=0;market_catalog_signature="";rebuild_market_catalog();render_market_orders();refresh_market_controls())
+	left.add_child(market_advanced)
+	market_form=HBoxContainer.new()
+	left.add_child(market_form)
 	for field in ["Qtd.","Gold/un."]:
-		form.add_child(app.label(field,12))
+		market_form.add_child(app.label(field,12))
 		var spin:=SpinBox.new()
 		spin.min_value=1
 		spin.max_value=100 if field=="Qtd." else 100000
 		spin.step=1
 		spin.value=1
-		form.add_child(spin)
+		market_form.add_child(spin)
 		spin.value_changed.connect(func(_v):refresh_market_controls())
 		if field=="Qtd.":market_qty=spin
 		else:market_price=spin
@@ -2046,18 +2063,19 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	left.add_child(market_cost)
 	var actions:=HBoxContainer.new()
 	left.add_child(actions)
-	market_place=hud_button("Criar ordem","Reservar recursos e cruzar melhores preços")
-	market_place.pressed.connect(func():market_action("place"))
+	market_place=hud_button("Comprar","Revisar item, quantidade e valor")
+	market_place.pressed.connect(open_market_confirmation)
 	actions.add_child(market_place)
 	market_cancel=hud_button("Cancelar minha ordem","Devolver saldo não negociado à custódia")
 	market_cancel.pressed.connect(func():market_action("cancel"))
 	actions.add_child(market_cancel)
 	var right:=VBoxContainer.new()
-	right.custom_minimum_size.x=320
+	right.custom_minimum_size.x=290
 	columns.add_child(right)
 	right.add_child(app.label("CUSTÓDIA · retire os recursos",13,Color("#ead2a3")))
 	market_claims=ItemList.new()
-	market_claims.custom_minimum_size=Vector2(320,108)
+	market_claims.custom_minimum_size=Vector2(290,105)
+	market_claims.fixed_icon_size=Vector2i(24,24)
 	right.add_child(market_claims)
 	market_claims.item_selected.connect(func(i):market_selected_claim=market_claim_ids[i];refresh_market_controls())
 	market_claim=hud_button("Retirar selecionado","Itens transferidos até a capacidade da bolsa")
@@ -2066,7 +2084,7 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	right.add_child(app.label("NEGÓCIOS RECENTES",13,Color("#ead2a3")))
 	market_history=app.label("Nenhuma transação.",11)
 	market_history.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	market_history.custom_minimum_size=Vector2(300,84)
+	market_history.custom_minimum_size=Vector2(285,84)
 	right.add_child(market_history)
 	market_status=app.label("",12,Color("#f2dfa0"))
 	market_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -2074,6 +2092,13 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	var close:=hud_button("Fechar · Esc","Voltar à vila")
 	close.pressed.connect(close_market)
 	box.add_child(close)
+	market_confirm=ConfirmationDialog.new()
+	market_confirm.title="Confirmar negociação"
+	market_confirm.ok_button_text="Confirmar"
+	market_confirm.cancel_button_text="Cancelar"
+	market_confirm.confirmed.connect(confirm_market_trade)
+	market_confirm.canceled.connect(func():market_confirm_body={})
+	add_child(market_confirm)
 	market_panel.hide()
 
 func open_market()->void:
@@ -2088,11 +2113,16 @@ func open_market()->void:
 	market_data={}
 	market_selected_order=0
 	market_selected_claim=""
+	market_search.clear()
+	market_tabs.current_tab=0
+	change_market_tab(0)
 	render_market()
 	market_action("inspect")
 
 func close_market()->void:
 	if not is_instance_valid(market_panel) or not market_panel.visible:return
+	market_confirm.hide()
+	market_confirm_body={}
 	market_panel.hide()
 	village.dialog_open=false
 	village.player.interaction_locked=false
@@ -2106,6 +2136,42 @@ func market_order(id:int)->Dictionary:
 		if int(order["id"])==id:return order
 	return {}
 
+func change_market_tab(tab:int)->void:
+	market_tab=tab
+	market_selected_order=0
+	market_advanced.set_pressed_no_signal(false)
+	market_catalog_signature=""
+	rebuild_market_catalog()
+	render_market_orders()
+	refresh_market_controls()
+
+func rebuild_market_catalog()->void:
+	if not is_instance_valid(market_catalog):return
+	var old:=market_item()
+	var query:=market_search.text.strip_edges().to_lower()
+	var ids:Array[String]=[]
+	if market_tab==0 and not market_advanced.button_pressed:ids.append("")
+	var eq:Dictionary=village.inventory.get("equipment",{})
+	for id in item_order:
+		if item_catalog[id]["bound"]:continue
+		if market_tab==1 and (item_quantity(id)<=0 or eq.values().has(id)):continue
+		if query!="" and not str(item_catalog[id]["name"]).to_lower().contains(query):continue
+		ids.append(id)
+	var signature:=JSON.stringify([market_tab,ids, village.inventory.get("items",[]) if market_tab==1 else []])
+	if signature==market_catalog_signature:return
+	market_catalog_signature=signature
+	market_catalog.clear()
+	market_item_ids=ids
+	for id in ids:
+		if id=="":
+			market_catalog.add_item("Todos os itens")
+			continue
+		var name_:String=item_catalog[id]["name"]
+		if market_tab==1:name_+=" ×"+str(item_quantity(id))
+		market_catalog.add_icon_item(item_icon(id),name_)
+	if not ids.is_empty():market_catalog.select(maxi(0,ids.find(old)))
+	else:market_selected_order=0
+
 func render_market_orders()->void:
 	if not is_instance_valid(market_orders):return
 	market_orders.clear()
@@ -2116,29 +2182,36 @@ func render_market_orders()->void:
 		if int(a["price"])==int(b["price"]):return int(a["id"])<int(b["id"])
 		return int(a["price"])<int(b["price"]) if a["side"]=="sell" else int(a["price"])>int(b["price"]))
 	var selected:=-1
+	var query:=market_search.text.strip_edges().to_lower()
 	for o in orders:
-		if not market_mine.button_pressed and o["item"]!=market_item():continue
-		if market_mine.button_pressed and not o["mine"]:continue
-		var side:="VENDA" if o["side"]=="sell" else "COMPRA"
+		if market_tab==2:
+			if not o["mine"]:continue
+			if query!="" and not str(item_catalog[o["item"]]["name"]).to_lower().contains(query):continue
+		else:
+			if market_item()!="" and o["item"]!=market_item():continue
+			if query!="" and not str(item_catalog[o["item"]]["name"]).to_lower().contains(query):continue
+			if market_tab==0 and (o["side"]!="sell" or o["mine"]):continue
+			if market_tab==1 and (o["side"]!="buy" or o["mine"]):continue
 		var name_:String=item_catalog.get(o["item"],{}).get("name",o["item"])
-		market_orders.add_item("%s · %s · %d × %d G%s"%[side,name_,o["remaining"],o["price"]," · SUA" if o["mine"] else ""])
+		market_orders.add_item("%s · %d un. · %d G/un. · T%d"%[name_,o["remaining"],o["price"],item_catalog[o["item"]]["tier"]]+(" · "+("COMPRA" if o["side"]=="buy" else "VENDA") if market_tab==2 else ""),item_icon(o["item"]))
 		market_order_ids.append(int(o["id"]))
 		if int(o["id"])==market_selected_order:selected=market_orders.item_count-1
 	if selected>=0:market_orders.select(selected)
 	else:market_selected_order=0
+	market_empty.text="Nenhuma oferta disponível para este item." if market_tab==0 else "Nenhuma ordem de compra para este item." if market_tab==1 else "Nenhuma ordem sua."
+	market_empty.visible=market_order_ids.is_empty()
 
 func select_market_order(index:int)->void:
 	if index<0 or index>=market_order_ids.size():return
 	market_selected_order=market_order_ids[index]
 	var o:=market_order(market_selected_order)
-	if not o.is_empty() and not o["mine"]:
-		market_catalog.select(market_item_ids.find(o["item"]))
-		market_side.select(0 if o["side"]=="sell" else 1)
+	if not o.is_empty() and market_tab!=2:
 		market_price.value=float(o["price"])
-		market_qty.value=float(o["remaining"])
+		market_qty.value=1
 	refresh_market_controls()
 
 func render_market()->void:
+	rebuild_market_catalog()
 	render_market_orders()
 	market_claims.clear()
 	market_claim_ids.clear()
@@ -2149,7 +2222,7 @@ func render_market()->void:
 		market_claim_ids.append("gold")
 	var items:Dictionary=wallet.get("items",{})
 	for id in items:
-		market_claims.add_item("%s ×%d"%[item_catalog.get(id,{}).get("name",id),items[id]])
+		market_claims.add_item("%s ×%d"%[item_catalog.get(id,{}).get("name",id),items[id]],item_icon(id))
 		market_claim_ids.append(id)
 	var idx:=market_claim_ids.find(market_selected_claim)
 	if idx>=0:market_claims.select(idx)
@@ -2162,29 +2235,77 @@ func render_market()->void:
 
 func refresh_market_controls()->void:
 	if not is_instance_valid(market_cost) or not is_instance_valid(market_place) or not is_instance_valid(market_claim):return
+	var direct:=market_tab==0 and not market_advanced.button_pressed
+	var o:=market_order(market_selected_order)
+	var item:String=o.get("item",market_item()) if direct else market_item()
+	var available:=item_quantity(item)
+	var limit:=100
+	if direct and not o.is_empty():limit=int(o["remaining"])
+	if market_tab==1:limit=maxi(1,mini(100,available))
+	market_qty.set_block_signals(true)
+	market_qty.max_value=limit
+	market_qty.set_block_signals(false)
+	market_price.editable=not direct
+	if direct and not o.is_empty():market_price.set_value_no_signal(float(o["price"]))
 	var q:=int(market_qty.value)
 	var p:=int(market_price.value)
 	var total:=q*p
-	var fee:=maxi(1,ceili(total*.02))
-	var buy:=market_side.selected==0
+	var fee:=0 if direct else maxi(1,ceili(total*.02))
 	var gold:=int(village.inventory.get("gold",0))
 	var career:Dictionary=village.careers.get("merchant",{"level":1,"xp":0})
-	market_balance.text="Mercador Nv.%d · XP %d   |   Bolsa: %d G   |   Taxa de anúncio: 2%% · venda: 5%%"%[career["level"],career["xp"],gold]
-	market_cost.text="%d G de valor · taxa %d G · %s"%[total,fee,"reserva "+str(total+fee)+" G" if buy else "em bolsa: "+str(item_quantity(market_item()))]
-	market_place.disabled=market_pending or not village.player.online or market_item()=="" or gold<fee+(total if buy else 0) or (not buy and (item_quantity(market_item())<q or village.inventory.get("equipment",{}).values().has(market_item())))
-	market_cancel.disabled=market_pending or not market_order(market_selected_order).get("mine",false)
+	market_balance.text="Mercador Nv.%d · XP %d   |   Bolsa: %d G   |   Taxa anúncio 2%% · venda 5%%"%[career["level"],career["xp"],gold]
+	market_catalog.visible=market_tab!=2
+	market_advanced.visible=market_tab==0
+	market_form.visible=market_tab!=2
+	market_place.visible=market_tab!=2
+	market_cancel.visible=market_tab==2
+	market_list_title.text=["OFERTAS À VENDA · menor preço primeiro","DEMANDA · maior preço primeiro","ORDENS DO PERSONAGEM"][market_tab]
+	market_place.text="Comprar" if direct else "Criar ordem de compra" if market_tab==0 else "Anunciar venda"
+	if market_tab==2:market_cost.text="Selecione uma ordem para cancelar o saldo restante."
+	elif direct:market_cost.text="Selecione uma oferta." if o.is_empty() else "Total a pagar: %d G · sem taxa de anúncio"%total
+	elif market_tab==0:market_cost.text="Reserva: %d G + %d G taxa = %d G"%[total,fee,total+fee]
+	else:
+		var tax:=mini(total-1,ceili(total*.05))
+		market_cost.text="Em bolsa: %d · anúncio %d G · venda integral líquida estimada %d G"%[available,fee,total-tax]
+	var own_equipped:bool=village.inventory.get("equipment",{}).values().has(item)
+	var invalid:bool=item=="" or (direct and (o.is_empty() or o.get("side")!="sell" or o.get("mine",false) or q>int(o.get("remaining",0)))) or (market_tab==1 and (available<q or own_equipped))
+	var cost:=total+fee if market_tab==0 else fee
+	market_place.disabled=market_pending or not village.player.online or invalid or gold<cost
+	market_cancel.disabled=market_pending or not o.get("mine",false)
 	market_claim.disabled=market_pending or market_selected_claim==""
+
+func open_market_confirmation()->void:
+	if market_pending or market_place.disabled:return
+	var direct:=market_tab==0 and not market_advanced.button_pressed
+	var item:String=market_order(market_selected_order).get("item",market_item()) if direct else market_item()
+	var qty:=int(market_qty.value)
+	var price:=int(market_price.value)
+	var total:=qty*price
+	var fee:=0 if direct else maxi(1,ceili(total*.02))
+	market_confirm_body={"op":"take" if direct else "place","side":"buy" if market_tab==0 else "sell","item":item,"price":price,"quantity":qty}
+	if direct:market_confirm_body["order_id"]=market_selected_order
+	market_confirm.title="Confirmar compra" if direct else "Confirmar ordem de compra" if market_tab==0 else "Confirmar anúncio de venda"
+	var cost:="Total a pagar: %d gold (sem taxa de anúncio)"%total if direct else "Total reservado: %d gold (inclui %d G de taxa)"%[total+fee,fee] if market_tab==0 else "Taxa de anúncio: %d gold · valor bruto: %d G"%[fee,total]
+	market_confirm.dialog_text="%s × %d\nPreço unitário: %d gold\n\n%s"%[item_catalog[item]["name"],qty,price,cost]
+	market_confirm.popup_centered()
+
+func confirm_market_trade()->void:
+	if market_pending or market_confirm_body.is_empty() or not village.player.online:return
+	var body:=market_confirm_body.duplicate()
+	market_confirm_body={}
+	send_market(body)
 
 func market_action(op:String)->void:
 	if market_pending or not village.player.online:return
-	market_pending=true
-	market_op=op
-	market_status.text="Consultando mercado…"
 	var body:Dictionary={"op":op}
-	if op=="place":
-		body.merge({"side":"buy" if market_side.selected==0 else "sell","item":market_item(),"price":int(market_price.value),"quantity":int(market_qty.value)})
-	elif op=="cancel":body["order_id"]=market_selected_order
+	if op=="cancel":body["order_id"]=market_selected_order
 	elif op=="claim":body["item"]=market_selected_claim
+	send_market(body)
+
+func send_market(body:Dictionary)->void:
+	market_pending=true
+	market_op=body["op"]
+	market_status.text="Consultando mercado…"
 	village.player.action("/v1/world/market",body)
 	refresh_market_controls()
 
@@ -2193,4 +2314,4 @@ func on_market_response(data:Dictionary,success:bool)->void:
 	if not market_panel.visible:return
 	if data.has("market"):market_data=data["market"]
 	render_market()
-	market_status.text=("Mercado atualizado." if market_op=="inspect" else "Operação concluída. Confira ordens e custódia.") if success else "Operação indisponível: confira saldo, itens, ordem e proximidade de Oren."
+	market_status.text=("Mercado atualizado." if market_op=="inspect" else "Operação concluída. Confira ordens e custódia.") if success else "Oferta indisponível ou saldo insuficiente. Nenhuma compra foi feita; confira os preços atualizados."
