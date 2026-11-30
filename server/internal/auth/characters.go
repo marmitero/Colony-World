@@ -33,6 +33,7 @@ type ItemStack struct {
 	Quantity int    `json:"quantity"`
 }
 type Character struct {
+	Market        MarketWallet          `json:"market,omitempty"`
 	Buffs         map[string]Buff       `json:"buffs,omitempty"`
 	Residence     *Residence            `json:"residence,omitempty"`
 	ID            string                `json:"id"`
@@ -63,6 +64,7 @@ type CharacterInput struct {
 	Appearance Appearance `json:"appearance"`
 }
 type charDisk struct {
+	Market  MarketBook        `json:"market,omitempty"`
 	Version int               `json:"version"`
 	Rosters map[string]Roster `json:"rosters"`
 	World   json.RawMessage   `json:"world,omitempty"`
@@ -119,7 +121,7 @@ func (s *Service) loadCharacters() error {
 				continue
 			}
 			key := strings.ToLower(c.Name)
-			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) || !validInventory(c) || !validGatherer(c) || !validCareers(c) || !validResidence(c) || !validBuffs(c) {
+			if c.Slot != i+1 || c.ID == "" || ids[c.ID] || names[key] || !validName(c.Name) || !validAppearance(c.Appearance) || !validProgression(c) || !validInventory(c) || !validGatherer(c) || !validCareers(c) || !validResidence(c) || !validBuffs(c) || !validMarketWallet(c) {
 				return errors.New("invalid character record")
 			}
 			ids[c.ID] = true
@@ -132,12 +134,16 @@ func (s *Service) loadCharacters() error {
 			return errors.New("invalid selected character")
 		}
 	}
+	if !validMarketBook(d.Market, d.Rosters) {
+		return errors.New("invalid market book")
+	}
+	s.market = d.Market
 	s.characters = d.Rosters
 	s.world = d.World
 	return nil
 }
 func (s *Service) writeRosters(m map[string]Roster) error {
-	b, e := json.MarshalIndent(charDisk{1, m, s.world}, "", "  ")
+	b, e := json.MarshalIndent(charDisk{s.market, 1, m, s.world}, "", "  ")
 	if e != nil {
 		return e
 	}
@@ -264,6 +270,9 @@ func (s *Service) ChangeCharacter(token, id, action string) (Roster, error) {
 			}
 			r.SelectedID = c.ID
 		case "delete":
+			if s.hasMarketAssets(c.ID) {
+				return Roster{}, ErrMarket
+			}
 			if c.DeleteAt == nil {
 				t := s.now().Add(DeleteDelay).UTC()
 				v.DeleteAt = &t

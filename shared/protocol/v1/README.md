@@ -93,3 +93,6 @@ Health/hello phase=P1.5. POST /v1/world/farm {op,product,building_id}; owner sel
 
 ## P1.6 — Preparador e consumíveis
 Health/hello phase=P1.6. POST /v1/world/craft mantém receita e validação de estação/proximidade/nível. POST /v1/world/consume {item} consome uma refeição/bebida e substitui buff do grupo meal/drink. CombatView.buffs sempre inclui array dos ativos (item,group,remaining_ms), efeitos aplicados no servidor e expiração persistente em timestamp. POST /v1/world/potion aceita opcional item=potion_health ou potion_health_t2; {} permanece T1. Recarga compartilhada 45 s, cura limitada a HP máximo.
+
+## P1.7 — Mercado
+Health/hello phase=P1.7. POST /v1/world/market {op,side,item,price,quantity,order_id}; inspect, place, cancel, claim; requer personagem vivo próximo a Oren, somente conta selecionada. place reserva gold/itens e taxa, cruza preço/tempo (contas distintas), liquida a preço da ordem existente. cancel devolve saldo à custódia; claim item=gold ou ID de item até capacidade. Snapshot completo com market {orders:[id,side,item,price,remaining,mine],wallet:{gold,items,history,xp_day,xp_today}}; somente o próprio saldo/histórico; nenhuma informação de conta de terceiros. 409 operação indisponível. Atomicidade no mesmo characters-v1.json.

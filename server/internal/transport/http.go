@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.6"
+const Phase = "P1.7"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -87,7 +87,12 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			write(w, 200, cadence.view(ch.ID, st, time.Now(), force))
 		} else {
 			delete(cadence, ch.ID)
-			if r.URL.Path == "/v1/world/residence" {
+			if r.URL.Path == "/v1/world/market" {
+				write(w, 200, struct {
+					world.Snapshot
+					Market auth.MarketView `json:"market"`
+				}{st, s.MarketView(ch.ID)})
+			} else if r.URL.Path == "/v1/world/residence" {
 				write(w, 200, struct {
 					world.Snapshot
 					Residence auth.ResidenceView `json:"residence"`
@@ -97,6 +102,38 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			}
 		}
 	}
+	mux.HandleFunc("POST /v1/world/market", func(w http.ResponseWriter, r *http.Request) {
+		var in auth.MarketInput
+		if !decode(w, r, &in) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		oren, _ := world.NPCByID("oren")
+		reject := func() { write(w, 409, map[string]any{"error": "market_unavailable", "market": s.MarketView(c.ID)}) }
+		if !movement.NearNPC(c.ID, oren) || combat.State(c).Combat.Dead {
+			write(w, 409, map[string]string{"error": "market_unavailable"})
+			return
+		}
+		if in.Op != "inspect" {
+			next, e := s.MarketAction(bearer(r), c.ID, in)
+			if e != nil {
+				if errors.Is(e, auth.ErrMarket) {
+					reject()
+					return
+				}
+				authError(w, e)
+				return
+			}
+			c = next
+		}
+		writeState(w, r, combat.State(c))
+	})
 	mux.HandleFunc("POST /v1/world/farm", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Op         string `json:"op"`
@@ -902,6 +939,8 @@ func authError(w http.ResponseWriter, err error) {
 		status, code = 404, "character_missing"
 	case errors.Is(err, auth.ErrDeletionPending):
 		status, code = 409, "deletion_pending"
+	case errors.Is(err, auth.ErrMarket):
+		status, code = 409, "market_unavailable"
 	case errors.Is(err, auth.ErrRecipe):
 		status, code = 409, "recipe_unavailable"
 	case errors.Is(err, auth.ErrInventory):

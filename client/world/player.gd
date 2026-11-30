@@ -297,6 +297,7 @@ signal action_feedback(message:String)
 signal residence_response(data:Dictionary,success:bool)
 signal building_response(success:bool)
 signal farm_response(success:bool)
+signal market_response(data:Dictionary,success:bool)
 func action(path:String,body:Dictionary)->void:
 	if not online:return
 	if busy:
@@ -322,10 +323,15 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	if action_path=="/v1/world/gather":gathering_requested=false
 	if action_path in ["/v1/world/dev/residence","/v1/world/dev/creative"] and code in [404,405,409]:
 		if code in [404,405]:
-			action_feedback.emit("Comando indisponível nesta versão do servidor. Feche o jogo e inicie a versão P1.6 pelo jogar.bat.")
+			action_feedback.emit("Comando indisponível nesta versão do servidor. Feche o jogo e inicie a versão P1.7 pelo jogar.bat.")
 			state_changed.emit()
 			return
 		action_feedback.emit("Comando de teste indisponível. Inicie pelo jogar.bat com personagem vivo.")
+		state_changed.emit()
+		return
+	if action_path=="/v1/world/market" and code==409:
+		var rejected:Variant=JSON.parse_string(body.get_string_from_utf8())
+		market_response.emit(rejected if rejected is Dictionary else {},false)
 		state_changed.emit()
 		return
 	if action_path=="/v1/world/farm" and code==409:
@@ -417,6 +423,8 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		action_feedback.emit("Modo criativo ATIVADO · sem custo ou XP." if creative else "Modo criativo DESATIVADO.")
 	elif action_path=="/v1/world/dev/residence":
 		action_feedback.emit("Teste de residência preparado. Abra R ou fale com Sela.")
+	elif action_path=="/v1/world/market":
+		market_response.emit(data,true)
 	elif action_path=="/v1/world/farm":
 		farm_response.emit(true)
 	elif action_path=="/v1/world/building":

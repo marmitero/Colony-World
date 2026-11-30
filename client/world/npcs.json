@@ -73,7 +73,7 @@
     "z": 5.1,
     "color": "#d7bd83",
     "bio": "Corretor das rotas comerciais.",
-    "dialog": "O valor de um recurso nasce do trabalho e da necessidade de alguém. Mercadores organizam trocas, encomendas e transporte. Mercado e contratos serão habilitados depois.",
+    "dialog": "O valor de um recurso nasce do trabalho e da necessidade de alguém. Mercadores organizam trocas, encomendas e transporte. Mercado local aberto. Crie ordens de compra e venda, acompanhe preços e recolha os recursos da custódia. Contratos virão na próxima etapa.",
     "asset": "npc_rogue"
   },
   {

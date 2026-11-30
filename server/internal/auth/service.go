@@ -55,6 +55,7 @@ type Login struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 type Service struct {
+	market       MarketBook
 	mu           sync.Mutex
 	path         string
 	accounts     map[string]record

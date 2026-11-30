@@ -10,8 +10,8 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 | P1.3 ✅ aprovada | Terreno 32 × 32 m instanciado, escritura de 10.000 G, tutorial, acesso privado e permissões |
 | P1.4 ✅ aprovada | Construtor: 8 receitas T1/T2, prévia, colocação/rotação, colisões, XP, desmontagem e persistência |
 | P1.5 ✅ aprovada | Fazendeiro: canteiros, trigo/abóbora, irrigação, adubo, porcos, produção e ciclos persistentes |
-| P1.6 ⏳ entregue | Preparador ampliado: seis receitas T1/T2, refeições, bebidas, poções, efeitos e integração agrícola |
-| P1.7 | Mercador: mercado local, ordens, taxas, escrow, comércio e XP legítimo |
+| P1.6 ✅ aprovada | Preparador ampliado: seis receitas T1/T2, refeições, bebidas, poções, efeitos e integração agrícola |
+| P1.7 ⏳ entregue | Mercado Oren: ordens de compra/venda, execução preço-tempo, custódia, taxas e XP Mercador |
 | P1.8 | Contratos de serviço com pagamentos, prazo, escrow e validação; trabalho NPC avançado P2 |
 | P1.9 | Arena central PvP livre e segura fora do limite; regras de morte e cura |
 | P1.10 | Prado das Cercas Z2, recursos e criaturas, mundo contínuo |
