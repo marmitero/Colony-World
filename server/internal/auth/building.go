@@ -190,3 +190,31 @@ func (s *Service) Dismantle(token, id string, building int) (Character, error) {
 		return ErrBuilding
 	})
 }
+
+// Relocate an existing structure without changing its identity, recipe, origin,
+// materials or profession XP. Only the requested transform is accepted.
+func (s *Service) EditBuilding(token, id string, change Building) (Character, error) {
+	return s.mutateProgress(token, id, func(c *Character, _ *Progression) error {
+		if c.Residence == nil {
+			return ErrBuilding
+		}
+		r := *c.Residence
+		r.Buildings = append([]Building{}, r.Buildings...)
+		for i, old := range r.Buildings {
+			if old.ID != change.ID {
+				continue
+			}
+			next := old
+			next.X, next.Z, next.Rotation = change.X, change.Z, change.Rotation
+			others := append([]Building{}, r.Buildings[:i]...)
+			others = append(others, r.Buildings[i+1:]...)
+			if !validPlacement(next, others) {
+				return ErrBuilding
+			}
+			r.Buildings[i] = next
+			c.Residence = &r
+			return nil
+		}
+		return ErrBuilding
+	})
+}

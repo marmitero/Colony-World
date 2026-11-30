@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.4.1"
+const Phase = "P1.4.2"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -124,6 +124,22 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 				return
 			}
 			next, e = s.Build(bearer(r), c.ID, in.Building, devResidence && creative[bearer(r)] == c.ID)
+		case "edit":
+			// Look up the real recipe; never trust a replacement recipe from the client.
+			found := false
+			for _, old := range c.Residence.Buildings {
+				if old.ID != in.Building.ID {
+					continue
+				}
+				in.Building.Recipe = old.Recipe
+				found = true
+				break
+			}
+			if !found || combat.BuildingOccupied(p.Instance, in.Building) {
+				reject()
+				return
+			}
+			next, e = s.EditBuilding(bearer(r), c.ID, in.Building)
 		case "dismantle":
 			next, e = s.Dismantle(bearer(r), c.ID, in.Building.ID)
 		default:

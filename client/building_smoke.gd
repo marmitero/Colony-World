@@ -61,8 +61,10 @@ func run()->void:
 	w.build_z.value=11
 	w.refresh_construction(true)
 	if not w.build_confirm.disabled:fail("entrance");return
-	w.build_existing.select(0)
+	w.select_building(int(w.village.buildings[0]["id"]))
 	w.build_remove.pressed.emit()
+	w.build_delete_dialog.confirmed.emit()
+	w.build_delete_dialog.hide()
 	if not await wait_build(w) or not w.village.buildings.is_empty() or w.item_quantity("pine_log")!=9:fail("dismantle");return
 	if int(w.village.careers["builder"]["xp"])!=25:fail("dismantle xp");return
 	w.build_x.value=-5
@@ -94,10 +96,30 @@ func run()->void:
 	w.build_confirm.pressed.emit()
 	if not await wait_build(w) or w.village.buildings.size()!=2 or w.item_quantity("pine_log")!=7:fail("creative place");return
 	var house_id:int=w.village.buildings[-1]["id"]
-	for i in range(w.build_existing.item_count):
-		if w.build_existing.get_item_id(i)==house_id:w.build_existing.select(i)
+	var fence_id:int=w.village.buildings[0]["id"]
+	var point:Vector2=w.village.camera.unproject_position(Vector3(1006,1,-6))
+	var picked:int=w.village.building_at_screen(point)
+	if picked!=house_id:fail("direct camera pick "+str(picked));return
+	w.select_building(picked)
+	if w.build_selected_id!=house_id or not is_instance_valid(w.village.building_selection):fail("highlight");return
+	w.begin_build_edit()
+	w.build_x.value=8
+	w.build_z.value=-7
+	w.rotate_construction()
+	if w.build_confirm.disabled:fail("edit valid");return
+	w.build_confirm.pressed.emit()
+	if not await wait_build(w):fail("edit pending");return
+	var edited:Dictionary=w.village.building_by_id(house_id)
+	if int(edited.get("x",0))!=8 or int(edited.get("z",0))!=-7 or int(edited.get("rotation",0))!=180 or not edited.get("creative",false):fail("edit transform/identity "+str(edited));return
+	if w.item_quantity("pine_log")!=7 or int(w.village.careers["builder"]["xp"])!=50:fail("edit economy");return
+	w.select_building(house_id)
 	w.build_remove.pressed.emit()
-	if not await wait_build(w) or w.village.buildings.size()!=1 or w.item_quantity("pine_plank")!=0:fail("creative refund");return
+	if not w.build_delete_dialog.visible:fail("confirmation");return
+	w.build_delete_dialog.confirmed.emit()
+	w.build_delete_dialog.hide()
+
+	if not await wait_build(w) or w.village.buildings.size()!=1 or w.item_quantity("pine_plank")!=0 or int(w.village.buildings[0]["id"])!=fence_id:fail("remove selected not oldest");return
+	print("CW_P142_EDITOR_SELECTION_OK")
 	w.close_construction()
 	w.open_command()
 	w.submit_command("/creative")

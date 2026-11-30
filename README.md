@@ -156,3 +156,6 @@ WASD/Shift continuam funcionando no painel V. Cercas conectam-se em linha e cant
 
 ### P1.4.1 — Correção de compatibilidade do /creative
 Identificação de versão P1.4.1 evita cliente novo conectado a servidor P1.4 antigo. Respostas de comando indisponível não encerram a sessão. Feche launcher anterior e execute jogar.bat atualizado.
+
+### P1.4.2 — Editor de residência
+V abre construção. Clique na peça para selecioná-la (contorno dourado), M para mover, R para girar, Aplicar para confirmar e Del para desmontar após confirmação. Esc cancela a seleção/edição. Nova peça volta à colocação. Edição mantém ID, insumos e XP.

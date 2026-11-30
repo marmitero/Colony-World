@@ -90,6 +90,14 @@ var control_hint:Label
 var command_panel:PanelContainer
 var command_input:LineEdit
 var build_panel:PanelContainer
+var build_selected_id:=0
+var build_editing:=false
+var build_selection_label:Label
+var build_move:Button
+var build_new:Button
+var build_list_signature:=""
+var build_delete_dialog:ConfirmationDialog
+var build_delete_id:=0
 var build_recipe:OptionButton
 var build_existing:OptionButton
 var build_x:SpinBox
@@ -488,7 +496,19 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_panel.hide()
 
 func _input(event:InputEvent)->void:
-	if is_instance_valid(build_panel) and build_panel.visible and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not build_panel.get_global_rect().has_point(event.position):
+	if is_instance_valid(build_delete_dialog) and build_delete_dialog.visible:return
+	if is_instance_valid(build_panel) and build_panel.visible and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not is_hud_point(event.position):
+		if build_pending:
+			get_viewport().set_input_as_handled()
+			return
+		if not build_editing:
+			var picked:int=village.building_at_screen(event.position)
+			if picked>0:
+				select_building(picked)
+				get_viewport().set_input_as_handled()
+				return
+			if build_selected_id>0:
+				clear_build_selection()
 		var ray:Vector3=village.camera.project_ray_origin(event.position)
 		var direction:Vector3=village.camera.project_ray_normal(event.position)
 		if absf(direction.y)>.001:
@@ -507,10 +527,17 @@ func _input(event:InputEvent)->void:
 				open_command(event.keycode==KEY_SLASH)
 				get_viewport().set_input_as_handled()
 			elif event.keycode==KEY_ESCAPE:
-				close_construction()
+				if build_editing or build_selected_id>0:clear_build_selection()
+				else:close_construction()
 				get_viewport().set_input_as_handled()
 			elif event.keycode==KEY_F5:
 				village.set_camera_mode((village.camera_mode+1)%3)
+				get_viewport().set_input_as_handled()
+			elif event.keycode==KEY_M and build_selected_id>0:
+				begin_build_edit()
+				get_viewport().set_input_as_handled()
+			elif event.keycode==KEY_DELETE and build_selected_id>0:
+				dismantle_construction()
 				get_viewport().set_input_as_handled()
 			elif event.keycode==KEY_R:
 				rotate_construction()
@@ -1412,11 +1439,11 @@ func build_construction_ui(style:StyleBoxFlat)->void:
 		build_ids.append(id)
 		build_recipe.add_item("%s · T%d / Nv.%d"%[r["name"],r["tier"],r["level"]])
 	box.add_child(build_recipe)
-	build_recipe.item_selected.connect(func(_i):refresh_construction(true))
+	build_recipe.item_selected.connect(func(_i):clear_build_selection();refresh_construction(true))
 	build_info=app.label("",12)
 	build_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(build_info)
-	box.add_child(app.label("Clique no chão ou ajuste as coordenadas.",11))
+	box.add_child(app.label("Clique no chão para colocar · clique na peça para editar.",11))
 	var coords:=HBoxContainer.new()
 	box.add_child(coords)
 	for axis in ["X","Z"]:
@@ -1442,9 +1469,26 @@ func build_construction_ui(style:StyleBoxFlat)->void:
 	box.add_child(app.label("Desmontar: metade dos insumos (criativo: zero)",11))
 	build_existing=OptionButton.new()
 	box.add_child(build_existing)
-	build_existing.item_selected.connect(func(_i):build_remove.disabled=build_existing.item_count==0 or build_pending)
-	build_remove=hud_button("Desmontar selecionada","Recuperar metade dos insumos, sem XP")
+	build_existing.item_selected.connect(func(i):select_building(build_existing.get_item_id(i)))
+	build_selection_label=app.label("Nenhuma estrutura selecionada",12,Color("#ead2a3"))
+	build_selection_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(build_selection_label)
+	var edit_row:=HBoxContainer.new()
+	box.add_child(edit_row)
+	build_move=hud_button("M · Mover / girar","Editar a estrutura selecionada sem custo")
+	build_move.pressed.connect(begin_build_edit)
+	edit_row.add_child(build_move)
+	build_new=hud_button("Nova peça","Cancelar seleção e retornar à colocação")
+	build_new.pressed.connect(clear_build_selection)
+	edit_row.add_child(build_new)
+	build_remove=hud_button("Del · Desmontar selecionada","Recuperar metade dos insumos, sem XP")
 	build_remove.pressed.connect(dismantle_construction)
+	build_delete_dialog=ConfirmationDialog.new()
+	build_delete_dialog.title="Desmontar estrutura"
+	build_delete_dialog.ok_button_text="Desmontar"
+	build_delete_dialog.cancel_button_text="Cancelar"
+	build_delete_dialog.confirmed.connect(confirm_dismantle)
+	add_child(build_delete_dialog)
 	box.add_child(build_remove)
 	var close:=hud_button("Fechar · Esc","Voltar ao jogo")
 	close.pressed.connect(close_construction)
@@ -1466,20 +1510,27 @@ func open_construction()->void:
 	build_panel.show()
 	build_notice.text="WASD: mover · botão direito: câmera · clique: posição. Verde: livre; vermelho: inválido."
 	build_signature=""
+	build_list_signature=""
+	clear_build_selection()
 	refresh_construction(true)
 
 func close_construction()->void:
 	if not is_instance_valid(build_panel) or not build_panel.visible:return
 	build_panel.hide()
+	build_selected_id=0
+	build_editing=false
+	village.show_building_selection(0)
 	village.build_mode=false
 	village.clear_build_preview()
 	village.dialog_open=false
 	village.player.interaction_locked=false
 
 func current_building()->Dictionary:
-	return {"recipe":build_ids[build_recipe.selected],"x":int(build_x.value),"z":int(build_z.value),"rotation":build_rotation,"id":0}
+	return {"recipe":build_ids[build_recipe.selected],"x":int(build_x.value),"z":int(build_z.value),"rotation":build_rotation,"id":build_selected_id if build_editing else 0}
 
 func rotate_construction()->void:
+	if build_pending:return
+	if build_selected_id>0 and not build_editing:begin_build_edit()
 	build_rotation=(build_rotation+90)%360
 	build_rotate.text="R · Girar %d°"%build_rotation
 	refresh_construction(true)
@@ -1489,7 +1540,7 @@ func refresh_construction(force:bool)->void:
 	var b:=current_building()
 	var r:Dictionary=village.building_catalog[b["recipe"]]
 	var career:Dictionary=village.careers.get("builder",{"level":1,"xp":0})
-	var valid:bool=village.valid_build_preview(b) and village.buildings.size()<64
+	var valid:bool=village.valid_build_preview(b) and (build_editing or village.buildings.size()<64)
 	var enough:=int(career["level"])>=int(r["level"])
 	var ingredients:=PackedStringArray()
 	for ingredient in r["inputs"]:
@@ -1504,37 +1555,105 @@ func refresh_construction(force:bool)->void:
 	if village.player.creative:
 		build_info.text="CRIATIVO · sem materiais, nível ou XP\n"+build_info.text
 		enough=true
-	build_confirm.disabled=not enough or not valid or build_pending or not village.player.online
-	var signature:=JSON.stringify([b,village.buildings,valid])
+	if build_editing:
+		build_info.text="EDITANDO · sem custo ou XP\n"+str(r["name"])
+		enough=true
+	build_confirm.text="Aplicar alteração" if build_editing else "Confirmar construção"
+	build_confirm.disabled=not enough or not valid or build_pending or not village.player.online or (build_selected_id>0 and not build_editing)
+	build_rotate.disabled=build_pending
+	build_move.disabled=build_selected_id==0 or build_pending or build_editing
+	build_new.disabled=build_pending
+	build_recipe.disabled=build_editing or build_pending
+	build_selection_label.text="Selecionada: "+str(village.building_catalog[village.building_by_id(build_selected_id)["recipe"]]["name"])+" #"+str(build_selected_id) if build_selected_id>0 and not village.building_by_id(build_selected_id).is_empty() else "Clique numa estrutura para selecionar."
+
+	var signature:=JSON.stringify([b,village.buildings,valid,build_selected_id,build_editing])
 	if force or signature!=build_signature:
 		build_signature=signature
-		village.show_build_preview(b)
-		var chosen:=build_existing.get_selected_id() if build_existing.item_count>0 else -1
+		if build_selected_id>0 and not build_editing:village.clear_build_preview()
+		else:village.show_build_preview(b)
+	var list_signature:=JSON.stringify(village.buildings)
+	if list_signature!=build_list_signature:
+		build_list_signature=list_signature
 		build_existing.clear()
+		build_existing.add_item("Selecionar estrutura…",0)
 		for existing in village.buildings:
 			var name_:String=village.building_catalog[existing["recipe"]]["name"]
 			if existing.get("creative",false):name_+=" · criativo"
 			build_existing.add_item("%s · (%d,%d)"%[name_,existing["x"],existing["z"]],int(existing["id"]))
-			if int(existing["id"])==chosen:build_existing.select(build_existing.item_count-1)
-	build_remove.disabled=build_existing.item_count==0 or build_pending or not village.player.online
+		sync_build_selection()
+
+	build_remove.disabled=build_selected_id==0 or build_pending or not village.player.online
 
 func place_construction()->void:
 	if build_pending or build_confirm.disabled:return
 	build_pending=true
 	build_notice.text="Construindo…"
-	village.player.action("/v1/world/building",{"op":"place","building":current_building()})
+	village.player.action("/v1/world/building",{"op":"edit" if build_editing else "place","building":current_building()})
 	refresh_construction(false)
 
+func sync_build_selection()->void:
+	if build_existing.item_count==0:return
+	for i in range(build_existing.item_count):
+		if build_existing.get_item_id(i)==build_selected_id:
+			build_existing.select(i)
+			return
+	build_existing.select(0)
+
+func select_building(id:int)->void:
+	if build_pending:return
+	if id<=0 or village.building_by_id(id).is_empty():
+		clear_build_selection()
+		return
+	build_selected_id=id
+	build_editing=false
+	village.show_building_selection(id)
+	sync_build_selection()
+	build_notice.text="Estrutura selecionada. Escolha Mover / girar ou Desmontar."
+	refresh_construction(true)
+
+func clear_build_selection()->void:
+	if build_pending:return
+	build_selected_id=0
+	build_editing=false
+	village.show_building_selection(0)
+	sync_build_selection()
+	refresh_construction(true)
+
+func begin_build_edit()->void:
+	if build_pending or build_selected_id==0:return
+	var old:Dictionary=village.building_by_id(build_selected_id)
+	if old.is_empty():return
+	build_editing=true
+	build_recipe.select(build_ids.find(old["recipe"]))
+	build_rotation=int(old["rotation"])
+	build_rotate.text="R · Girar %d°"%build_rotation
+	build_x.set_value_no_signal(float(old["x"]))
+	build_z.set_value_no_signal(float(old["z"]))
+	build_notice.text="Clique no novo local e gire se desejar. Aplicar confirma; Esc cancela."
+	refresh_construction(true)
+
 func dismantle_construction()->void:
-	if build_pending or build_existing.item_count==0:return
+	if build_pending or build_selected_id==0:return
+	var old:Dictionary=village.building_by_id(build_selected_id)
+	if old.is_empty():return
+	build_delete_id=build_selected_id
+	build_delete_dialog.dialog_text="Desmontar "+str(village.building_catalog[old["recipe"]]["name"])+" #"+str(build_delete_id)+"?"
+	build_delete_dialog.popup_centered()
+
+func confirm_dismantle()->void:
+	if build_pending or build_delete_id==0 or village.building_by_id(build_delete_id).is_empty():return
 	build_pending=true
 	build_notice.text="Desmontando…"
-	village.player.action("/v1/world/building",{"op":"dismantle","building":{"id":build_existing.get_selected_id()}})
+	village.player.action("/v1/world/building",{"op":"dismantle","building":{"id":build_delete_id}})
+	build_delete_id=0
 	refresh_construction(false)
 
 func on_building_response(success:bool)->void:
 	build_pending=false
 	if not build_panel.visible:return
+	if success and build_selected_id>0:
+		if village.building_by_id(build_selected_id).is_empty():clear_build_selection()
+		else:select_building(build_selected_id)
 	build_notice.text="Terreno atualizado." if success else "Não foi possível: confira os requisitos ou escolha outro local."
 	refresh_construction(true)
 

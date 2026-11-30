@@ -14,6 +14,8 @@ var public_root:Node3D
 var residence_root:Node3D
 var building_root:Node3D
 var building_preview:Node3D
+var building_selection:Node3D
+var selected_building_id:=0
 var buildings:Array=[]
 var building_catalog:Dictionary={}
 var forest_offset:Vector2
@@ -715,6 +717,7 @@ func apply_peers(peers:Array)->void:
 func show_instance(id:String)->void:
 	if id!=instance_id:
 		clear_build_preview()
+		show_building_selection(0)
 		apply_buildings([])
 		for peer in peer_nodes.values():peer.queue_free()
 		peer_nodes.clear()
@@ -799,6 +802,7 @@ func valid_build_preview(b:Dictionary)->bool:
 	var connection:=building_connection(b)
 	if connection!="floor" and absf(p.x)<h.x+2.5 and p.y+h.y>8:return false
 	for other in buildings:
+		if int(b.get("id",0))>0 and int(other["id"])==int(b["id"]):continue
 		var other_connection:=building_connection(other)
 		if (connection=="floor")!=(other_connection=="floor"):continue
 		var d:=p-Vector2(other["x"],other["z"])
@@ -824,15 +828,18 @@ func apply_buildings(value:Array)->void:
 	for b in buildings:
 		if building_catalog.has(b.get("recipe","")):
 			make_building(building_root,b,false)
+	show_building_selection(selected_building_id)
 
 func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 	var r:Dictionary=building_catalog[b["recipe"]]
 	var wrapper:=Node3D.new()
 	parent.add_child(wrapper)
 	wrapper.position=Vector3(b["x"],0,b["z"])
+	wrapper.set_meta("building_id",int(b.get("id",0)))
 	wrapper.rotation_degrees.y=float(b["rotation"])
 	if building_connection(b)!="":
 		make_connected_piece(wrapper,b,ghost)
+		wrapper.set_meta("pick_height",.12 if building_connection(b)=="floor" else 1.18)
 		return wrapper
 	var path:="res://world/assets/"+str(r["asset"])+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+str(r["asset"])+".glb"
@@ -851,6 +858,7 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 		var ratio:=minf(float(r["width"])/maxf(.01,bounds.size.x),float(r["depth"])/maxf(.01,bounds.size.z))*.9
 		model.scale=Vector3.ONE*ratio
 		model.position=Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*ratio
+	wrapper.set_meta("pick_height",maxf(1,bounds.size.y*model.scale.y))
 	if ghost:
 		var mat:=StandardMaterial3D.new()
 		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -892,6 +900,7 @@ func snap_build_position(b:Dictionary,raw:Vector2)->Vector2:
 	if connection=="":return result
 	var h:=building_half(b)
 	for other in buildings:
+		if int(b.get("id",0))>0 and int(other["id"])==int(b["id"]):continue
 		if building_connection(other)!=connection:continue
 		var q:=Vector2(other["x"],other["z"])
 		var ext:=h+building_half(other)
@@ -942,7 +951,7 @@ func make_connected_piece(wrapper:Node3D,b:Dictionary,ghost:bool)->void:
 	# Join endpoints to adjacent fence center-lines, including perpendicular corners.
 	for end in fence_ends(b):
 		for other in buildings:
-			if building_connection(other)!="fence" or (other["x"]==b["x"] and other["z"]==b["z"]):continue
+			if building_connection(other)!="fence" or (int(b.get("id",0))>0 and int(other["id"])==int(b["id"])) or (other["x"]==b["x"] and other["z"]==b["z"]):continue
 			var ends:=fence_ends(other)
 			var nearest:=Geometry2D.get_closest_point_to_segment(end,ends[0],ends[1])
 			var distance:=end.distance_to(nearest)
@@ -963,3 +972,47 @@ func make_connected_piece(wrapper:Node3D,b:Dictionary,ghost:bool)->void:
 		shape.position.y=.59
 		body.add_child(shape)
 		wrapper.add_child(body)
+
+func building_by_id(id:int)->Dictionary:
+	for b in buildings:
+		if int(b["id"])==id:return b
+	return {}
+
+func building_at_screen(point:Vector2)->int:
+	if not is_instance_valid(building_root) or not is_instance_valid(camera):return 0
+	var ray:=camera.project_ray_origin(point)
+	var direction:=camera.project_ray_normal(point)
+	var nearest:=INF
+	var chosen:=0
+	for node in building_root.get_children():
+		var id:=int(node.get_meta("building_id",0))
+		var b:=building_by_id(id)
+		if b.is_empty():continue
+		var r:Dictionary=building_catalog[b["recipe"]]
+		var height:=float(node.get_meta("pick_height",1.0))
+		var box:=AABB(Vector3(-float(r["width"])*.5,0,-float(r["depth"])*.5),Vector3(r["width"],height,r["depth"]))
+		var transform:Transform3D=node.global_transform.affine_inverse()
+		var hit:Variant=box.intersects_ray(transform*ray,transform.basis*direction)
+		if hit is Vector3:
+			var world_hit:Vector3=node.global_transform*hit
+			var distance:float=ray.distance_to(world_hit)
+			if distance<nearest:
+				nearest=distance
+				chosen=id
+	return chosen
+
+func show_building_selection(id:int)->void:
+	selected_building_id=id
+	if is_instance_valid(building_selection):
+		building_selection.queue_free()
+		building_selection=null
+	var b:=building_by_id(id)
+	if b.is_empty() or not is_instance_valid(residence_root):return
+	building_selection=Node3D.new()
+	residence_root.add_child(building_selection)
+	building_selection.position=Vector3(b["x"],.12,b["z"])
+	var h:=building_half(b)
+	var color:=Color("#f9cf65")
+	for side in [-1,1]:
+		piece_box(building_selection,Vector3(0,0,side*h.y),Vector3(h.x*2+.1,.08,.09),color)
+		piece_box(building_selection,Vector3(side*h.x,0,0),Vector3(.09,.08,h.y*2+.1),color)

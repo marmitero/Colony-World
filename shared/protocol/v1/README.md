@@ -85,3 +85,5 @@ POST /v1/world/dev/residence {}: habilitado somente com CW_RESIDENCE_TEST=1; per
 POST /v1/world/dev/creative {} alterna modo por sessão/personagem autenticado, somente com flag de desenvolvimento local. Snapshot completo/compacto inclui creative (bool). Build usa modo determinado pelo servidor; peças gratuitas marcadas creative=true, sem XP/insumos/refund. Família connection=fence/floor permite contato, floor não bloqueia nem ocupa camada sólida.
 
 P1.4.1: health/hello phase=P1.4.1, protocolo v1. Cliente/launcher recusam fase anterior; comando de teste não suportado informa erro sem encerrar sessão.
+
+P1.4.2: POST /v1/world/building op=edit aceita building.id,x,z,rotation. Receita e origem criativa são obtidas do registro existente, edição não concede XP nem modifica inventário; proprietário no próprio terreno e posição válida, desconsiderando o próprio footprint. Snapshot e persistência permanecem iguais. Health/hello phase=P1.4.2.

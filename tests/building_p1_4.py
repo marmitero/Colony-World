@@ -16,7 +16,7 @@ def req(path,body=None,token="",status=200):
 def start(env):
  p=subprocess.Popen([str(server)],env=env)
  for i in range(100):
-  try:assert req("/healthz")["phase"]=="P1.4.1";return p
+  try:assert req("/healthz")["phase"]=="P1.4.2";return p
   except OSError:time.sleep(.1)
  p.kill();p.wait();raise RuntimeError("server unavailable")
 def stop(p):p.terminate();p.wait(timeout=10)
@@ -58,6 +58,16 @@ with tempfile.TemporaryDirectory() as d:
   time.sleep(.55)
   b=req("/v1/world/move",{"dx":0,"dz":0,"steps":[],"compact":True},g)
   assert len(b["buildings"])==2
+  selected=b["buildings"][1]["id"]
+  def edit(t,x,z,rotation,status=200):
+   return req("/v1/world/building",{"op":"edit","building":{"id":selected,"x":x,"z":z,"rotation":rotation}},t,status)
+  edit(g,6,-5,0,409)
+  edit(o,-5,0,90,409)
+  edited=edit(o,7,-5,0)
+  assert edited["buildings"][1]["id"]==selected and edited["buildings"][1]["x"]==7
+  assert edited["buildings"][1]["rotation"]==0
+  assert sum(x["quantity"] for x in edited["inventory"]["items"] if x["item_id"]=="pine_log")==5
+  print("CW_P142_EDITOR_SYNC_OK",flush=True)
   print("CW_P14_BUILD_GUEST_SYNC_OK",flush=True)
   assert req("/v1/world/dev/creative",{},o)["creative"]
   build(o,"fence",-5,3,90)
@@ -69,6 +79,7 @@ with tempfile.TemporaryDirectory() as d:
   print("CW_P14_CONNECTED_PIECES_OK",flush=True)
   stop(p);p=start(env);o,_=login("owner")
   a=action(o,"enter");assert len(a["buildings"])==6 and a["careers"]["builder"]["level"]==2
+  assert any(x["id"]==selected and x["x"]==7 and x["rotation"]==0 for x in a["buildings"])
   assert sum(x["quantity"] for x in a["inventory"]["items"] if x["item_id"]=="pine_log")==5
   print("CW_P14_BUILD_PERSISTENCE_OK")
  finally:
