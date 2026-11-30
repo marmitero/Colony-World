@@ -219,12 +219,21 @@ func (s *Service) Buy(token, id, npc, item string) (Character, error) {
 	})
 }
 func (s *Service) ConsumeHealth(token, id string, checkpoint ...[]byte) (Character, error) {
+	return s.ConsumeHealthItem(token, id, "potion_health", checkpoint...)
+}
+func (s *Service) ConsumeHealthItem(token, id, item string, checkpoint ...[]byte) (Character, error) {
+	if item == "" {
+		item = "potion_health"
+	}
+	if _, _, ok := PotionHealing(item); !ok {
+		return Character{}, ErrInventory
+	}
 	return s.mutateProgress(token, id, func(c *Character, _ *Progression) error {
 		now := s.now()
 		if c.PotionReadyAt != nil && now.Before(*c.PotionReadyAt) {
 			return ErrInventory
 		}
-		if !c.remove("potion_health", 1) {
+		if !c.remove(item, 1) {
 			return ErrInventory
 		}
 		ready := now.Add(45 * time.Second)

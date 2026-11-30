@@ -86,5 +86,6 @@ jobs:
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f migrations/011_residences.sql
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f migrations/012_residence_buildings.sql
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f migrations/013_residence_farm.sql
+      - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f migrations/014_consumable_buffs.sql
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f tests/check_schema.sql
       - run: psql -h 127.0.0.1 -U test -d colony_test -v ON_ERROR_STOP=1 -f tests/check_characters_schema.sql

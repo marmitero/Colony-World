@@ -4,7 +4,7 @@ def pair(name):
  a=root/("client/world/"+name+".json");b=root/("server/internal/auth/"+name+".json")
  assert a.read_bytes()==b.read_bytes();return json.loads(a.read_text())
 items={i["id"]:i for i in pair("items")};stations={x["id"]:x for x in pair("stations")};recipes=pair("recipes")
-assert len(recipes)==5 and len(stations)==3
+assert len(recipes)==10 and len(stations)==3
 for r in recipes:
  st=stations[r["station"]]
  assert st["npc"]==r["npc"] and st["profession"]==r["profession"] and st["tier"]>=r["tier"]

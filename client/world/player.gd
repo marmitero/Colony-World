@@ -322,7 +322,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	if action_path=="/v1/world/gather":gathering_requested=false
 	if action_path in ["/v1/world/dev/residence","/v1/world/dev/creative"] and code in [404,405,409]:
 		if code in [404,405]:
-			action_feedback.emit("Comando indisponível nesta versão do servidor. Feche o jogo e inicie a versão P1.5 pelo jogar.bat.")
+			action_feedback.emit("Comando indisponível nesta versão do servidor. Feche o jogo e inicie a versão P1.6 pelo jogar.bat.")
 			state_changed.emit()
 			return
 		action_feedback.emit("Comando de teste indisponível. Inicie pelo jogar.bat com personagem vivo.")
@@ -424,11 +424,12 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		action_feedback.emit("Construção atualizada.")
 	elif action_path=="/v1/world/residence":residence_response.emit(data,true)
 	elif action_path=="/v1/world/craft":
-		action_feedback.emit("Refino iniciado. Permaneça na estação." if world.refining.get("active","")!="" else "Preparo concluído: 2 poções de vida.")
+		action_feedback.emit("Refino iniciado. Permaneça na estação." if world.refining.get("active","")!="" else "Preparo concluído: lote produzido.")
 	elif action_path=="/v1/world/refine_stop":action_feedback.emit("Refino cancelado; materiais preservados.")
 	elif action_path=="/v1/world/equipment":action_feedback.emit("Equipamento atualizado.")
 	elif action_path=="/v1/world/buy":action_feedback.emit("Compra concluída. Item adicionado à bolsa.")
 	elif action_path=="/v1/world/potion":action_feedback.emit("Poção consumida. Vida recuperada.")
+	elif action_path=="/v1/world/consume":action_feedback.emit("Consumível usado. Efeito temporário ativo.")
 
 func play_action(clip:String,duration:int)->void:
 	action_clip=clip

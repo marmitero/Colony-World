@@ -161,4 +161,7 @@ Identificação de versão P1.4.1 evita cliente novo conectado a servidor P1.4 a
 V abre construção. Clique na peça para selecioná-la (contorno dourado), M para mover, R para girar, Aplicar para confirmar e Del para desmontar após confirmação. Esc cancela a seleção/edição. Nova peça volta à colocação. Edição mantém ID, insumos e XP.
 
 ## P1.5 — Fazendeiro
-Construa Canteiro cultivável ou Curral de porcos com V (abrigo reforçado também funciona). Pressione K · Fazenda, selecione instalação pelo clique/lista, plante e irrigue trigo T1 ou abóbora T2, colha após 60/120 s. Adote leitão, alimente com 2 trigo, recolha adubo/trufa após 90 s. Nara vende sementes e leitões; Nilo vende água. /creative permite testar ciclos de 5 s sem insumos, XP ou recursos reais. [Documentação](docs/p1/P1.5.md). Entregue para aprovação.
+Construa Canteiro cultivável ou Curral de porcos com V (abrigo reforçado também funciona). Pressione K · Fazenda, selecione instalação pelo clique/lista, plante e irrigue trigo T1 ou abóbora T2, colha após 60/120 s. Adote leitão, alimente com 2 trigo, recolha adubo/trufa após 90 s. Nara vende sementes e leitões; Nilo vende água. /creative permite testar ciclos de 5 s sem insumos, XP ou recursos reais. [Documentação](docs/p1/P1.5.md). Aprovada em 29/11/2026.
+
+## P1.6 — Preparador ampliado
+Botica de Nilo T1/T2: poções de vida, ensopados, chá e tônico; receitas consomem itens agrícolas e de caça/coleta. B · Bolsa seleciona e consome itens, H usa poção T1 (T2 se faltar T1). Refeições e bebidas têm dois espaços de efeitos temporários com contagem na HUD; substituição sem acumular dentro da categoria. [Documentação/balanceamento](docs/p1/P1.6.md). Entregue para aprovação.

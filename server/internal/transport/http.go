@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.5"
+const Phase = "P1.6"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -614,7 +614,9 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/potion", func(w http.ResponseWriter, r *http.Request) {
-		var input struct{}
+		var input struct {
+			Item string `json:"item"`
+		}
 		if !decode(w, r, &input) {
 			return
 		}
@@ -627,7 +629,9 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		}
 		gather.Stop(c.ID, "Coleta interrompida.")
 		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
-		state, e := combat.Potion(c, func() (auth.Character, error) { return s.ConsumeHealth(bearer(r), c.ID, combat.Checkpoint(gather)) })
+		state, e := combat.PotionItem(c, input.Item, func() (auth.Character, error) {
+			return s.ConsumeHealthItem(bearer(r), c.ID, input.Item, combat.Checkpoint(gather))
+		})
 		if e != nil {
 			if errors.Is(e, world.ErrCombat) {
 				write(w, 409, map[string]any{"error": "potion_unavailable", "state": state})
@@ -637,6 +641,33 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			return
 		}
 		writeState(w, r, state)
+	})
+	mux.HandleFunc("POST /v1/world/consume", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Item string `json:"item"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		if combat.State(c).Combat.Dead {
+			authError(w, auth.ErrInventory)
+			return
+		}
+		next, e := s.ConsumeBuff(bearer(r), c.ID, in.Item)
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		gather.Stop(c.ID, "Coleta interrompida.")
+		refiner.Stop(c.ID, "Refino encerrado.")
+		writeState(w, r, combat.State(next))
 	})
 	mux.HandleFunc("POST /v1/world/buy", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {

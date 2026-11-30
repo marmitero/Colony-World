@@ -90,3 +90,6 @@ P1.4.2: POST /v1/world/building op=edit aceita building.id,x,z,rotation. Receita
 
 ## P1.5 — Fazenda
 Health/hello phase=P1.5. POST /v1/world/farm {op,product,building_id}; owner selected in own residence. Plant wheat/pumpkin, water, fertilize, harvest, adopt pig, feed, collect, clear. Snapshot farm array of FarmView (building_id,kind,product,status,started_at,ready_at,fertilized,creative,remaining_ms,stage) when in residence, compact at details cadence. Farm state bound to stable building ID; editing preserves crops/animals; dismantle occupied rejected. Atomic inventory/XP and state, server clock. Creative cycles 5 s, no outputs/XP.
+
+## P1.6 — Preparador e consumíveis
+Health/hello phase=P1.6. POST /v1/world/craft mantém receita e validação de estação/proximidade/nível. POST /v1/world/consume {item} consome uma refeição/bebida e substitui buff do grupo meal/drink. CombatView.buffs sempre inclui array dos ativos (item,group,remaining_ms), efeitos aplicados no servidor e expiração persistente em timestamp. POST /v1/world/potion aceita opcional item=potion_health ou potion_health_t2; {} permanece T1. Recarga compartilhada 45 s, cura limitada a HP máximo.

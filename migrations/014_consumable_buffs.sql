@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS buffs jsonb NOT NULL DEFAULT '{}'::jsonb;
+INSERT INTO schema_migrations(version) VALUES(14) ON CONFLICT DO NOTHING;
+COMMIT;

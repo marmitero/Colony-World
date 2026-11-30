@@ -55,6 +55,7 @@ var character_label:Label
 var hp_bar:ProgressBar
 var xp_bar:ProgressBar
 var hp_text:Label
+var buff_label:Label
 var xp_text:Label
 var target_text:Label
 var combat_feedback:Label
@@ -210,6 +211,10 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	xp_bar.add_theme_stylebox_override("fill",bar_style(Color("#c4a353")))
 	xp_bar.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
 	titlebox.add_child(xp_bar)
+	buff_label=app.label("",11,Color("#b6e3a1"))
+	buff_label.clip_text=true
+	titlebox.add_child(buff_label)
+	buff_label.hide()
 
 	location_hud=hud_panel(small,Control.PRESET_TOP_RIGHT)
 	location_hud.offset_left=-246
@@ -693,6 +698,8 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			offer.expand_icon=true
 			offer.pressed.connect(func():village.player.action("/v1/world/buy",{"npc":active_npc,"item":id}))
 			choices.add_child(offer)
+		if active_npc=="nilo":
+			choices.add_child(app.label("PREPARO · receitas T1 e T2",14,Color("#ead2a3")))
 		if active_npc=="sela":
 			var property_button:Button=app.button("Residências · escritura e acesso")
 			property_button.pressed.connect(func():close_dialog();open_residence())
@@ -708,7 +715,7 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 		for recipe in recipes:
 			if recipe["npc"]!=active_npc:continue
 			var button:Button=app.button(recipe["name"],true)
-			button.custom_minimum_size.y=42
+			button.custom_minimum_size.y=52 if active_npc=="nilo" else 42
 			button.add_theme_font_size_override("font_size",12)
 			button.pressed.connect(func():village.player.action("/v1/world/craft",{"recipe":recipe["id"]}))
 			choices.add_child(button)
@@ -812,6 +819,7 @@ func attack(kind:String)->void:
 func update_combat()->void:
 	if target_text==null or attribute_panel==null or village.combat.is_empty():return
 	var data:Dictionary=village.combat
+	refresh_buffs(data)
 	village.selected["level"]=data["level"]
 	village.selected["gold"]=village.inventory.get("gold",0)
 	village.selected["inventory"]=village.inventory.get("items",[])
@@ -848,7 +856,7 @@ func update_combat()->void:
 	basic_button.visible=village.map_id not in ["bravamar","residence"]
 	cut_button.visible=basic_button.visible
 	attrs_button.text="C · Atrib. +" if int(data["points"])>0 else "C · Atrib."
-	var potions:int=item_quantity("potion_health")
+	var potions:int=item_quantity("potion_health")+item_quantity("potion_health_t2")
 	var potion_cd:int=int(village.inventory.get("potion_cd_ms",0))
 	potion_button.text="H · %.0fs"%ceilf(float(potion_cd)/1000.0) if potion_cd>0 else "H · Poção ×%d"%potions
 	potion_button.disabled=potions<=0 or potion_cd>0 or bool(data["dead"])
@@ -952,7 +960,7 @@ func build_inventory(style:StyleBoxFlat)->void:
 	inventory_equip.pressed.connect(equip_selected)
 	detail.add_child(inventory_equip)
 	inventory_use=app.button("Consumir poção")
-	inventory_use.pressed.connect(use_potion)
+	inventory_use.pressed.connect(consume_selected)
 	detail.add_child(inventory_use)
 	var close:Button=app.button("Fechar bolsa (B / Esc)")
 	close.pressed.connect(toggle_inventory)
@@ -976,8 +984,17 @@ func item_quantity(id:String)->int:
 	return n
 
 func use_potion()->void:
-	if village.player.dead or item_quantity("potion_health")<=0:return
-	village.player.action("/v1/world/potion",{})
+	if village.player.dead:return
+	var id:="potion_health" if item_quantity("potion_health")>0 else "potion_health_t2"
+	if item_quantity(id)<=0:return
+	village.player.action("/v1/world/potion",{"item":id})
+
+func consume_selected()->void:
+	if village.player.dead or item_quantity(inventory_selection)<=0:return
+	if inventory_selection in ["potion_health","potion_health_t2"]:
+		village.player.action("/v1/world/potion",{"item":inventory_selection})
+	elif inventory_selection in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"]:
+		village.player.action("/v1/world/consume",{"item":inventory_selection})
 
 func equip_selected()->void:
 	if not item_catalog.has(inventory_selection):return
@@ -991,7 +1008,7 @@ func refresh_inventory()->void:
 	if inventory_panel==null or village.inventory.is_empty():return
 	var data:Dictionary=village.inventory
 	var cd:int=data.get("potion_cd_ms",0)
-	var count:=item_quantity("potion_health")
+	var count:=item_quantity("potion_health")+item_quantity("potion_health_t2")
 	potion_button.text="H · %ds ×%d"%[ceili(cd/1000.0),count] if cd>0 else "H · Poção ×%d"%count
 	potion_button.disabled=count<=0 or cd>0 or village.player.dead or village.combat.get("hp",0)>=village.combat.get("max_hp",0)
 	if not inventory_panel.visible:return
@@ -1054,8 +1071,10 @@ func refresh_inventory()->void:
 	inventory_equip.visible=item["slot"]!=""
 	inventory_equip.disabled=not meets or village.player.dead
 	inventory_equip.text="Desequipar" if equipment.get(item["slot"],"")==inventory_selection else "Equipar"
-	inventory_use.visible=inventory_selection=="potion_health"
-	inventory_use.disabled=potion_button.disabled
+	var is_potion:=inventory_selection in ["potion_health","potion_health_t2"]
+	inventory_use.visible=is_potion or inventory_selection in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"]
+	inventory_use.text="Consumir "+str(item["name"])
+	inventory_use.disabled=village.player.dead or (is_potion and potion_button.disabled)
 
 
 func show_item_feedback(message:String)->void:
@@ -1331,7 +1350,7 @@ func refresh_craft()->void:
 		elif int(recipe.get("duration_ms",0))>0:button.text+=" · %ds"%int(recipe["duration_ms"]/1000)
 		elif village.craft_cd_ms>0:button.text+=" · %.1fs"% (village.craft_cd_ms/1000.0)
 		button.text+="\n"+", ".join(parts)+" · Nv. "+str(recipe["level"])
-		button.tooltip_text="%s Nv. %d · %d XP · lote gratuito"%[label,int(pr["level"]),int(pr["xp"])]
+		button.tooltip_text="%s Nv. %d · %d XP · %s"%[label,int(pr["level"]),int(pr["xp"]),item_catalog[recipe["output"]["item_id"]]["description"]]
 		button.disabled=not ok
 	if is_instance_valid(refine_cancel):refine_cancel.visible=active!=""
 	if active!="":
@@ -1910,3 +1929,18 @@ func confirm_farm_clear()->void:
 	village.player.action("/v1/world/farm",{"op":"clear","product":"","building_id":farm_clear_id})
 	farm_clear_id=0
 	refresh_farm()
+
+
+func refresh_buffs(data:Dictionary)->void:
+	if not is_instance_valid(buff_label):return
+	var texts:=PackedStringArray()
+	var tips:=PackedStringArray()
+	for buff in data.get("buffs",[]):
+		var id:String=buff["item"]
+		var seconds:=ceili(float(buff["remaining_ms"])/1000.0)
+		var tag:Dictionary={"wheat_stew":"ATQ +10%","pumpkin_stew":"ATQ +18%","herbal_tea":"EN +25%","honey_tonic":"EN +50%"}
+		texts.append("%s %ds"%[tag.get(id,id),seconds])
+		tips.append(str(item_catalog.get(id,{}).get("name",id))+" · "+str(seconds)+"s")
+	buff_label.text=" · ".join(texts)
+	buff_label.tooltip_text="\n".join(tips)
+	buff_label.visible=not texts.is_empty()
