@@ -79,7 +79,7 @@ func run() -> void:
 	var loc_rect:Rect2=world.location_hud.get_global_rect()
 	var action_rect:Rect2=world.action_hud.get_global_rect()
 	print("CW_HUD_RECTS viewport=",view_size," location=",loc_rect," action=",action_rect)
-	if loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>130 or action_rect.size.x>780:
+	if loc_rect.size.x>420 or loc_rect.size.y>80 or action_rect.size.y>130 or action_rect.size.x>780:
 		fail("HUD not compact");return
 	for rect in [loc_rect,action_rect]:
 		if not Rect2(Vector2.ZERO,view_size).encloses(rect):fail("HUD outside viewport "+str(rect));return
@@ -113,11 +113,29 @@ func run() -> void:
 		fail("city HUD clutter");return
 	if world.is_hud_point(view_size*.5) or not world.is_hud_point(left.get_center()):
 		fail("HUD click exclusion");return
-	world.menu_button.pressed.emit()
+	var region:Rect2=world.region_title.get_global_rect()
+	var zone:Rect2=world.zone_label.get_global_rect()
+	if region.end.x>zone.position.x or absf(region.get_center().y-zone.get_center().y)>1 or not loc_rect.encloses(region) or not loc_rect.encloses(zone) or absf((region.position.x+zone.end.x)*.5-loc_rect.get_center().x)>2:
+		fail("location bar alignment");return
+	if not world.location_hud.find_children("*","Button",true,false).is_empty():fail("visible menu button");return
+	var menu_esc:=InputEventKey.new()
+	menu_esc.keycode=KEY_ESCAPE
+	menu_esc.pressed=true
+	world._input(menu_esc)
 	await process_frame
 	if not world.settings_panel.visible:fail("menu");return
-	world.menu_button.pressed.emit()
+	world._input(menu_esc)
 	if world.settings_panel.visible:fail("menu close");return
+	world.toggle_inventory()
+	world._input(menu_esc)
+	if world.inventory_panel.visible or world.settings_panel.visible:fail("escape inventory priority");return
+	world.toggle_attributes()
+	world._input(menu_esc)
+	if world.attribute_panel.visible or world.settings_panel.visible:fail("escape attributes priority");return
+	world.toggle_journal()
+	world._input(menu_esc)
+	if world.journal_panel.visible or world.settings_panel.visible:fail("escape journal priority");return
+	print("CW_LOCATION_ESC_OK")
 	world.notify_hud("Teste de aviso",80)
 	await create_timer(.2).timeout
 	if world.combat_feedback.visible:fail("notice expiration");return
@@ -327,7 +345,7 @@ func run() -> void:
 	esc.pressed=true
 	Input.parse_input_event(esc)
 	await process_frame
-	if player.auto_target!="":fail("explicit cancellation");return
+	if player.auto_target!="" or world.settings_panel.visible:fail("explicit cancellation");return
 	for mob_id in ["creature_004","creature_005","creature_006"]:
 		world.village.select_mob(mob_id)
 		var attacks:int=world.village.combat["attack_event"]

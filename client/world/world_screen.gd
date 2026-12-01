@@ -51,7 +51,6 @@ var single_button:Button
 var gather_bar:ProgressBar
 var last_gather_event:=0
 var last_gather_active:=""
-var menu_button:Button
 var zone_label:Label
 var region_title:Label
 var hp_bar:TextureProgressBar
@@ -231,25 +230,34 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	small.content_margin_bottom=6
 
 	location_hud=hud_panel(small,Control.PRESET_TOP_RIGHT)
-	location_hud.offset_left=-246
+	location_hud.offset_left=-348
 	location_hud.offset_right=-12
 	location_hud.offset_top=12
 	location_hud.grow_horizontal=Control.GROW_DIRECTION_BEGIN
 	var location_box:=VBoxContainer.new()
 	location_box.add_theme_constant_override("separation",2)
 	location_hud.add_child(location_box)
-	region_title=app.label("",13,Color("#ead2a3"))
-	region_title.clip_text=true
-	location_box.add_child(region_title)
 	var location_row:=HBoxContainer.new()
+	location_row.alignment=BoxContainer.ALIGNMENT_CENTER
+	location_row.add_theme_constant_override("separation",7)
 	location_box.add_child(location_row)
-	zone_label=app.label("Zona segura",11,Color("#a8d89b"))
-	zone_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	zone_label.clip_text=true
+	region_title=app.label("",15,Color("#ead2a3"))
+	region_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	region_title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	location_row.add_child(region_title)
+	var separator:Label=app.label(" | ",15,Color("#ab966c"))
+	separator.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	location_row.add_child(separator)
+	zone_label=app.label("Zona segura",15,Color("#a8d89b"))
+	zone_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	zone_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	location_row.add_child(zone_label)
-	menu_button=hud_button("Menu","Configurações e saída")
-	location_row.add_child(menu_button)
+	for text in [region_title,separator,zone_label]:
+		text.add_theme_color_override("font_outline_color",Color("#0a070b"))
+		text.add_theme_constant_override("outline_size",4)
+	location_hud.tooltip_text="Esc · Menu de opções"
 	status=app.label("",11,Color("#ffad92"))
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	location_box.add_child(status)
 	status.hide()
 
@@ -366,7 +374,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	settings_panel=hud_panel(style,Control.PRESET_TOP_RIGHT)
 	settings_panel.offset_left=-318
 	settings_panel.offset_right=-12
-	settings_panel.offset_top=84
+	settings_panel.offset_top=56
 	settings_panel.grow_horizontal=Control.GROW_DIRECTION_BEGIN
 	settings_panel.hide()
 	var settings_box:=VBoxContainer.new()
@@ -425,10 +433,9 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	var back:=hud_button("Voltar aos personagens","Retornar ao salão")
 	back.pressed.connect(app.close_world_preview)
 	settings_box.add_child(back)
-	var close_menu:=hud_button("Fechar menu","Fechar menu")
+	var close_menu:=hud_button("Fechar menu (Esc)","Fechar menu")
 	close_menu.pressed.connect(func():settings_panel.hide())
 	settings_box.add_child(close_menu)
-	menu_button.pressed.connect(func():village.release_mouse();settings_panel.visible=not settings_panel.visible)
 	village.player.state_changed.connect(update_status)
 	village.player.session_lost.connect(app.session_expired)
 	village.player.resynchronized.connect(reset_event_baseline)
@@ -501,7 +508,7 @@ func update_status()->void:
 func on_camera_mode(mode:int)->void:
 	app.set_camera_preference(mode)
 	camera_choice.select(mode)
-	control_hint.text="F5: trocar visão  •  WASD / clique: mover  •  Shift: correr  •  Q/E: girar (E perto de NPC: falar)  •  Rodinha: zoom · G coleta / T uma carga · 1–0 atalhos · B bolsa · C atributos · J diário" if mode==0 else "F5: trocar visão  •  WASD: mover  •  Shift: correr  •  Botão direito + mouse: olhar  •  Q/E: girar (E perto de NPC: falar) · G coleta / T uma carga · 1–0 atalhos · B bolsa · C atributos · J diário"
+	control_hint.text="F5: trocar visão  •  WASD / clique: mover  •  Shift: correr  •  Q/E: girar (E perto de NPC: falar)  •  Rodinha: zoom · G coleta / T uma carga · 1–0 atalhos · B bolsa · C atributos · J diário · Esc menu" if mode==0 else "F5: trocar visão  •  WASD: mover  •  Shift: correr  •  Botão direito + mouse: olhar  •  Q/E: girar (E perto de NPC: falar) · G coleta / T uma carga · 1–0 atalhos · B bolsa · C atributos · J diário · Esc menu"
 
 func build_quest_ui(style:StyleBoxFlat)->void:
 	dialog_panel=PanelContainer.new()
@@ -679,8 +686,22 @@ func _input(event:InputEvent)->void:
 		elif event.keycode==KEY_ESCAPE and inventory_panel.visible:
 			toggle_inventory()
 			get_viewport().set_input_as_handled()
-		elif event.keycode==KEY_ESCAPE and village.dialog_open and not quest_busy:
-			close_dialog()
+		elif event.keycode==KEY_ESCAPE and village.dialog_open:
+			if not quest_busy:close_dialog()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_ESCAPE and attribute_panel.visible:
+			toggle_attributes()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_ESCAPE and journal_panel.visible:
+			toggle_journal()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_ESCAPE:
+			village.release_mouse()
+			if village.player.auto_target!="" or village.player.gathering_requested or (village.gathering.get("active","")!="" and not village.player.gather_cancel_pending):
+				village.player.cancel_auto_attack()
+				village.player.cancel_gather()
+			else:
+				settings_panel.show()
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_C and not village.dialog_open:
 			toggle_attributes()

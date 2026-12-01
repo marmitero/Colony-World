@@ -79,7 +79,7 @@ func run() -> void:
 	var loc_rect:Rect2=world.location_hud.get_global_rect()
 	var action_rect:Rect2=world.action_hud.get_global_rect()
 	print("CW_HUD_RECTS viewport=",view_size," location=",loc_rect," action=",action_rect)
-	if loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>130 or action_rect.size.x>780:
+	if loc_rect.size.x>420 or loc_rect.size.y>80 or action_rect.size.y>130 or action_rect.size.x>780:
 		fail("HUD not compact");return
 	for rect in [loc_rect,action_rect]:
 		if not Rect2(Vector2.ZERO,view_size).encloses(rect):fail("HUD outside viewport "+str(rect));return
@@ -109,11 +109,29 @@ func run() -> void:
 		fail("city HUD clutter");return
 	if world.is_hud_point(view_size*.5) or not world.is_hud_point(left.get_center()):
 		fail("HUD click exclusion");return
-	world.menu_button.pressed.emit()
+	var region:Rect2=world.region_title.get_global_rect()
+	var zone:Rect2=world.zone_label.get_global_rect()
+	if region.end.x>zone.position.x or absf(region.get_center().y-zone.get_center().y)>1 or not loc_rect.encloses(region) or not loc_rect.encloses(zone) or absf((region.position.x+zone.end.x)*.5-loc_rect.get_center().x)>2:
+		fail("location bar alignment");return
+	if not world.location_hud.find_children("*","Button",true,false).is_empty():fail("visible menu button");return
+	var menu_esc:=InputEventKey.new()
+	menu_esc.keycode=KEY_ESCAPE
+	menu_esc.pressed=true
+	world._input(menu_esc)
 	await process_frame
 	if not world.settings_panel.visible:fail("menu");return
-	world.menu_button.pressed.emit()
+	world._input(menu_esc)
 	if world.settings_panel.visible:fail("menu close");return
+	world.toggle_inventory()
+	world._input(menu_esc)
+	if world.inventory_panel.visible or world.settings_panel.visible:fail("escape inventory priority");return
+	world.toggle_attributes()
+	world._input(menu_esc)
+	if world.attribute_panel.visible or world.settings_panel.visible:fail("escape attributes priority");return
+	world.toggle_journal()
+	world._input(menu_esc)
+	if world.journal_panel.visible or world.settings_panel.visible:fail("escape journal priority");return
+	print("CW_LOCATION_ESC_OK")
 	world.notify_hud("Teste de aviso",80)
 	await create_timer(.2).timeout
 	if world.combat_feedback.visible:fail("notice expiration");return
@@ -130,13 +148,13 @@ func run() -> void:
 	if world.world_audio.master_gain!=0.0:fail("audio mute");return
 	world.configure_audio()
 	print("CW_P14_HUD_AUDIO_OK")
-	world.menu_button.pressed.emit()
+	world._input(menu_esc)
 	await process_frame
 	await process_frame
 	var menu_rect:Rect2=world.settings_panel.get_global_rect()
 	print("CW_P14_SETTINGS_RECT ",menu_rect)
 	if not Rect2(Vector2.ZERO,view_size).encloses(menu_rect):fail("settings out of viewport");return
-	world.menu_button.pressed.emit()
+	world._input(menu_esc)
 	var original:float=float(app.config.get_value("audio","music",.55))
 	world.set_audio_option("music",.20)
 	if not is_equal_approx(world.world_audio.music_gain,.20) or not is_equal_approx(float(app.config.get_value("audio","music",0)),.20):fail("audio settings");return

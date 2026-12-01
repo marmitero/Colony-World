@@ -183,3 +183,6 @@ BlackChancery para textos narrativos e Bebas Neue (OFL) para menus, números e H
 
 #### P1.7.6 — correção de conexão
 Login revalida servidor offline automaticamente a cada 3 segundos e oferece botão Reconectar. Launcher verifica saúde após importar cliente. Logs: build/server.err.log e build/godot-game.*.log. Não apague dados em AppData.
+
+#### P1.7.6 — Barra de localização e menu Esc
+Região e zona lado a lado, centralizadas no canto superior direito. Esc abre/fecha menu quando livre; primeiro fecha janela ativa ou cancela ataque/coleta.

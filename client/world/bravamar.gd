@@ -500,11 +500,6 @@ func _input(event:InputEvent)->void:
 		elif event.keycode==KEY_F5:
 			set_camera_mode((camera_mode+1)%3)
 			get_viewport().set_input_as_handled()
-		elif event.keycode==KEY_ESCAPE:
-			release_mouse()
-			if is_instance_valid(player):
-				player.cancel_auto_attack()
-				player.cancel_gather()
 		elif event.keycode==KEY_Q:azimuth-=15
 		elif event.keycode==KEY_E:
 			var id:=nearest_npc()
