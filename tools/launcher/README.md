@@ -1,4 +1,4 @@
-# Launcher visual V3 — Colony World
+# Launcher visual V3.1 — Colony World
 
 ## Instalação única (Windows)
 
@@ -8,6 +8,12 @@
 4. Go 1.24+ e Godot 4.7.2 continuam necessários. Não é necessário Git, conta, token ou administrador.
 
 O pacote ZIP antigo é da V2 e não instala a interface gráfica. A primeira instalação da V3 é manual; depois as atualizações do jogo continuam incrementais. A interface usa Windows PowerShell 5.1 e WinForms nativos, sem navegador, Electron ou dependências externas.
+
+## Correção V3.1 — falha de compilação silenciosa
+
+A janela agora mantém o objeto .NET Process e seus streams até concluir a operação, em vez de depender de Start-Process -PassThru. Compilação bem-sucedida exige código zero e executável presente. O arquivo `build/launcher-diagnostic.log` registra comando, PID, caminho de stdout/stderr, código de saída e falhas, mesmo quando o filho não escreveu nada. Falhas apresentam uma janela com o diagnóstico. Reexecute o mesmo instalador para aplicar V3.1; não é preciso apagar cache ou recompilar se V3 já estiver compilada.
+
+Foi incluído teste Windows de processos silenciosos com saídas 0/23 e de stdout/stderr com saída 7. Integridade do instalador conferida; confirmação em Windows real pendente.
 
 ## Interface
 
