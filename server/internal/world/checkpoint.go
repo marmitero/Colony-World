@@ -15,6 +15,7 @@ type savedPlayer struct {
 	DeadAt     time.Time `json:"dead_at"`
 	NextAttack time.Time `json:"next_attack"`
 	NextSkill  time.Time `json:"next_skill"`
+	ArenaFight time.Time `json:"arena_fight"`
 }
 type savedMob struct {
 	ID     string    `json:"id"`
@@ -36,7 +37,7 @@ type checkpoint struct {
 func (c *Combat) Checkpoint(g *Gather) []byte {
 	d := checkpoint{Version: 1, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
 	for id, e := range c.players {
-		d.Players[id] = savedPlayer{c.movement.DurablePosition(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill}
+		d.Players[id] = savedPlayer{c.movement.DurablePosition(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill, e.arenaFight}
 	}
 	for _, m := range c.mobs {
 		if m.HP <= 0 {
@@ -67,8 +68,9 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 		if id == "" || p.Position.CharacterID != id || p.MaxHP < 1 || p.HP < 0 || p.HP > float64(p.MaxHP) || p.Energy < 0 || math.IsNaN(p.HP) || !c.movement.Walkable(p.Position.X, p.Position.Z) || c.movement.Region(p.Position.X, p.Position.Z) != p.Position.Map {
 			return errors.New("invalid saved player")
 		}
+		c.movement.classify(&p.Position)
 		c.movement.states[id] = entry{Position: p.Position, last: now}
-		c.players[id] = &encounter{hp: p.HP, maxHP: p.MaxHP, energy: p.Energy, deadAt: p.DeadAt, nextAttack: p.NextAttack, nextSkill: p.NextSkill, last: now, lastFight: now}
+		c.players[id] = &encounter{hp: p.HP, maxHP: p.MaxHP, energy: p.Energy, deadAt: p.DeadAt, nextAttack: p.NextAttack, nextSkill: p.NextSkill, last: now, lastFight: now, arenaFight: p.ArenaFight}
 	}
 	c.initMobs()
 	seen := map[string]bool{}

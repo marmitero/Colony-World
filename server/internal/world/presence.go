@@ -21,6 +21,9 @@ type Peer struct {
 	Heading     float64         `json:"heading"`
 	Motion      string          `json:"motion"`
 	Dead        bool            `json:"dead"`
+	Arena       bool            `json:"arena,omitempty"`
+	HP          int             `json:"hp,omitempty"`
+	MaxHP       int             `json:"max_hp,omitempty"`
 	AttackEvent int             `json:"attack_event"`
 }
 type participant struct {
@@ -71,7 +74,11 @@ func (c *Combat) peers(id string, p Position) []Peer {
 			continue
 		}
 		e := c.players[other]
-		out = append(out, Peer{other, q.ch.Name, q.ch.Appearance, q.ch.Level, q.pos.X, q.pos.Z, q.heading, q.motion, e.hp <= 0, e.attackEvent})
+		peer := Peer{CharacterID: other, Name: q.ch.Name, Appearance: q.ch.Appearance, Level: q.ch.Level, X: q.pos.X, Z: q.pos.Z, Heading: q.heading, Motion: q.motion, Dead: e.hp <= 0, AttackEvent: e.attackEvent}
+		if c.movement.inArena(p) && c.movement.inArena(q.pos) {
+			peer.Arena, peer.HP, peer.MaxHP = true, int(math.Ceil(e.hp)), e.maxHP
+		}
+		out = append(out, peer)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].CharacterID < out[j].CharacterID })
 	return out

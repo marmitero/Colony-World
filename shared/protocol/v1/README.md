@@ -101,3 +101,7 @@ P1.8: health/hello phase=P1.8. POST /v1/world/market op=take, order_id,item,pric
 
 ### P1.8 — Contratos
 POST /v1/world/contracts com op inspect, create (item, quantity, reward, hours, request_id), accept/deliver/cancel/abandon (id). Exige personagem selecionado, vivo, próximo de Oren. Retorna snapshot + contracts (entries, catalog, now, wallet); recusa 409 contract_unavailable. IDs de contas não são expostos. Custódia comum ao mercado, saque pelo endpoint de mercado.
+
+### P1.9 — Arena PvP
+
+Health e hello anunciam `phase=P1.9`. A posição usa `zone=arena` no círculo de Bravamar. `POST /v1/world/attack` aceita `target=player:<character_id>` e os tipos existentes `basic` e `cut`. O servidor valida o alvo e a fronteira e retorna `409 combat_unavailable` quando a tentativa é inválida. Os snapshots expõem `combat.arena_exit_ms` durante o bloqueio da saída. Entre jogadores no círculo, a lista `peers` inclui `arena`, `hp` e `max_hp`, com HP zero representado por ausência do campo e `dead=true`.

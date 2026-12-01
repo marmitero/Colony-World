@@ -192,5 +192,9 @@ Região e zona lado a lado, centralizadas no canto superior direito. Esc abre/fe
 ## P1.8 — Contratos de serviço
 Fale com Oren (E) e abra Contratos. Publique encomendas com item, quantidade, recompensa e prazo; outro jogador aceita, entrega os itens e recebe pagamento em custódia. Gold reservado + taxa 1%, expiração, cancelamento e abandono. Retirada no Mercado / Custódia. [Documentação](docs/p1/P1.8.md). Entregue para aprovação.
 
+## P1.9 — Arena PvP central
+
+Entre no círculo central de Bravamar, selecione outro jogador com Tab ou clique e use o ataque básico ou o Corte. O PvP vale apenas entre jogadores dentro da arena. A saída sul libera após oito segundos sem combate. Ao cair, renasça na vila com vida e energia completas, sem perdas. [Regras e validação](docs/p1/P1.9.md). Entregue para aprovação.
+
 ## Launcher automático e visual V3.1
 Baixe o [instalador V3.1](tools/launcher/Instalar-Launcher-V3.bat) e execute na pasta já extraída do Colony World. Abra `launcher.bat` para usar o portal gráfico de Bravamar; `jogar.bat` permanece como alternativa de terminal. O atualizador preserva Godot, build, artes originais, AppData e a instalação original; mantém duas versões em .cw-launcher. [Documentação e diagnóstico](tools/launcher/README.md). **Etapa concluída e aprovada em 01/12/2026.** O usuário confirmou o funcionamento da V3.1 no Windows.

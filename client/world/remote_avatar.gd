@@ -35,6 +35,7 @@ func apply(data:Dictionary)->void:
 		appearance=data.get("appearance",{})
 		AvatarVisual.apply(visual,appearance)
 	marker.text="%s  •  Nv. %d"%[data.get("name","Viajante"),int(data.get("level",1))]
+	marker.modulate=Color("#ffb294") if data.get("arena",false) and not dead else Color("#9cddf4")
 	var event:=int(data.get("attack_event",0))
 	if event>attack_event:
 		attack_until=Time.get_ticks_msec()+650

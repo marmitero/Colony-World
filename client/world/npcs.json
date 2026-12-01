@@ -95,7 +95,7 @@
     "z": -7.6,
     "color": "#b77d75",
     "bio": "Instrutor da antiga guarda.",
-    "dialog": "Aprenda com as criaturas pequenas antes de enfrentar as grandes. A arena central é delimitada; o restante da vila é seguro. O combate e as habilidades serão habilitados nas próximas etapas.",
+    "dialog": "O círculo central é PvP livre. Fora dele, a vila é segura. Saia pelo sul após oito segundos sem trocar golpes. Ao cair, você renasce na vila com vida e energia cheias, sem perder seus pertences.",
     "asset": "npc_warrior"
   },
   {

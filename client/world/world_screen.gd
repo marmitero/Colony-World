@@ -498,8 +498,11 @@ func update_status()->void:
 		previous_region=village.map_id
 		if is_instance_valid(world_audio):world_audio.set_region("bosque" if previous_region=="residence" else previous_region)
 		show_region_banner()
-	zone_label.text="Área privada · segura" if village.map_id=="residence" else "PvP futuro · sem PvP" if village.player.zone=="pvp_future" else "Não PvP" if village.map_id!="bravamar" else "Arena · futuro" if village.player.zone=="arena_future" else "Zona segura"
-	zone_label.add_theme_color_override("font_color",Color("#e5b77e") if village.player.zone in ["pvp_future","arena_future"] else Color("#a8d89b"))
+	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id!="bravamar" else "Zona segura"
+	if village.player.zone=="arena":
+		var remaining:=int(village.combat.get("arena_exit_ms",0))
+		zone_label.text="Arena PvP · saída em %ds" % ceili(remaining/1000.0) if remaining>0 else "Arena PvP · saída sul"
+	zone_label.add_theme_color_override("font_color",Color("#ffb294") if village.player.zone=="arena" else Color("#a8d89b"))
 	update_combat()
 	status.text="Reconectando…" if not village.player.online else "Resposta lenta…" if village.player.slow_connection else ""
 	status.visible=not status.text.is_empty()
@@ -904,7 +907,7 @@ func attack(kind:String)->void:
 	if village.dialog_open or journal_panel.visible or attribute_panel.visible or inventory_panel.visible or village.player.dead:return
 	if village.selected_mob=="":village.select_nearest()
 	if village.selected_mob=="":
-		notify_hud("Selecione uma criatura com Tab ou clique.")
+		notify_hud("Selecione um adversário com Tab ou clique." if village.player.zone=="arena" else "Selecione uma criatura com Tab ou clique.")
 		return
 	village.player.start_auto_attack(village.selected_mob,kind)
 
@@ -946,16 +949,17 @@ func update_combat()->void:
 		energy_bar.value=energy_goal
 		bars_initialized=true
 	var id:String=village.selected_mob
-	if village.mob_states.has(id):
-		var m:Dictionary=village.mob_states[id]
+	var targets:Dictionary=village.combat_targets()
+	if targets.has(id):
+		var m:Dictionary=targets[id]
 		var d:float=village.player.authority.distance_to(Vector2(m["x"],m["z"]))
 		target_text.text="%s · %d/%d HP · %.1fm" % [m["name"],m["hp"],m["max_hp"],d]
 	else:target_text.text=""
-	target_text.visible=village.map_id not in ["bravamar","residence"] and village.mob_states.has(id)
+	target_text.visible=targets.has(id)
 	target_hp.visible=target_text.visible
 	if target_hp.visible:
-		target_hp.max_value=maxf(1,float(village.mob_states[id]["max_hp"]))
-		target_hp.value=village.mob_states[id]["hp"]
+		target_hp.max_value=maxf(1,float(targets[id]["max_hp"]))
+		target_hp.value=targets[id]["hp"]
 	stop_button.visible=village.player.auto_target!=""
 	if stop_button.visible:target_text.text+=" • "+village.player.auto_status
 	refresh_hotbar()

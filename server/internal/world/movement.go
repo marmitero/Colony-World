@@ -127,7 +127,9 @@ func (s *Service) State(id string) Position {
 	}
 	return v.Position
 }
-func (s *Service) Move(id string, in Input) (Position, error) { return s.moveWithFactor(id, in, 1) }
+func (s *Service) Move(id string, in Input) (Position, error) {
+	return s.moveWithFactor(id, in, 1, false)
+}
 func (in Input) Moving() bool {
 	if in.DX != 0 || in.DZ != 0 {
 		return true
@@ -142,7 +144,7 @@ func (in Input) Moving() bool {
 func validDirection(dx, dz float64) bool {
 	return !math.IsNaN(dx) && !math.IsNaN(dz) && !math.IsInf(dx, 0) && !math.IsInf(dz, 0) && math.Hypot(dx, dz) <= 1.01
 }
-func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position, error) {
+func (s *Service) moveWithFactor(id string, in Input, factor float64, arenaLocked bool) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !validDirection(in.DX, in.DZ) || len(in.Steps) > 32 {
@@ -168,14 +170,14 @@ func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position,
 	if in.Steps == nil {
 		// Legacy v1 requests preserve the original bounded movement semantics.
 		v.credit = 0
-		s.applyMotion(&v, in.DX, in.DZ, in.Run, math.Min(.16, elapsed), factor)
+		s.applyMotion(&v, in.DX, in.DZ, in.Run, math.Min(.16, elapsed), factor, arenaLocked)
 	} else {
 		// Client provides intentions, never coordinates. Server time caps total movement;
 		// at most 60 ms unused credit absorbs request jitter, no offline catch-up.
 		available := math.Min(MaxInputMS/1000, elapsed+v.credit)
 		for _, step := range in.Steps {
 			dt := math.Min(available, step.MS/1000)
-			s.applyMotion(&v, step.DX, step.DZ, step.Run, dt, factor)
+			s.applyMotion(&v, step.DX, step.DZ, step.Run, dt, factor, arenaLocked)
 			available -= dt
 		}
 		v.credit = math.Min(.06, math.Max(0, available))
@@ -184,18 +186,22 @@ func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position,
 		s.states[id] = v
 		return v.Position, nil
 	}
+	s.classify(&v.Position)
+	s.states[id] = v
+	return v.Position, nil
+}
+
+func (s *Service) classify(v *Position) {
 	v.Map = s.Region(v.X, v.Z)
 	v.Zone = "safe"
 	if v.Map == "ferrugem" && v.X >= s.regions.FuturePVX {
 		v.Zone = "pvp_future"
 	}
-	if v.Map == "bravamar" && math.Hypot(v.X-s.geom.Arena.Center[0], v.Z-s.geom.Arena.Center[1]) <= s.geom.Arena.Radius {
-		v.Zone = "arena_future"
+	if s.inArena(*v) {
+		v.Zone = "arena"
 	}
-	s.states[id] = v
-	return v.Position, nil
 }
-func (s *Service) applyMotion(v *entry, dx, dz float64, run bool, dt, factor float64) {
+func (s *Service) applyMotion(v *entry, dx, dz float64, run bool, dt, factor float64, arenaLocked bool) {
 	if dt <= 0 || dx == 0 && dz == 0 {
 		return
 	}
@@ -216,6 +222,11 @@ func (s *Service) applyMotion(v *entry, dx, dz float64, run bool, dt, factor flo
 		walkable := s.Walkable
 		if v.Instance != "" {
 			walkable = func(x, z float64) bool { return s.residenceWalkable(v.Instance, x, z) }
+		} else if s.arenaContains(v.X, v.Z) {
+			walkable = func(x, z float64) bool {
+				return s.Walkable(x, z) && (s.arenaContains(x, z) ||
+					(!arenaLocked && z > s.geom.Arena.Center[1] && math.Abs(x-s.geom.Arena.Center[0]) <= 2))
+			}
 		}
 		if walkable(nx, nz) {
 			v.X, v.Z = nx, nz

@@ -132,6 +132,15 @@ func walkable(p:Vector2)->bool:
 		return local_walkable(p-Vector2(o[0],o[1]),rust_geo)
 	return local_walkable(p,geo)
 
+func movement_allowed(from:Vector2,to:Vector2)->bool:
+	if not walkable(to):return false
+	if world.instance_id!="":return true
+	var arena:Dictionary=geo["arena"]
+	var center:=Vector2(arena["center"][0],arena["center"][1])
+	var radius:=float(arena["radius"])
+	if from.distance_to(center)>radius or to.distance_to(center)<=radius:return true
+	return int(world.combat.get("arena_exit_ms",0))<=0 and to.y>center.y and absf(to.x-center.x)<=2.0
+
 func local_walkable(p:Vector2,g:Dictionary)->bool:
 	var r:=float(g["radius"])
 	var b:Array=g["bounds"]
@@ -199,9 +208,9 @@ func _physics_process(delta:float)->void:
 	var step:=desired*speed*(accepted_ms/1000.0)
 	var p:=Vector2(position.x,position.z)
 	var next:=p+step
-	if not walkable(next):
-		if walkable(Vector2(next.x,p.y)):next.y=p.y
-		elif walkable(Vector2(p.x,next.y)):next.x=p.x
+	if not movement_allowed(p,next):
+		if movement_allowed(p,Vector2(next.x,p.y)):next.y=p.y
+		elif movement_allowed(p,Vector2(p.x,next.y)):next.x=p.x
 		else:next=p
 	var valid_step:=next-p
 	velocity=Vector3(valid_step.x,0,valid_step.y)/maxf(delta,.001)
@@ -270,10 +279,10 @@ func replay_pending(start:Vector2)->Vector2:
 		var part:=amount/float(steps)
 		for i in range(steps):
 			var next:=p+part
-			if walkable(next):p=next
+			if movement_allowed(p,next):p=next
 			else:
-				if walkable(Vector2(next.x,p.y)):p.x=next.x
-				if walkable(Vector2(p.x,next.y)):p.y=next.y
+				if movement_allowed(p,Vector2(next.x,p.y)):p.x=next.x
+				if movement_allowed(p,Vector2(p.x,next.y)):p.y=next.y
 	return p
 
 func send()->void:
@@ -399,11 +408,11 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		gather_cancel_pending=false
 		hide_tools()
 	authority=Vector2(data["x"],data["z"])
+	zone=data.get("zone","safe")
 	world.apply_combat(data.get("combat",{}))
 	world.apply_peers(data.get("peers",[]))
 	received+=1
 	if data.get("compact",false):compact_replies+=1
-	zone=data.get("zone","safe")
 	# A response acknowledges only sent inputs. Replay unsent input on the
 	# authoritative position instead of comparing it to a newer client frame.
 	var previous_display:=position+visual.position
@@ -472,8 +481,9 @@ func apply_combat(data:Dictionary)->void:
 		attack_event=data["attack_event"]
 		play_action("Attack" if attack_event%2 else "Attack2",650)
 		show_equipped_weapon()
-		if world.mob_states.has(world.selected_mob):
-			var m:Dictionary=world.mob_states[world.selected_mob]
+		var targets:Dictionary=world.combat_targets()
+		if targets.has(world.selected_mob):
+			var m:Dictionary=targets[world.selected_mob]
 			var d:=Vector2(m["x"],m["z"])-authority
 			if d.length()>.1:visual.rotation.y=atan2(d.x,d.y)
 	elif not dead and int(data.get("hurt_event",0))!=hurt_event and Time.get_ticks_msec()>=action_until:
@@ -482,8 +492,9 @@ func apply_combat(data:Dictionary)->void:
 
 func start_auto_attack(id:String,kind:String="basic")->void:
 	cancel_gather()
-	if dead or interaction_locked or world.map_id=="bravamar" or not world.mob_states.has(id):return
-	var mob:Dictionary=world.mob_states[id]
+	var targets:Dictionary=world.combat_targets()
+	if dead or interaction_locked or not targets.has(id):return
+	var mob:Dictionary=targets[id]
 	if int(mob["hp"])<=0:return
 	if auto_target!=id:
 		auto_path.clear()
@@ -547,10 +558,11 @@ func route_to(a:Vector2,b:Vector2)->PackedVector2Array:
 	return PackedVector2Array()
 
 func auto_step()->Vector2:
-	if dead or interaction_locked or world.map_id=="bravamar" or world.inventory.get("equipment",{}).get("weapon","")=="" or auto_target!=world.selected_mob or not world.mob_states.has(auto_target):
+	var targets:Dictionary=world.combat_targets()
+	if dead or interaction_locked or world.inventory.get("equipment",{}).get("weapon","")=="" or auto_target!=world.selected_mob or not targets.has(auto_target):
 		cancel_auto_attack()
 		return Vector2.ZERO
-	var mob:Dictionary=world.mob_states[auto_target]
+	var mob:Dictionary=targets[auto_target]
 	var destination:=Vector2(mob["x"],mob["z"])
 	var pos:=Vector2(position.x,position.z)
 	var gap:=destination-authority

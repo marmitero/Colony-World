@@ -4,6 +4,7 @@ const GameFonts=preload("res://ui/game_fonts.gd")
 const Player=preload("res://world/player.gd")
 const RemoteAvatar=preload("res://world/remote_avatar.gd")
 var peer_nodes:Dictionary={}
+var arena_targets:Dictionary={}
 var player:CharacterBody3D
 var state:Dictionary={}
 var session_token:String=""
@@ -185,7 +186,8 @@ func _ready()->void:
 	add_marker("Desfiladeiro Ferrugem → Nv. 10–15",Vector3(46,2.6,-3),Color("#e9c3a0"),25)
 	add_marker("← Bravamar",Vector3(53,2.6,-3),Color("#f4e3a7"),25)
 	add_marker("Setor de fronteira · PvP futuro",Vector3(123,2.8,-3),Color("#e4b883"),25)
-	add_marker("ARENA · PvP futuro",Vector3(0,2.8,-1),Color("#ffd0a1"),34)
+	add_marker("ARENA · PvP livre",Vector3(0,2.8,-1),Color("#ffb697"),34)
+	add_marker("Saída sul · Zona segura",Vector3(0,1.5,5.8),Color("#b7e4a7"),15)
 	add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
 	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
 	var forest_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
@@ -437,9 +439,9 @@ func _process(delta:float)->void:
 				mob_markers[id].visible=labels_enabled and (id==selected_mob or (is_instance_valid(player) and node.position.distance_to(player.position)<20))
 				if Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):mob_clip(node,m["species"],"idle" if m["state"] in ["attack","hit"] else m["state"])
 	if is_instance_valid(target_ring):
-		target_ring.visible=selected_mob!="" and mob_nodes.has(selected_mob)
+		var chosen:Node3D=combat_target_node(selected_mob)
+		target_ring.visible=is_instance_valid(chosen)
 		if target_ring.visible:
-			var chosen:Node3D=mob_nodes[selected_mob]
 			target_ring.position=Vector3(chosen.position.x,.08,chosen.position.z)
 	if is_instance_valid(player):
 		if refresh_labels:
@@ -596,19 +598,31 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 			ap.get_animation(clip).loop_mode=Animation.LOOP_NONE if once else Animation.LOOP_LINEAR
 			if ap.current_animation!=clip or (once and not ap.is_playing()):ap.play(clip,.1)
 
+func combat_targets()->Dictionary:
+	if instance_id!="":return {}
+	if map_id!="bravamar":return mob_states
+	if is_instance_valid(player) and player.zone=="arena":return arena_targets
+	return {}
+
+func combat_target_node(id:String)->Node3D:
+	if id.begins_with("player:"):
+		if not arena_targets.has(id):return null
+		return peer_nodes.get(id.trim_prefix("player:"))
+	return mob_nodes.get(id)
+
 func select_mob(id:String)->void:
-	if mob_states.has(id) and int(mob_states[id]["hp"])>0:
+	var targets:=combat_targets()
+	if targets.has(id) and int(targets[id].get("hp",0))>0:
 		if selected_mob!=id and is_instance_valid(player):player.cancel_auto_attack()
 		selected_mob=id
 		target_changed.emit()
 
 func select_nearest()->void:
-	if instance_id!="":return
-	if map_id=="bravamar":return
 	var nearest:=""
 	var best:=14.0
-	for id in mob_states:
-		var m:Dictionary=mob_states[id]
+	var targets:=combat_targets()
+	for id in targets:
+		var m:Dictionary=targets[id]
 		if int(m["hp"])<=0 or region_at(float(m["x"]))!=map_id:continue
 		var d:float=player.authority.distance_to(Vector2(m["x"],m["z"]))
 		if d<best:best=d;nearest=id
@@ -617,16 +631,16 @@ func select_nearest()->void:
 	target_changed.emit()
 
 func mob_at_screen(point:Vector2)->String:
-	if instance_id!="":return ""
-	if map_id=="bravamar":return ""
 	var best:=40.0
 	var result:=""
-	for id in mob_states:
-		var m:Dictionary=mob_states[id]
+	var targets:=combat_targets()
+	for id in targets:
+		var m:Dictionary=targets[id]
 		if int(m["hp"])<=0 or region_at(float(m["x"]))!=map_id:continue
 		if player.authority.distance_to(Vector2(m["x"],m["z"]))>14:continue
-		var node:Node3D=mob_nodes[id]
-		var p:=node.position+Vector3(0,.65,0)
+		var node:=combat_target_node(id)
+		if not is_instance_valid(node):continue
+		var p:=node.position+Vector3(0,.85 if id.begins_with("player:") else .65,0)
 		if camera.is_position_behind(p):continue
 		var d:=camera.unproject_position(p).distance_to(point)
 		if d<best:best=d;result=id
@@ -693,12 +707,15 @@ func region_at(x:float)->String:
 
 
 func apply_peers(peers:Array)->void:
+	arena_targets.clear()
 	var seen:Dictionary={}
 	for data in peers:
 		if not data is Dictionary:continue
 		var id:String=data.get("character_id","")
 		if id=="" or id==selected.get("id"):continue
 		seen[id]=true
+		if data.get("arena",false) and not data.get("dead",false):
+			arena_targets["player:"+id]=data
 		if not peer_nodes.has(id):
 			var remote:=RemoteAvatar.new()
 			add_child(remote)
@@ -711,6 +728,10 @@ func apply_peers(peers:Array)->void:
 		if not seen.has(id):
 			peer_nodes[id].queue_free()
 			peer_nodes.erase(id)
+	if selected_mob.begins_with("player:") and not combat_targets().has(selected_mob):
+		selected_mob=""
+		player.cancel_auto_attack()
+		target_changed.emit()
 
 
 func show_instance(id:String)->void:

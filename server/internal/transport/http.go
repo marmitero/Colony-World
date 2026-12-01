@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.8"
+const Phase = "P1.9"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -302,8 +302,9 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			write(w, 409, map[string]string{"error": "development_disabled"})
 			return
 		}
-		if combat.State(c).Combat.Dead {
-			write(w, 409, map[string]string{"error": "character_dead"})
+		state := combat.State(c)
+		if state.Combat.Dead || state.Zone == "arena" {
+			write(w, 409, map[string]string{"error": "travel_unavailable"})
 			return
 		}
 		next, e := s.PrepareResidenceTest(bearer(r), c.ID)
