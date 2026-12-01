@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as d:
     try:
         for i in range(100):
             try:
-                assert req("/healthz")["phase"]=="P1.7.6";break
+                assert req("/healthz")["phase"]=="P1.8";break
             except OSError:time.sleep(.1)
         else:raise RuntimeError("server")
         configs=[]

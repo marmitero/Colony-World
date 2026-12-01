@@ -64,10 +64,11 @@ type CharacterInput struct {
 	Appearance Appearance `json:"appearance"`
 }
 type charDisk struct {
-	Market  MarketBook        `json:"market,omitempty"`
-	Version int               `json:"version"`
-	Rosters map[string]Roster `json:"rosters"`
-	World   json.RawMessage   `json:"world,omitempty"`
+	Contracts ContractBook      `json:"contracts,omitempty"`
+	Market    MarketBook        `json:"market,omitempty"`
+	Version   int               `json:"version"`
+	Rosters   map[string]Roster `json:"rosters"`
+	World     json.RawMessage   `json:"world,omitempty"`
 }
 
 func validAppearance(a Appearance) bool {
@@ -137,13 +138,17 @@ func (s *Service) loadCharacters() error {
 	if !validMarketBook(d.Market, d.Rosters) {
 		return errors.New("invalid market book")
 	}
+	if !validContractBook(d.Contracts, d.Rosters) {
+		return errors.New("invalid contract book")
+	}
+	s.contracts = d.Contracts
 	s.market = d.Market
 	s.characters = d.Rosters
 	s.world = d.World
 	return nil
 }
 func (s *Service) writeRosters(m map[string]Roster) error {
-	b, e := json.MarshalIndent(charDisk{s.market, 1, m, s.world}, "", "  ")
+	b, e := json.MarshalIndent(charDisk{Contracts: s.contracts, Market: s.market, Version: 1, Rosters: m, World: s.world}, "", "  ")
 	if e != nil {
 		return e
 	}
@@ -270,7 +275,7 @@ func (s *Service) ChangeCharacter(token, id, action string) (Roster, error) {
 			}
 			r.SelectedID = c.ID
 		case "delete":
-			if s.hasMarketAssets(c.ID) {
+			if s.hasMarketAssets(c.ID) || s.hasContractAssets(c.ID) {
 				return Roster{}, ErrMarket
 			}
 			if c.DeleteAt == nil {

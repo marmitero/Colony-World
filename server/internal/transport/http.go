@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.7.6"
+const Phase = "P1.8"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -92,6 +92,11 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 					world.Snapshot
 					Market auth.MarketView `json:"market"`
 				}{st, s.MarketView(ch.ID)})
+			} else if r.URL.Path == "/v1/world/contracts" {
+				write(w, 200, struct {
+					world.Snapshot
+					Contracts auth.ContractView `json:"contracts"`
+				}{st, s.ContractView(ch.ID)})
 			} else if r.URL.Path == "/v1/world/residence" {
 				write(w, 200, struct {
 					world.Snapshot
@@ -133,6 +138,34 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			c = next
 		}
 		writeState(w, r, combat.State(c))
+	})
+	mux.HandleFunc("POST /v1/world/contracts", func(w http.ResponseWriter, r *http.Request) {
+		var in auth.ContractInput
+		if !decode(w, r, &in) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		oren, _ := world.NPCByID("oren")
+		if !movement.NearNPC(c.ID, oren) || combat.State(c).Combat.Dead {
+			write(w, 409, map[string]string{"error": "contract_unavailable"})
+			return
+		}
+		next, e := s.ContractAction(bearer(r), c.ID, in)
+		if e != nil {
+			if errors.Is(e, auth.ErrContract) {
+				write(w, 409, map[string]any{"error": "contract_unavailable", "contracts": s.ContractView(c.ID)})
+				return
+			}
+			authError(w, e)
+			return
+		}
+		writeState(w, r, combat.State(next))
 	})
 	mux.HandleFunc("POST /v1/world/farm", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

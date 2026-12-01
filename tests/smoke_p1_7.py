@@ -14,7 +14,7 @@ def start(env):
  for _ in range(100):
   try:
    with urllib.request.urlopen("http://127.0.0.1:3000/healthz",timeout=1) as r:h=json.load(r)
-   assert h["phase"]=="P1.7.6" and h["database"]=="local_file"
+   assert h["phase"]=="P1.8" and h["database"]=="local_file"
    return p
   except OSError:time.sleep(.1)
  p.terminate();p.wait();raise RuntimeError("server unavailable")

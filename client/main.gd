@@ -237,7 +237,7 @@ func build_ui() -> void:
 	var gallery:=button("Interface RPG · créditos")
 	gallery.pressed.connect(func():RPGUI.show_gallery(self))
 	settings_box.add_child(gallery)
-	overall.add_child(label("P1.7.6  •  Ambiente local de desenvolvimento  •  Contas de teste",13,Color("#e0ddcb")))
+	overall.add_child(label("P1.8  •  Ambiente local de desenvolvimento  •  Contas de teste",13,Color("#e0ddcb")))
 	update_mode()
 func enter_world_audio()->void:
 	sound.stop()
@@ -444,7 +444,7 @@ func session_expired()->void:
 
 func apply_health(result:int,code:int,data:Variant)->void:
 	var was_online:=online
-	online=result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary and data.get("service")=="colony-world" and data.get("phase")=="P1.7.6" and data.get("protocol_version")==1 and data.get("status")=="ok"
+	online=result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary and data.get("service")=="colony-world" and data.get("phase")=="P1.8" and data.get("protocol_version")==1 and data.get("status")=="ok"
 	if online:
 		health_detail=""
 		status_label.text="● SERVIDOR LOCAL"
@@ -457,7 +457,7 @@ func apply_health(result:int,code:int,data:Variant)->void:
 	else:
 		var phase:=str(data.get("phase","desconhecida")) if data is Dictionary else "sem resposta"
 		if result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary:
-			health_detail="Resposta incompatível: fase "+phase+" (esperado P1.7.6)."
+			health_detail="Resposta incompatível: fase "+phase+" (esperado P1.8)."
 		elif code>0:health_detail="Servidor respondeu HTTP %d."%code
 		else:health_detail="Sem conexão com "+BASE+" (resultado %d)."%result
 		status_label.text="● SERVIDOR OFFLINE"

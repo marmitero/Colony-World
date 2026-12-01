@@ -97,4 +97,7 @@ Health/hello phase=P1.6. POST /v1/world/craft mantém receita e validação de e
 ## P1.7 — Mercado
 Health/hello phase=P1.7. POST /v1/world/market {op,side,item,price,quantity,order_id}; inspect, place, cancel, claim; requer personagem vivo próximo a Oren, somente conta selecionada. place reserva gold/itens e taxa, cruza preço/tempo (contas distintas), liquida a preço da ordem existente. cancel devolve saldo à custódia; claim item=gold ou ID de item até capacidade. Snapshot completo com market {orders:[id,side,item,price,remaining,mine],wallet:{gold,items,history,xp_day,xp_today}}; somente o próprio saldo/histórico; nenhuma informação de conta de terceiros. 409 operação indisponível. Atomicidade no mesmo characters-v1.json.
 
-P1.7.6: health/hello phase=P1.7.6. POST /v1/world/market op=take, order_id,item,price,quantity; compra imediata de ordem de venda exata, sem anúncio, com taxa de venda existente. Rejeita oferta alterada/removida ou quantidade insuficiente sem cobrar. place ainda oferece ordem futura de compra/venda.
+P1.8: health/hello phase=P1.8. POST /v1/world/market op=take, order_id,item,price,quantity; compra imediata de ordem de venda exata, sem anúncio, com taxa de venda existente. Rejeita oferta alterada/removida ou quantidade insuficiente sem cobrar. place ainda oferece ordem futura de compra/venda.
+
+### P1.8 — Contratos
+POST /v1/world/contracts com op inspect, create (item, quantity, reward, hours, request_id), accept/deliver/cancel/abandon (id). Exige personagem selecionado, vivo, próximo de Oren. Retorna snapshot + contracts (entries, catalog, now, wallet); recusa 409 contract_unavailable. IDs de contas não são expostos. Custódia comum ao mercado, saque pelo endpoint de mercado.

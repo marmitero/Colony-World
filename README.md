@@ -187,4 +187,7 @@ Login revalida servidor offline automaticamente a cada 3 segundos e oferece bot�
 #### P1.7.6 — Barra de localização e menu Esc
 Região e zona lado a lado, centralizadas no canto superior direito. Esc abre/fecha menu quando livre; primeiro fecha janela ativa ou cancela ataque/coleta.
 
-**Checkpoint P1.7:** polimento geral da estética da mochila e demais interfaces registrado para uma rodada futura, sem bloquear a etapa aprovada. Próxima etapa prevista: P1.8 — contratos de serviços entre jogadores. Não iniciada.
+**Checkpoint P1.7:** polimento geral da estética da mochila e demais interfaces registrado para uma rodada futura, sem bloquear a etapa aprovada. Próxima entrega: P1.8 — contratos de serviços entre jogadores.
+
+## P1.8 — Contratos de serviço
+Fale com Oren (E) e abra Contratos. Publique encomendas com item, quantidade, recompensa e prazo; outro jogador aceita, entrega os itens e recebe pagamento em custódia. Gold reservado + taxa 1%, expiração, cancelamento e abandono. Retirada no Mercado / Custódia. [Documentação](docs/p1/P1.8.md). Entregue para aprovação.

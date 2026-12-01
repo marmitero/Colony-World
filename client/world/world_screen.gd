@@ -1,4 +1,6 @@
 extends Control
+const ContractsPanel=preload("res://ui/contracts_panel.gd")
+var contracts_panel:PanelContainer
 const GameFonts=preload("res://ui/game_fonts.gd")
 const HotbarSlot=preload("res://ui/hotbar_slot.gd")
 const HotbarItem=preload("res://ui/hotbar_item.gd")
@@ -445,6 +447,11 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	build_construction_ui(style)
 	build_farm_ui(style)
 	build_market_ui(style)
+	contracts_panel=ContractsPanel.new()
+	add_child(contracts_panel)
+	contracts_panel.setup(self,style)
+	hud_panels.append(contracts_panel)
+	village.player.contract_response.connect(contracts_panel.response)
 	village.player.market_response.connect(on_market_response)
 	village.player.farm_response.connect(on_farm_response)
 	build_command_ui(style)
@@ -575,6 +582,12 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_panel.hide()
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(contracts_panel) and contracts_panel.visible:
+		if contracts_panel.confirm.visible:return
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+			contracts_panel.close()
+			get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(hotbar_menu) and hotbar_menu.visible:return
 	if is_instance_valid(market_panel) and market_panel.visible:
 		if is_instance_valid(market_confirm) and market_confirm.visible:return
@@ -778,6 +791,9 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			var market_button:Button=app.button("Mercado · ordens e retiradas")
 			market_button.pressed.connect(func():close_dialog();open_market())
 			choices.add_child(market_button)
+			var contract_button:Button=app.button("Contratos · encomendas e serviços")
+			contract_button.pressed.connect(func():close_dialog();contracts_panel.open())
+			choices.add_child(contract_button)
 		if active_npc=="sela":
 			var property_button:Button=app.button("Residências · escritura e acesso")
 			property_button.pressed.connect(func():close_dialog();open_residence())
@@ -1233,6 +1249,7 @@ func refresh_context()->void:
 	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible or gather_label.visible or stop_button.visible or respawn_button.visible or buff_label.visible
 
 func _process(delta:float)->void:
+	if is_instance_valid(contracts_panel):contracts_panel.tick()
 	if market_pending and not village.player.online:
 		market_pending=false
 		if is_instance_valid(market_status):market_status.text="Conexão interrompida. Atualize o mercado após reconectar."

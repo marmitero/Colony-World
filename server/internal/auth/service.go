@@ -56,6 +56,7 @@ type Login struct {
 }
 type Service struct {
 	market       MarketBook
+	contracts    ContractBook
 	mu           sync.Mutex
 	path         string
 	accounts     map[string]record
