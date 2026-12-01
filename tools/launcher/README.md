@@ -1,9 +1,11 @@
 # Launcher visual V3.1 — Colony World
 
+**Etapa concluída e aprovada em 01/12/2026.** O usuário confirmou o funcionamento do launcher V3.1 no Windows após a correção da falha de compilação silenciosa.
+
 ## Instalação única (Windows)
 
 1. Baixe [Instalar-Launcher-V3.bat](Instalar-Launcher-V3.bat) pelo botão **Download raw file** no GitHub.
-2. Coloque-o na pasta atual do Colony World, ao lado de `jogar.bat`, e execute uma vez com o jogo e launchers fechados. O instalador contém apenas os arquivos do launcher V3, sobrescreve os fontes/bootstrap antigos e não altera o runtime, Godot ou AppData.
+2. Coloque-o na pasta atual do Colony World, ao lado de `jogar.bat`, e execute uma vez com o jogo e launchers fechados. O instalador contém apenas os arquivos do launcher V3.1, sobrescreve os fontes/bootstrap antigos e não altera o runtime, Godot ou AppData.
 3. Abra `launcher.bat`. A janela consulta automaticamente a main; clique **JOGAR** quando estiver pronta. O `jogar.bat` continua sendo a alternativa por terminal.
 4. Go 1.24+ e Godot 4.7.2 continuam necessários. Não é necessário Git, conta, token ou administrador.
 
@@ -13,7 +15,7 @@ O pacote ZIP antigo é da V2 e não instala a interface gráfica. A primeira ins
 
 A janela agora mantém o objeto .NET Process e seus streams até concluir a operação, em vez de depender de Start-Process -PassThru. Compilação bem-sucedida exige código zero e executável presente. O arquivo `build/launcher-diagnostic.log` registra comando, PID, caminho de stdout/stderr, código de saída e falhas, mesmo quando o filho não escreveu nada. Falhas apresentam uma janela com o diagnóstico. Reexecute o mesmo instalador para aplicar V3.1; não é preciso apagar cache ou recompilar se V3 já estiver compilada.
 
-Foi incluído teste Windows de processos silenciosos com saídas 0/23 e de stdout/stderr com saída 7. Integridade do instalador conferida; confirmação em Windows real pendente.
+Foi incluído teste Windows de processos silenciosos com saídas 0/23 e de stdout/stderr com saída 7. A integridade do instalador foi conferida. O usuário confirmou o funcionamento da versão corrigida no Windows.
 
 ## Interface
 
@@ -45,9 +47,9 @@ Se GitHub estiver indisponível, rate limited, ou um download falhar, preserva a
 - O cache fica em .cw-launcher/versions e state.json. Não edite diretamente. Arquivos adicionados às pastas geradas não são persistentes após rotação.
 
 ## Testes históricos do atualizador V2
-Go: reaproveitamento inicial, alteração de dois arquivos, remoção de arquivo do runtime sem remover original, integridade, erro de rede, fallback, colisões de caminhos e cache incompleto sem downgrade. Compilação Windows amd64. Teste real do GitHub a partir de P1.7.6 para P1.8: 347 arquivos necessários; 324 reaproveitados e 23 baixados (0,27 MB). Os volumes variam a cada atualização. Teste manual Windows ainda depende do computador do usuário.
+Go: reaproveitamento inicial, alteração de dois arquivos, remoção de arquivo do runtime sem remover original, integridade, erro de rede, fallback, colisões de caminhos e cache incompleto sem downgrade. Compilação Windows amd64. Teste real do GitHub a partir de P1.7.6 para P1.8: 347 arquivos necessários; 324 reaproveitados e 23 baixados (0,27 MB). Os volumes variam a cada atualização.
 
 
-## Validação V3 (pendente de aprovação)
+## Validação da V3.1
 
-O código do atualizador mantém o comportamento anterior e acrescenta somente eventos de progresso quando CW_LAUNCHER_GUI=1. O instalador foi montado e o ZIP interno passou na verificação CRC. A validação em Windows deve confirmar: abrir janela, consultar main, testar carrossel, atualizar/reparar, desconectar rede e iniciar em modo local, conferir logs, iniciar e fechar jogo, preservar dados e testar em PC modesto. O ambiente desta entrega não possui Windows nem PowerShell/Go compatíveis; execução GUI e regressão Go não verificadas localmente. Não avançamos a fase P1.8 nem alteramos gameplay.
+A integridade do pacote interno do instalador foi verificada por CRC. Em 01/12/2026, o usuário confirmou que o launcher V3.1 estava funcional no Windows e aprovou a entrega. Essa confirmação encerra a etapa do launcher.
