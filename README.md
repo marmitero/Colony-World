@@ -180,3 +180,6 @@ Vida à esquerda, mana à direita, XP acima das ações; identidade RPG preserva
 
 ### P1.7.6 — Tipografia e barra de atalhos
 BlackChancery para textos narrativos e Bebas Neue (OFL) para menus, números e HUD. Vida e mana em orbes; XP verde e energia roxa com valores centralizados. 1 autoataque, 2–0 configuráveis por clique direito ou arrastando itens da bolsa. B bolsa, C atributos, J diário. [Documentação](docs/p1/HOTBAR.md).
+
+#### P1.7.6 — correção de conexão
+Login revalida servidor offline automaticamente a cada 3 segundos e oferece botão Reconectar. Launcher verifica saúde após importar cliente. Logs: build/server.err.log e build/godot-game.*.log. Não apague dados em AppData.

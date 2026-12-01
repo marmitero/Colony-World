@@ -90,10 +90,24 @@ try {
         Write-Host "Log de erros: $importErr"
         throw "Falha ao importar Godot. Confira os logs indicados."
     }
+    # The import may take minutes on a slow PC. Confirm the same server is still alive.
+    $clientReady = $false
+    for ($i=0; $i -lt 10; $i++) {
+        if (Get-Health) { $clientReady = $true; break }
+        if ($null -ne $ownProcess -and $ownProcess.HasExited) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $clientReady) {
+        Write-Host "O servidor deixou de responder durante a importacao. Logs em build\server.err.log." -ForegroundColor Red
+        if (Test-Path -LiteralPath (Join-Path $build "server.err.log")) { Get-Content -LiteralPath (Join-Path $build "server.err.log") -Tail 12 | Write-Host }
+        throw "Servidor indisponivel em http://127.0.0.1:3000/healthz. Nenhum dado de conta foi alterado."
+    }
+    Write-Host "Servidor confirmado apos importacao: http://127.0.0.1:3000/healthz"
     $game = Start-Process -FilePath $godot -WorkingDirectory $client -ArgumentList @("--path", ('"{0}"' -f $client), "--rendering-method", "gl_compatibility", "--log-file", ('"{0}"' -f $gameLog)) -Wait -PassThru
     if ($game.ExitCode -ne 0) { throw "Cliente finalizado com erro: $($game.ExitCode)" }
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
+    Write-Host "Diagnostico: build\server.err.log e build\godot-game.*.log (arquivo mais recente)."
     exit 1
 } finally {
     if ($null -ne $ownProcess -and -not $ownProcess.HasExited) {

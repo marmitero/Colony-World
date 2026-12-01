@@ -33,6 +33,10 @@ var mode := "login"
 var pending := ""
 var session_token := ""
 var online := false
+var health_retry:Timer
+var health_detail:=""
+var health_attempts:=0
+var retry_server:Button
 var config := ConfigFile.new()
 var camera_mode:=0
 var camera_option:OptionButton
@@ -66,8 +70,15 @@ func _ready() -> void:
 	ambience.play()
 	http = HTTPRequest.new()
 	http.timeout = 10
+	http.use_threads=true
 	add_child(http)
 	http.request_completed.connect(on_response)
+	health_retry=Timer.new()
+	health_retry.wait_time=3.0
+	health_retry.timeout.connect(func():
+		if not online and pending=="" and login_margin.visible and session_token=="":request("health","/healthz"))
+	add_child(health_retry)
+	health_retry.start()
 	request("health","/healthz")
 
 func label(text: String, size_: int, color: Color = Color("#e9e8db")) -> Label:
@@ -117,6 +128,11 @@ func build_ui() -> void:
 	top.add_child(spacer)
 	status_label = label("VERIFICANDO SERVIDOR...",14,Color("#e0c593"))
 	top.add_child(status_label)
+	retry_server=button("Reconectar")
+	retry_server.custom_minimum_size.y=28
+	retry_server.pressed.connect(func():request("health","/healthz"))
+	top.add_child(retry_server)
+	retry_server.hide()
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",30)
@@ -271,6 +287,10 @@ func submit_auth() -> void:
 func request(kind: String,path: String,method: HTTPClient.Method=HTTPClient.METHOD_GET,body: String="") -> void:
 	if pending!="":return
 	pending=kind
+	if kind=="health":
+		health_attempts+=1
+		status_label.text="VERIFICANDO SERVIDOR..."
+		retry_server.disabled=true
 	submit.disabled=true
 	switch_mode.disabled=true
 	var headers:=PackedStringArray(["Content-Type: application/json"])
@@ -280,7 +300,11 @@ func request(kind: String,path: String,method: HTTPClient.Method=HTTPClient.METH
 		pending=""
 		submit.disabled=false
 		switch_mode.disabled=false
-		feedback.text="Não foi possível enviar a solicitação."
+		if kind=="health":
+			apply_health(-int(err),0,null)
+		else:
+			feedback.text="Não foi possível enviar a solicitação."
+			if kind in ["login","register"]:apply_health(-int(err),0,null)
 func on_response(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
 	var kind:=pending
 	pending=""
@@ -290,10 +314,11 @@ func on_response(result: int,code: int,_headers: PackedStringArray,body: PackedB
 	if result==HTTPRequest.RESULT_SUCCESS and body.size()>0:
 		data=JSON.parse_string(body.get_string_from_utf8())
 	if kind=="health":
-		online=result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary and data.get("service")=="colony-world" and data.get("phase")=="P1.7.6" and data.get("protocol_version")==1
-		status_label.text="● SERVIDOR LOCAL" if online else "● SERVIDOR OFFLINE"
-		status_label.add_theme_color_override("font_color",Color("#a9d7a8") if online else Color("#e5a589"))
-		print("CW_P17_CONNECTED" if online else "CW_P17_OFFLINE")
+		apply_health(result,code,data)
+		return
+	if kind in ["login","register"] and result!=HTTPRequest.RESULT_SUCCESS:
+		apply_health(result,code,null)
+		feedback.text="Conexão interrompida. Tentando reconectar ao servidor local."
 		return
 	if kind=="logout":
 		close_character_screen()
@@ -415,3 +440,29 @@ func session_expired()->void:
 	mode="login"
 	update_mode()
 	feedback.text="Sessão expirada. Entre novamente para continuar."
+
+
+func apply_health(result:int,code:int,data:Variant)->void:
+	var was_online:=online
+	online=result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary and data.get("service")=="colony-world" and data.get("phase")=="P1.7.6" and data.get("protocol_version")==1 and data.get("status")=="ok"
+	if online:
+		health_detail=""
+		status_label.text="● SERVIDOR LOCAL"
+		status_label.add_theme_color_override("font_color",Color("#a9d7a8"))
+		status_label.tooltip_text="Conectado a "+BASE
+		retry_server.hide()
+		print("CW_P17_CONNECTED")
+		if not was_online and health_attempts>1:print("CW_HEALTH_RECOVERED attempts=",health_attempts)
+		if feedback.text.begins_with("Servidor indisponível.") or feedback.text.begins_with("Conexão interrompida."):feedback.text=""
+	else:
+		var phase:=str(data.get("phase","desconhecida")) if data is Dictionary else "sem resposta"
+		if result==HTTPRequest.RESULT_SUCCESS and code==200 and data is Dictionary:
+			health_detail="Resposta incompatível: fase "+phase+" (esperado P1.7.6)."
+		elif code>0:health_detail="Servidor respondeu HTTP %d."%code
+		else:health_detail="Sem conexão com "+BASE+" (resultado %d)."%result
+		status_label.text="● SERVIDOR OFFLINE"
+		status_label.add_theme_color_override("font_color",Color("#e5a589"))
+		status_label.tooltip_text=health_detail+" Nova tentativa automática em 3 s."
+		retry_server.show()
+		print("CW_P17_OFFLINE CW_HEALTH_FAIL url=",BASE," result=",result," http=",code," phase=",phase)
+	retry_server.disabled=false
