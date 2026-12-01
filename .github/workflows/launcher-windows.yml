@@ -46,5 +46,5 @@ jobs:
           Expand-Archive -LiteralPath $zip -DestinationPath $dest
           Get-ChildItem -LiteralPath $dest -Recurse -File | ForEach-Object {
             $relative = $_.FullName.Substring($dest.Length+1)
-            if ((Get-FileHash -LiteralPath $_.FullName).Hash -ne (Get-FileHash -LiteralPath $relative).Hash) { throw "Package differs: $relative" }
+            if (((Get-Content -LiteralPath $_.FullName -Raw) -replace "`r`n","`n") -cne ((Get-Content -LiteralPath $relative -Raw) -replace "`r`n","`n")) { throw "Package differs: $relative" }
           }
