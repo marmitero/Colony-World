@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as d:
     proxy=None
     try:
         for i in range(100):
-            try: assert req("/healthz")["phase"]=="P1.7.3"; break
+            try: assert req("/healthz")["phase"]=="P1.7.4"; break
             except OSError: time.sleep(.1)
         else: raise RuntimeError("backend unavailable")
         cred={"email":"stability@example.test","password":"fixture-only-password-123"}

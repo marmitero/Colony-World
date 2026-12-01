@@ -174,3 +174,6 @@ Comprar: ofertas ativas, busca, preço fixo, quantidade e confirmação. Vender:
 
 ### Interface RPG (P1.7.3)
 Mercado e bolsa lado a lado, sem alterar as regras econômicas. Tema medieval dourado/escuro com recursos de [RPG User Interface](https://opengameart.org/content/rpg-user-interface), KodiakGraphics, CC0. Substitui integralmente Moderna no cliente. [Auditoria](docs/p1/RPG_UI.md).
+
+### P1.7.4 — HUD de combate com orbes
+Vida à esquerda, mana à direita, XP acima das ações; identidade RPG preservada. [Documentação](docs/p1/ORB_HUD.md).

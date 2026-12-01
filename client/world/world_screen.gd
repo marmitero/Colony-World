@@ -1,4 +1,5 @@
 extends Control
+const OrbHUD=preload("res://ui/orb_hud.gd")
 const RPGUI = preload("res://ui/rpg_ui.gd")
 const Bravamar=preload("res://world/bravamar.gd")
 const WorldAudio=preload("res://world/world_audio.gd")
@@ -53,7 +54,11 @@ var menu_button:Button
 var zone_label:Label
 var region_title:Label
 var character_label:Label
-var hp_bar:ProgressBar
+var hp_bar:TextureProgressBar
+var mana_orb:TextureProgressBar
+var mana_text:Label
+var energy_text:Label
+var combat_row:HBoxContainer
 var xp_bar:ProgressBar
 var hp_text:Label
 var buff_label:Label
@@ -221,31 +226,16 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	small.content_margin_bottom=6
 	player_hud=hud_panel(small,Control.PRESET_TOP_LEFT)
 	player_hud.position=Vector2(12,12)
-	player_hud.custom_minimum_size.x=278
+	player_hud.custom_minimum_size.x=220
 	var titlebox:=VBoxContainer.new()
 	titlebox.add_theme_constant_override("separation",2)
 	player_hud.add_child(titlebox)
 	character_label=app.label("",14,Color("#ead2a3"))
 	character_label.clip_text=true
 	titlebox.add_child(character_label)
-	hp_text=app.label("",12,Color("#f0c4b7"))
-	hp_text.clip_text=true
-	titlebox.add_child(hp_text)
-	hp_bar=ProgressBar.new()
-	hp_bar.custom_minimum_size=Vector2(258,7)
-	hp_bar.show_percentage=false
-	hp_bar.add_theme_stylebox_override("fill",bar_style(Color("#bc4948")))
-	hp_bar.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
-	titlebox.add_child(hp_bar)
-	xp_text=app.label("",11,Color("#e5ca85"))
-	xp_text.clip_text=true
-	titlebox.add_child(xp_text)
-	xp_bar=ProgressBar.new()
-	xp_bar.custom_minimum_size=Vector2(258,4)
-	xp_bar.show_percentage=false
-	xp_bar.add_theme_stylebox_override("fill",bar_style(Color("#c4a353")))
-	xp_bar.add_theme_stylebox_override("background",bar_style(Color("#27332b")))
-	titlebox.add_child(xp_bar)
+	energy_text=app.label("",11,Color("#d4c5a1"))
+	energy_text.name="EnergyText"
+	titlebox.add_child(energy_text)
 	buff_label=app.label("",11,Color("#b6e3a1"))
 	buff_label.clip_text=true
 	titlebox.add_child(buff_label)
@@ -274,17 +264,50 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	location_box.add_child(status)
 	status.hide()
 
+	# One bottom-center combat dock: HP orb | XP above actions | mana orb.
 	action_hud=hud_panel(small,Control.PRESET_CENTER_BOTTOM)
-	action_hud.add_theme_stylebox_override("panel",RPGUI.skin("panel",16,9,6))
+	action_hud.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	action_hud.offset_bottom=-12
 	action_hud.grow_horizontal=Control.GROW_DIRECTION_BOTH
 	action_hud.grow_vertical=Control.GROW_DIRECTION_BEGIN
-	var combat_row:=HBoxContainer.new()
-	combat_row.add_theme_constant_override("separation",5)
-	action_hud.add_child(combat_row)
+	var dock:=HBoxContainer.new()
+	dock.alignment=BoxContainer.ALIGNMENT_CENTER
+	dock.add_theme_constant_override("separation",5)
+	action_hud.add_child(dock)
+	hp_bar=OrbHUD.create("health")
+	dock.add_child(hp_bar)
+	hp_text=OrbHUD.caption(hp_bar,"HP",Color("#fff0dd"))
+	var center_panel:=PanelContainer.new()
+	center_panel.add_theme_stylebox_override("panel",RPGUI.skin("panel",16,12,8))
+	center_panel.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	dock.add_child(center_panel)
+	var center:=VBoxContainer.new()
+	center.custom_minimum_size.x=345
+	center.add_theme_constant_override("separation",3)
+	center_panel.add_child(center)
+	xp_text=app.label("",11,Color("#f5d791"))
+	xp_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(xp_text)
+	xp_bar=ProgressBar.new()
+	xp_bar.custom_minimum_size.y=8
+	xp_bar.show_percentage=false
+	xp_bar.add_theme_stylebox_override("fill",RPGUI.skin("green",3,0,0))
+	xp_bar.add_theme_stylebox_override("background",RPGUI.skin("bar_frame",3,0,0))
+	center.add_child(xp_bar)
+	combat_row=HBoxContainer.new()
+	combat_row.alignment=BoxContainer.ALIGNMENT_CENTER
+	combat_row.add_theme_constant_override("separation",3)
+	center.add_child(combat_row)
+	mana_orb=OrbHUD.create("mana")
+	dock.add_child(mana_orb)
+	mana_text=OrbHUD.caption(mana_orb,"MANA",Color("#e3f5ff"))
 	basic_button=hud_button("F · Atq","Ataque automático (F)")
+	basic_button.icon=item_icon("weapon_wood_sword")
+	basic_button.add_theme_constant_override("icon_max_width",18)
 	basic_button.pressed.connect(func():attack("basic"))
 	combat_row.add_child(basic_button)
+	basic_button.add_theme_stylebox_override("normal",OrbHUD.slot())
+	basic_button.add_theme_stylebox_override("hover",RPGUI.skin("button_hover",8,7,4))
 	stop_button=hud_button("Esc · Parar","Cancelar ataque")
 	stop_button.pressed.connect(func():village.player.cancel_auto_attack())
 	combat_row.add_child(stop_button)
@@ -292,9 +315,15 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	cut_button=hud_button("1 · Corte","Habilidade Corte (1)")
 	cut_button.pressed.connect(func():attack("cut"))
 	combat_row.add_child(cut_button)
+	cut_button.add_theme_stylebox_override("normal",OrbHUD.slot())
+	cut_button.add_theme_stylebox_override("hover",RPGUI.skin("button_hover",8,7,4))
 	potion_button=hud_button("H · Poção","Consumir poção de vida (H)")
+	potion_button.icon=item_icon("potion_health")
+	potion_button.add_theme_constant_override("icon_max_width",18)
 	potion_button.pressed.connect(use_potion)
 	combat_row.add_child(potion_button)
+	potion_button.add_theme_stylebox_override("normal",OrbHUD.slot())
+	potion_button.add_theme_stylebox_override("hover",RPGUI.skin("button_hover",8,7,4))
 	var bag:=hud_button("B · Bolsa","Inventário (B)")
 	bag.pressed.connect(toggle_inventory)
 	combat_row.add_child(bag)
@@ -874,14 +903,22 @@ func update_combat()->void:
 	village.selected["equipment"]=village.inventory.get("equipment",{})
 	village.selected["progression"]={"xp":data["xp"],"points":data["points"],"attributes":data["attributes"]}
 	character_label.text="%s · Nv. %d · %d G"%[village.selected.get("name"),data["level"],village.inventory.get("gold",0)]
-	hp_text.text="HP %d/%d  ·  EN %d  ·  MP %d" % [data["hp"],data["max_hp"],data["energy"],data["mana"]]
+	hp_text.text="HP\n%d/%d" % [data["hp"],data["max_hp"]]
+	hp_bar.tooltip_text="Vida: %d de %d" % [data["hp"],data["max_hp"]]
+	var mana_value:=int(data["mana"])
+	var mana_max:=maxi(1,int(data.get("max_mana",mana_value)))
+	mana_orb.max_value=mana_max
+	mana_orb.value=mana_value
+	mana_text.text="MANA\n%d/%d"%[mana_value,mana_max]
+	mana_orb.tooltip_text="Mana: %d de %d. O combate atual utiliza energia; mana ainda não é consumida."%[mana_value,mana_max]
+	energy_text.text="Energia %d"%data["energy"]
 	hp_max=maxf(1,float(data["max_hp"]))
 	hp_goal=float(data["hp"])
 	hp_bar.max_value=hp_max
 	var danger:=hp_goal/hp_max<.25
 	if danger!=low_health:
 		low_health=danger
-		hp_bar.add_theme_stylebox_override("fill",bar_style(Color("#d96855") if danger else Color("#bc4948")))
+		hp_bar.tint_progress=Color("#ffb7a7") if danger else Color.WHITE
 	xp_text.text="XP %d/%d  ·  %d pts." % [data["xp"],data["xp_next"],data["points"]]
 	xp_max=maxf(1,float(data["xp_next"]))
 	xp_goal=float(data["xp"])

@@ -31,7 +31,7 @@ function Find-Godot {
 function Get-Health {
     try {
         $h = Invoke-RestMethod -Uri "http://127.0.0.1:3000/healthz" -TimeoutSec 1
-        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P1.7.3" -and $h.protocol_version -eq 1)
+        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P1.7.4" -and $h.protocol_version -eq 1)
     } catch { return $false }
 }
 try {
@@ -48,7 +48,7 @@ try {
         $existing = $null
         try { $existing = Invoke-RestMethod -Uri "http://127.0.0.1:3000/healthz" -TimeoutSec 1 } catch {}
         if ($existing -and $existing.service -eq "colony-world") {
-            throw "Servidor Colony World antigo em execucao (fase $($existing.phase)). Feche o jogo anterior e seu CMD, depois execute jogar.bat novamente. Esperado P1.7.3."
+            throw "Servidor Colony World antigo em execucao (fase $($existing.phase)). Feche o jogo anterior e seu CMD, depois execute jogar.bat novamente. Esperado P1.7.4."
         }
 
         $go = Get-Command go.exe -ErrorAction SilentlyContinue
@@ -75,11 +75,11 @@ try {
         if (-not $ready) { throw "Servidor nao respondeu. Verifique build\server.err.log e a porta 3000." }
     }
     Write-Host "Servidor local conectado. Preparando cliente..."
-    # Frozen P0 demonstrations are not used by the P1.7.3 source launcher.
+    # Frozen P0 demonstrations are not used by the P1.7.4 source launcher.
     if (Test-Path -LiteralPath (Join-Path $build "colony-client-p013.pck") -PathType Leaf) {
-        Write-Host "Pacote P0.13 antigo ignorado. Importando cliente P1.7.3."
+        Write-Host "Pacote P0.13 antigo ignorado. Importando cliente P1.7.4."
     }
-    if (Test-Path -LiteralPath (Join-Path $build "colony-client-p015.pck") -PathType Leaf) { Write-Host "Demonstracao P0.15 ignorada; iniciando fontes P1.7.3." }
+    if (Test-Path -LiteralPath (Join-Path $build "colony-client-p015.pck") -PathType Leaf) { Write-Host "Demonstracao P0.15 ignorada; iniciando fontes P1.7.4." }
     $gameLog = Join-Path $build "godot-game.$PID.log"
     $importOut = Join-Path $build "godot-import.$PID.out.log"
     $importErr = Join-Path $build "godot-import.$PID.err.log"

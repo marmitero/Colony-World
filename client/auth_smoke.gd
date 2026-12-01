@@ -80,10 +80,19 @@ func run() -> void:
 	var loc_rect:Rect2=world.location_hud.get_global_rect()
 	var action_rect:Rect2=world.action_hud.get_global_rect()
 	print("CW_HUD_RECTS viewport=",view_size," player=",hp_rect," location=",loc_rect," action=",action_rect)
-	if hp_rect.size.x>320 or hp_rect.size.y>100 or loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>55:
+	if hp_rect.size.x>320 or hp_rect.size.y>100 or loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>120 or action_rect.size.x>780:
 		fail("HUD not compact");return
 	for rect in [hp_rect,loc_rect,action_rect]:
 		if not Rect2(Vector2.ZERO,view_size).encloses(rect):fail("HUD outside viewport "+str(rect));return
+	var left:Rect2=world.hp_bar.get_global_rect()
+	var right:Rect2=world.mana_orb.get_global_rect()
+	var xp:Rect2=world.xp_bar.get_global_rect()
+	var skills:Rect2=world.combat_row.get_global_rect()
+	if left.end.x>xp.position.x or right.position.x<xp.end.x or xp.end.y>skills.position.y or not action_rect.encloses(left) or not action_rect.encloses(right):
+		fail("orb HUD layout");return
+	if world.hp_bar.fill_mode!=TextureProgressBar.FILL_BOTTOM_TO_TOP or world.mana_orb.fill_mode!=TextureProgressBar.FILL_BOTTOM_TO_TOP:
+		fail("orb fill");return
+	print("CW_P174_ORB_HUD_OK")
 	if world.settings_panel.visible or world.basic_button.visible or world.cut_button.visible or world.status.visible:
 		fail("city HUD clutter");return
 	if world.is_hud_point(view_size*.5) or not world.is_hud_point(hp_rect.get_center()):
