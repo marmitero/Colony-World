@@ -1,5 +1,6 @@
 # Colony World - Windows PowerShell 5.1 / WinForms. No external UI dependencies.
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'process-runner.ps1')
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
@@ -117,7 +118,7 @@ $check=Button $statusPanel 'Verificar' 690 10 98 32
 $repair=Button $statusPanel 'Reparar' 797 10 90 32
 $play=Button $statusPanel 'JOGAR' 690 52 197 78 $true
 $offline=Button $statusPanel 'Modo local' 690 135 197 25
-$logLink=Label $statusPanel 'Logs: pasta build' 12 137 660 22 9 $muted
+$logLink=Label $statusPanel 'Logs e diagnostico: pasta build' 12 137 660 22 9 $muted
 $logLink.Cursor=[Windows.Forms.Cursors]::Hand
 $logLink.Add_Click({Start-Process explorer.exe -ArgumentList ('"'+$build+'"')})
 $script:proc=$null
@@ -129,6 +130,16 @@ $script:mode=''
 $script:stdout=''
 $script:stderr=''
 $script:sequence=0
+$script:job=$null
+$script:diagnostic=Join-Path $build 'launcher-diagnostic.log'
+$script:command=''
+function Write-Diagnostic($message) {
+    $line=("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$message)
+    Add-Content -LiteralPath $script:diagnostic -Value $line -Encoding UTF8
+    Write-Host $line
+}
+Write-Diagnostic 'Launcher visual V3.1 iniciado.'
+
 function Set-Buttons($busy) {
     $check.Enabled=(-not $busy); $repair.Enabled=(-not $busy)
     $offline.Enabled=(-not $busy); $play.Enabled=(-not $busy -and $script:ready)
@@ -146,11 +157,26 @@ function Begin-Process($program,$arguments,$stage) {
     $script:stdout=Join-Path $build "launcher-gui-$PID-$script:sequence.out.log"
     $script:stderr=Join-Path $build "launcher-gui-$PID-$script:sequence.err.log"
     $script:stage=$stage
-    $script:proc=Start-Process -FilePath $program -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput $script:stdout -RedirectStandardError $script:stderr
+    $script:command=$program+' '+($arguments -join ' ')
+    Write-Diagnostic ("Iniciando {0}: {1}" -f $stage,$script:command)
+    $script:job=Start-CWProcess $program $arguments $root $script:stdout $script:stderr
+    $script:proc=$script:job.Process
+    Write-Diagnostic ("PID: {0}; stdout: {1}; stderr: {2}" -f $script:proc.Id,$script:stdout,$script:stderr)
 }
 function Fail($message) {
-    $script:proc=$null; $script:ready=$false
-    $status.Text=$message; $file.Text='Consulte os logs na pasta build.'
+    $script:proc=$null; $script:job=$null; $script:ready=$false
+    $details=@()
+    foreach($log in @($script:stderr,$script:stdout)){
+        if($log -and (Test-Path -LiteralPath $log)){
+            $details+=@(Get-Content -LiteralPath $log -Tail 12 -ErrorAction SilentlyContinue)
+        }
+    }
+    $detail=($details -join [Environment]::NewLine).Trim()
+    if(-not $detail){$detail='O processo nao escreveu no stdout/stderr. Consulte o codigo de saida e o comando no diagnostico.'}
+    Write-Diagnostic ("FALHA: {0} | {1}" -f $message,$detail)
+    $status.Text=$message; $file.Text='Diagnostico: build\launcher-diagnostic.log'
+    $total.Text='Operacao interrompida'
+    [void][Windows.Forms.MessageBox]::Show(($message+[Environment]::NewLine+[Environment]::NewLine+$detail+[Environment]::NewLine+[Environment]::NewLine+'Arquivo: '+$script:diagnostic),'Colony World - Diagnostico')
     $fileBar.Style='Blocks'; $totalBar.Style='Blocks'; Set-Buttons $false
 }
 function Start-Update {
@@ -163,7 +189,7 @@ function Start-Update {
     } catch { Fail $_.Exception.Message }
 }
 function Prepare($mode) {
-    $script:mode=$mode; $script:ready=$false; $script:remote='--'; Read-Version
+    $script:mode=$mode; $script:ready=$false; $script:remote='--'; $script:stdout=''; $script:stderr=''; Read-Version
     Set-Buttons $true
     $status.Text='Preparando atualizador...'; $file.Text='Aguardando'; $total.Text='Verificando versao'
     $fileBar.Style='Marquee'; $totalBar.Style='Marquee'; $fileBar.Value=0; $totalBar.Value=0
@@ -210,19 +236,22 @@ $timer.Add_Tick({
             }
         }
         if(-not $script:proc.HasExited){return}
-        $script:proc.WaitForExit()
-        $code=$script:proc.ExitCode; $script:proc.Dispose(); $script:proc=$null
+        $job=$script:job
+        $script:proc=$null; $script:job=$null
+        $code=Complete-CWProcess $job
+        Write-Diagnostic ("Etapa {0} finalizada: codigo {1}" -f $script:stage,$code)
         if($script:stage -eq 'build') {
-            if($code -ne 0){Fail 'Falha ao compilar o atualizador.';return}
+            if($code -ne 0){Fail "Falha ao compilar o atualizador (codigo $code).";return}
+            if(-not (Test-Path -LiteralPath $exe -PathType Leaf)){Fail 'Compilador retornou sucesso, mas o executavel nao existe.';return}
             Copy-Item -LiteralPath $versionFile -Destination $compiledVersion -Force
             Start-Update;return
         }
         if($script:stage -eq 'game') {
             $form.WindowState='Normal'
-            if($code -ne 0){Fail 'O jogo terminou com erro. Verifique os logs.';return}
+            if($code -ne 0){Fail "O jogo terminou com erro (codigo $code).";return}
             $status.Text='Jogo encerrado. Pronto para jogar.'; Set-Buttons $false;return
         }
-        if($code -ne 0){Fail 'Nenhuma versao utilizavel. Tente reparar.';return}
+        if($code -ne 0){Fail "Nenhuma versao utilizavel (codigo $code). Tente reparar.";return}
         $all=@(Get-Content -LiteralPath $script:stdout -ErrorAction SilentlyContinue)
         $remoteLine=$all | Where-Object {$_ -match '^CW_REMOTE [0-9a-f]{8}$'} | Select-Object -Last 1
         if($remoteLine){$script:remote=$remoteLine.Substring(10)}
@@ -234,7 +263,7 @@ $timer.Add_Tick({
         $fileBar.Style='Blocks';$totalBar.Style='Blocks'
         $fileBar.Value=if($fallback){0}else{100};$totalBar.Value=$fileBar.Value
         $script:ready=$true;Set-Buttons $false
-    } catch { if($null -eq $script:proc){Fail $_.Exception.Message} }
+    } catch { if($null -eq $script:proc){Fail $_.Exception.Message} else { Write-Diagnostic ('Erro ao monitorar processo: '+$_.Exception.Message) } }
 })
 $form.Add_FormClosing({
     param($sender,$e)

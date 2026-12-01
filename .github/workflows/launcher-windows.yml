@@ -35,6 +35,23 @@ jobs:
           $errors = $null
           [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'tools/launcher/launcher-gui.ps1'), [ref]$tokens, [ref]$errors)
           if ($errors.Count -gt 0) { $errors | Format-List; exit 1 }
+      - name: Check process exit codes and diagnostic streams
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . (Resolve-Path 'tools/launcher/process-runner.ps1')
+          $dir = $env:RUNNER_TEMP
+          $out = Join-Path $dir 'cw-test.out'
+          $err = Join-Path $dir 'cw-test.err'
+          foreach ($expected in @(0,23)) {
+            $job = Start-CWProcess $env:ComSpec @('/d','/c',"exit $expected") $dir $out $err
+            $actual = Complete-CWProcess $job
+            if ($actual -ne $expected -or $null -eq $actual) { throw "Exit code expected $expected got $actual" }
+            if ((Get-Item $out).Length -ne 0 -or (Get-Item $err).Length -ne 0) { throw 'Silent process wrote unexpected output' }
+          }
+          $job = Start-CWProcess $env:ComSpec @('/d','/c','"echo hello & echo error 1>&2 & exit 7"') $dir $out $err
+          $actual = Complete-CWProcess $job
+          if ($actual -ne 7 -or (Get-Content $out -Raw) -notmatch 'hello' -or (Get-Content $err -Raw) -notmatch 'error') { throw 'Stream or exit code lost' }
       - name: Verify installer contains exact launcher sources
         shell: powershell
         run: |
