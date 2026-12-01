@@ -1,4 +1,5 @@
 extends Control
+const GameFonts=preload("res://ui/game_fonts.gd")
 const OrbHUD=preload("res://ui/orb_hud.gd")
 const RPGUI = preload("res://ui/rpg_ui.gd")
 const Bravamar=preload("res://world/bravamar.gd")
@@ -544,10 +545,14 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	box.add_theme_constant_override("separation",10)
 	dialog_panel.add_child(box)
 	dialog_title=app.label("",24,Color("#ead2a3"))
+	GameFonts.story(dialog_title,26)
 	box.add_child(dialog_title)
 	dialog_bio=app.label("",15,Color("#a8d89b"))
+	dialog_bio.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	GameFonts.story(dialog_bio,18)
 	box.add_child(dialog_bio)
 	dialog_text=app.label("",17)
+	GameFonts.story(dialog_text,21)
 	dialog_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	dialog_text.custom_minimum_size=Vector2(560,100)
 	box.add_child(dialog_text)
@@ -583,6 +588,7 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_panel.add_child(jbox)
 	jbox.add_child(RPGUI.title("DIÁRIO DE AVENTURA",18))
 	journal_text=app.label("",17)
+	GameFonts.story(journal_text,21)
 	journal_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	journal_text.custom_minimum_size=Vector2(510,150)
 	jbox.add_child(journal_text)

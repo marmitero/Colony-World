@@ -1,4 +1,5 @@
 extends Node3D
+const GameFonts=preload("res://ui/game_fonts.gd")
 const AvatarVisual=preload("res://avatar_visual.gd")
 var visual:Node3D
 var marker:Label3D
@@ -14,6 +15,7 @@ func setup(data:Dictionary)->void:
 	visual=AvatarVisual.create(appearance)
 	add_child(visual)
 	marker=Label3D.new()
+	marker.font=GameFonts.ui()
 	marker.font_size=30
 	marker.pixel_size=.009
 	marker.modulate=Color("#9cddf4")

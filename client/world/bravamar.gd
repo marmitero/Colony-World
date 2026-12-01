@@ -1,4 +1,5 @@
 extends Node3D
+const GameFonts=preload("res://ui/game_fonts.gd")
 ## P0.5 Bravamar, movement and collision; combat and NPC interaction pending.
 const Player=preload("res://world/player.gd")
 const RemoteAvatar=preload("res://world/remote_avatar.gd")
@@ -175,7 +176,7 @@ func _ready()->void:
 		if p["kind"]=="npc":
 			anchors[p["id"]]=model
 			var npc:Dictionary=npc_catalog[p["id"]]
-			add_marker(npc["name"]+" · "+npc["role"],model.position+Vector3(0,2.15,0),Color(npc["color"]),22)
+			add_marker(npc["name"]+" · "+npc["role"],model.position+Vector3(0,2.15,0),Color(npc["color"]),24,true)
 			npc_markers[p["id"]]=markers[-1]
 		elif p["kind"]=="building" and p.has("service") and not String(p["service"]).begins_with("home"):
 			add_marker(p["label"],model.position+Vector3(0,6.5,0),Color("#e0e5c8"),22)
@@ -233,6 +234,7 @@ func _ready()->void:
 		apply_peers(state.get("peers",[]))
 		var mark:=Label3D.new()
 		mark.text=String(selected.get("name","Viajante"))
+		mark.font=GameFonts.ui()
 		mark.font_size=32
 		mark.pixel_size=.009
 		mark.modulate=Color("#d1f9d5")
@@ -325,9 +327,10 @@ func place(p:Dictionary)->Node3D:
 					break
 	return node
 
-func add_marker(text:String,pos:Vector3,color:Color,font:int)->void:
+func add_marker(text:String,pos:Vector3,color:Color,font:int,narrative:bool=false)->void:
 	var m:=Label3D.new()
 	m.text=text
+	m.font=GameFonts.narrative() if narrative else GameFonts.ui()
 	m.font_size=font
 	m.pixel_size=.012
 	m.modulate=color
@@ -642,6 +645,7 @@ func mob_at_screen(point:Vector2)->String:
 func float_damage(pos:Vector3,amount:int)->void:
 	var label:=Label3D.new()
 	label.text=str(amount)
+	label.font=GameFonts.ui()
 	label.font_size=42
 	label.pixel_size=.009
 	label.modulate=Color("#ffd6a0")
@@ -1103,6 +1107,7 @@ func apply_farm(value:Array)->void:
 		if int(slot["stage"])==3:
 			var marker:=Label3D.new()
 			marker.text="PRONTO"
+			marker.font=GameFonts.ui()
 			marker.font_size=24
 			marker.pixel_size=.008
 			marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED

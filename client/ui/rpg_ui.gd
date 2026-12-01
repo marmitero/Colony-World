@@ -1,4 +1,5 @@
 extends RefCounted
+const GameFonts=preload("res://ui/game_fonts.gd")
 const DIR = "res://ui/rpg_ui/"
 static func tex(name_:String)->Texture2D:
 	return load(DIR+name_+".png")
@@ -40,7 +41,11 @@ static func button(b:Button,primary:bool=false)->void:
 
 static func theme_default()->Theme:
 	var t:=Theme.new()
-	t.default_font_size=14
+	t.default_font=GameFonts.ui()
+	t.default_font_size=13
+	# Editable credentials and chat retain case-sensitive sans-serif legibility.
+	t.set_font("font","LineEdit",ThemeDB.fallback_font)
+	t.set_font("font","TextEdit",ThemeDB.fallback_font)
 	for type in ["Panel","PanelContainer","PopupPanel","PopupMenu","Window","AcceptDialog"]:
 		t.set_stylebox("panel",type,skin("panel",16,10,8))
 	for type in ["Button","OptionButton","CheckButton","CheckBox"]:
