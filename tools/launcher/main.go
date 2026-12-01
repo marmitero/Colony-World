@@ -323,6 +323,9 @@ func (u updater) update(s state, c commitInfo, repair bool) (state, error) {
 			downloaded++
 			bytes += x.Size
 		}
+		if os.Getenv("CW_LAUNCHER_GUI") == "1" {
+			u.log("CW_PROGRESS %d %d", i+1, len(files))
+		}
 		if (i+1)%50 == 0 {
 			u.log("[%d/%d] Verificados", i+1, len(files))
 		}
@@ -358,6 +361,9 @@ func (u updater) prepare(repair, offline bool) (string, error) {
 		u.log("Verificando atualizacoes no GitHub...")
 		c, e := u.head()
 		if e == nil {
+			if os.Getenv("CW_LAUNCHER_GUI") == "1" {
+				u.log("CW_REMOTE %s", c.SHA[:8])
+			}
 			s, e = u.update(s, c, repair)
 		}
 		if e != nil {
