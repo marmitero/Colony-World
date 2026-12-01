@@ -22,3 +22,5 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 O número de entregas pode ser refinado antes de começar a etapa correspondente, mantendo escopo. O piloto deve permitir especialização civil sem combate obrigatório após mercado e cadeias disponíveis; não afirmar que isso já ocorre integralmente em P1.2. Persistência Go local preservada nesta entrada; requisito PostgreSQL/servidor público continua alvo de produção e deverá ser tratado antes de escala.
 
 **Backlog de polimento visual:** revisão geral futura da mochila/inventário e demais interfaces; não é requisito pendente da P1.7 nem bloqueia o avanço após aprovação. P1.8 entregue para aceite; próxima prevista P1.9 após aprovação.
+
+**Launcher visual V3.1.** Etapa concluída e aprovada em 01/12/2026 após confirmação de funcionamento no Windows pelo usuário. [Documentação do launcher](../../tools/launcher/README.md).
