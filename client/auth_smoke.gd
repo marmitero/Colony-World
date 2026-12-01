@@ -76,13 +76,12 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var view_size:Vector2=world.size
-	var hp_rect:Rect2=world.player_hud.get_global_rect()
 	var loc_rect:Rect2=world.location_hud.get_global_rect()
 	var action_rect:Rect2=world.action_hud.get_global_rect()
-	print("CW_HUD_RECTS viewport=",view_size," player=",hp_rect," location=",loc_rect," action=",action_rect)
-	if hp_rect.size.x>320 or hp_rect.size.y>100 or loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>120 or action_rect.size.x>780:
+	print("CW_HUD_RECTS viewport=",view_size," location=",loc_rect," action=",action_rect)
+	if loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>130 or action_rect.size.x>780:
 		fail("HUD not compact");return
-	for rect in [hp_rect,loc_rect,action_rect]:
+	for rect in [loc_rect,action_rect]:
 		if not Rect2(Vector2.ZERO,view_size).encloses(rect):fail("HUD outside viewport "+str(rect));return
 	var left:Rect2=world.hp_bar.get_global_rect()
 	var right:Rect2=world.mana_orb.get_global_rect()
@@ -92,10 +91,27 @@ func run() -> void:
 		fail("orb HUD layout");return
 	if world.hp_bar.fill_mode!=TextureProgressBar.FILL_BOTTOM_TO_TOP or world.mana_orb.fill_mode!=TextureProgressBar.FILL_BOTTOM_TO_TOP:
 		fail("orb fill");return
+	var energy:Rect2=world.energy_bar.get_global_rect()
+	if xp.end.y>energy.position.y or energy.end.y>skills.position.y or not xp.encloses(world.xp_text.get_global_rect()) or not energy.encloses(world.energy_text.get_global_rect()):
+		fail("centered meters");return
+	if world.hotbar_slots.size()!=10 or world.combat_row.get_child_count()!=10 or world.hotbar_bindings[0]!="skill:basic":fail("ten slots");return
+	if world.village.player_marker.text.contains(".0") or not world.village.player_marker.text.contains("Nv. "):fail("integer nameplate");return
+	world.assign_hotbar(0,"skill:cut")
+	if world.hotbar_bindings[0]!="skill:basic":fail("locked slot");return
+	world.assign_hotbar(9,"skill:cut")
+	if world.hotbar_bindings[9]!="skill:cut":fail("slot 0 binding");return
+	world.drop_hotbar(8,"skill:cut",9)
+	if world.hotbar_bindings[8]!="skill:cut" or world.hotbar_bindings[9]!="":fail("slot swap");return
+	world.assign_hotbar(8,"")
+	world.configure_hotbar(9)
+	if not world.hotbar_menu_bindings.has("skill:cut") or not world.hotbar_menu_bindings.has("item:potion_health"):fail("hotbar catalogue");return
+	world.hotbar_menu.hide()
+	if app.config.get_value(world.hotbar_section(),"bindings",[])[0]!="skill:basic":fail("hotbar persisted");return
+	print("CW_P176_HOTBAR_OK")
 	print("CW_P174_ORB_HUD_OK")
-	if world.settings_panel.visible or world.basic_button.visible or world.cut_button.visible or world.status.visible:
+	if world.settings_panel.visible or world.status.visible:
 		fail("city HUD clutter");return
-	if world.is_hud_point(view_size*.5) or not world.is_hud_point(hp_rect.get_center()):
+	if world.is_hud_point(view_size*.5) or not world.is_hud_point(left.get_center()):
 		fail("HUD click exclusion");return
 	world.menu_button.pressed.emit()
 	await process_frame
@@ -294,14 +310,17 @@ func run() -> void:
 	# Cancel approach through normal movement, then restart the same target.
 	world.village.select_mob("creature_004")
 	var start:Vector2=player.authority
-	world.attack("basic")
+	var attack_key:=InputEventKey.new()
+	attack_key.keycode=KEY_1
+	attack_key.pressed=true
+	world._input(attack_key)
 	await create_timer(.75).timeout
 	if player.auto_target=="" or player.authority.distance_to(start)<.3:fail("automatic approach");return
 	player.test_direction=Vector2(1,0)
 	await create_timer(.25).timeout
 	player.test_direction=Vector2.ZERO
 	if player.auto_target!="":fail("manual cancellation");return
-	world.attack("basic")
+	world.activate_hotbar(0)
 	await create_timer(.25).timeout
 	var esc:=InputEventKey.new()
 	esc.keycode=KEY_ESCAPE
@@ -312,7 +331,7 @@ func run() -> void:
 	for mob_id in ["creature_004","creature_005","creature_006"]:
 		world.village.select_mob(mob_id)
 		var attacks:int=world.village.combat["attack_event"]
-		world.attack("cut" if mob_id=="creature_004" else "basic")
+		world.activate_hotbar(1 if mob_id=="creature_004" else 0)
 		for i in range(180):
 			await create_timer(.1).timeout
 			if int(world.village.mob_states[mob_id]["hp"])<=0:break
@@ -325,13 +344,13 @@ func run() -> void:
 			if int(world.village.combat["hp"])>=int(world.village.combat["max_hp"]):
 				fail("potion fixture has no damage");return
 			var old_heal:int=world.village.combat["heal_event"]
-			world.use_potion()
+			world.activate_hotbar(2)
 			for j in range(40):
 				await create_timer(.1).timeout
 				if int(world.village.combat["heal_event"])>old_heal:break
 			if world.item_quantity("potion_health")!=1 or int(world.village.inventory["potion_cd_ms"])<=0 or int(world.village.combat["heal_event"])<=old_heal:
 				fail("potion use");return
-			world.use_potion()
+			world.activate_hotbar(2)
 			await create_timer(.4).timeout
 			if world.item_quantity("potion_health")!=1:fail("potion cooldown");return
 

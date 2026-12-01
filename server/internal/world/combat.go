@@ -50,6 +50,7 @@ type CombatView struct {
 	MaxHP       int              `json:"max_hp"`
 	Mana        int              `json:"mana"`
 	Energy      int              `json:"energy"`
+	MaxEnergy   int              `json:"max_energy"`
 	Attack      int              `json:"attack"`
 	Armor       int              `json:"armor"`
 	Crit        float64          `json:"crit"`
@@ -324,7 +325,7 @@ func (c *Combat) view(ch auth.Character, pos Position, e *encounter) Snapshot {
 	if e.hp <= 0 {
 		respawn = max(0, e.deadAt.Add(3*time.Second).Sub(now).Milliseconds())
 	}
-	return Snapshot{nil, false, nil, pos, CombatView{Buffs: ch.BuffSnapshot(now), Level: ch.Level, XP: p.XP, XPNext: auth.XPRequired(ch.Level), Points: p.Points, Attributes: p.Attributes, HP: int(math.Ceil(e.hp)), MaxHP: e.maxHP, Mana: ch.MaxMana(), Energy: int(e.energy), Attack: int(math.Round(ch.SwordPower() * ch.AttackFactor(now))), Armor: int(math.Round(ch.Defense())), Crit: ch.CritChance(), Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent, Damage: e.damage, KillEvent: e.killEvent, Reward: e.reward, Mobs: append([]Mob{}, c.mobs...), BasicCD: max(0, e.nextAttack.Sub(now).Milliseconds()), CutCD: max(0, e.nextSkill.Sub(now).Milliseconds()), RespawnMS: respawn, Loot: append([]auth.ItemStack{}, e.loot...), LootGold: e.lootGold, LootLost: e.lootLost, HealEvent: e.healEvent, Heal: e.heal}, InventoryView{Items: append([]auth.ItemStack{}, ch.Inventory...), Equipment: ch.Equipped(), Gold: ch.Gold, Weight: ch.Weight(), MaxWeight: auth.BagGrams, Slots: len(ch.Inventory), MaxSlots: auth.BagSlots, MoveFactor: ch.MoveFactor(), PotionCD: ch.PotionCooldown(now)}, nil, c.peers(ch.ID, pos), ch.CareerSnapshot(), nil, ch.CraftCooldown(now)}
+	return Snapshot{nil, false, nil, pos, CombatView{Buffs: ch.BuffSnapshot(now), Level: ch.Level, XP: p.XP, XPNext: auth.XPRequired(ch.Level), Points: p.Points, Attributes: p.Attributes, HP: int(math.Ceil(e.hp)), MaxHP: e.maxHP, Mana: ch.MaxMana(), Energy: int(e.energy), MaxEnergy: ch.MaxEnergy(), Attack: int(math.Round(ch.SwordPower() * ch.AttackFactor(now))), Armor: int(math.Round(ch.Defense())), Crit: ch.CritChance(), Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent, Damage: e.damage, KillEvent: e.killEvent, Reward: e.reward, Mobs: append([]Mob{}, c.mobs...), BasicCD: max(0, e.nextAttack.Sub(now).Milliseconds()), CutCD: max(0, e.nextSkill.Sub(now).Milliseconds()), RespawnMS: respawn, Loot: append([]auth.ItemStack{}, e.loot...), LootGold: e.lootGold, LootLost: e.lootLost, HealEvent: e.healEvent, Heal: e.heal}, InventoryView{Items: append([]auth.ItemStack{}, ch.Inventory...), Equipment: ch.Equipped(), Gold: ch.Gold, Weight: ch.Weight(), MaxWeight: auth.BagGrams, Slots: len(ch.Inventory), MaxSlots: auth.BagSlots, MoveFactor: ch.MoveFactor(), PotionCD: ch.PotionCooldown(now)}, nil, c.peers(ch.ID, pos), ch.CareerSnapshot(), nil, ch.CraftCooldown(now)}
 }
 func (c *Combat) State(ch auth.Character) Snapshot {
 	p := c.movement.State(ch.ID)

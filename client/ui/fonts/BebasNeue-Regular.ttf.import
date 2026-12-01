@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bihkle75g4kva"
-path="res://.godot/imported/Cinzel.ttf-ceac9378db93206321e1dfbf767eb49e.fontdata"
+uid="uid://ct801my22gcjv"
+path="res://.godot/imported/BebasNeue-Regular.ttf-2277d729453d6748595efaea827faafb.fontdata"
 
 [deps]
 
-source_file="res://ui/fonts/Cinzel.ttf"
-dest_files=["res://.godot/imported/Cinzel.ttf-ceac9378db93206321e1dfbf767eb49e.fontdata"]
+source_file="res://ui/fonts/BebasNeue-Regular.ttf"
+dest_files=["res://.godot/imported/BebasNeue-Regular.ttf-2277d729453d6748595efaea827faafb.fontdata"]
 
 [params]
 

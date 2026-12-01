@@ -76,13 +76,12 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var view_size:Vector2=world.size
-	var hp_rect:Rect2=world.player_hud.get_global_rect()
 	var loc_rect:Rect2=world.location_hud.get_global_rect()
 	var action_rect:Rect2=world.action_hud.get_global_rect()
-	print("CW_HUD_RECTS viewport=",view_size," player=",hp_rect," location=",loc_rect," action=",action_rect)
-	if hp_rect.size.x>320 or hp_rect.size.y>100 or loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>120 or action_rect.size.x>780:
+	print("CW_HUD_RECTS viewport=",view_size," location=",loc_rect," action=",action_rect)
+	if loc_rect.size.x>260 or loc_rect.size.y>80 or action_rect.size.y>130 or action_rect.size.x>780:
 		fail("HUD not compact");return
-	for rect in [hp_rect,loc_rect,action_rect]:
+	for rect in [loc_rect,action_rect]:
 		if not Rect2(Vector2.ZERO,view_size).encloses(rect):fail("HUD outside viewport "+str(rect));return
 	var left:Rect2=world.hp_bar.get_global_rect()
 	var right:Rect2=world.mana_orb.get_global_rect()
@@ -92,10 +91,23 @@ func run() -> void:
 		fail("orb HUD layout");return
 	if world.hp_bar.fill_mode!=TextureProgressBar.FILL_BOTTOM_TO_TOP or world.mana_orb.fill_mode!=TextureProgressBar.FILL_BOTTOM_TO_TOP:
 		fail("orb fill");return
+	var energy:Rect2=world.energy_bar.get_global_rect()
+	if xp.end.y>energy.position.y or energy.end.y>skills.position.y or not xp.encloses(world.xp_text.get_global_rect()) or not energy.encloses(world.energy_text.get_global_rect()):
+		fail("centered meters");return
+	if world.hotbar_slots.size()!=10 or world.combat_row.get_child_count()!=10 or world.hotbar_bindings[0]!="skill:basic":fail("ten slots");return
+	if world.village.player_marker.text.contains(".0") or not world.village.player_marker.text.contains("Nv. "):fail("integer nameplate");return
+	world.assign_hotbar(0,"skill:cut")
+	if world.hotbar_bindings[0]!="skill:basic":fail("locked slot");return
+	world.assign_hotbar(9,"skill:cut")
+	if world.hotbar_bindings[9]!="skill:cut":fail("slot 0 binding");return
+	world.drop_hotbar(8,"skill:cut",9)
+	if world.hotbar_bindings[8]!="skill:cut" or world.hotbar_bindings[9]!="":fail("slot swap");return
+	world.assign_hotbar(8,"")
+	print("CW_P176_HOTBAR_OK")
 	print("CW_P174_ORB_HUD_OK")
-	if world.settings_panel.visible or world.basic_button.visible or world.cut_button.visible or world.status.visible:
+	if world.settings_panel.visible or world.status.visible:
 		fail("city HUD clutter");return
-	if world.is_hud_point(view_size*.5) or not world.is_hud_point(hp_rect.get_center()):
+	if world.is_hud_point(view_size*.5) or not world.is_hud_point(left.get_center()):
 		fail("HUD click exclusion");return
 	world.menu_button.pressed.emit()
 	await process_frame

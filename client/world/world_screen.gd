@@ -1,5 +1,7 @@
 extends Control
 const GameFonts=preload("res://ui/game_fonts.gd")
+const HotbarSlot=preload("res://ui/hotbar_slot.gd")
+const HotbarItem=preload("res://ui/hotbar_item.gd")
 const OrbHUD=preload("res://ui/orb_hud.gd")
 const RPGUI = preload("res://ui/rpg_ui.gd")
 const Bravamar=preload("res://world/bravamar.gd")
@@ -37,13 +39,11 @@ var pulse_strength:=0.0
 var village:Node3D
 var app:Control
 var status:Label
-var player_hud:PanelContainer
 var location_hud:PanelContainer
 var action_hud:PanelContainer
 var context_hud:PanelContainer
 var hud_panels:Array[Control]=[]
 var feedback_until:=0
-var attrs_button:Button
 var gather_row:HBoxContainer
 var gather_label:Label
 var gather_button:Button
@@ -54,11 +54,18 @@ var last_gather_active:=""
 var menu_button:Button
 var zone_label:Label
 var region_title:Label
-var character_label:Label
 var hp_bar:TextureProgressBar
 var mana_orb:TextureProgressBar
 var mana_text:Label
 var energy_text:Label
+var energy_bar:ProgressBar
+var energy_goal:=0.0
+var hotbar_bindings:Array[String]=["skill:basic","skill:cut","item:potion_health","","","","","","",""]
+var hotbar_slots:Array[Button]=[]
+var hotbar_menu:PopupMenu
+var hotbar_edit_index:=0
+var hotbar_menu_bindings:Array[String]=[]
+var hotbar_signature:=""
 var combat_row:HBoxContainer
 var xp_bar:ProgressBar
 var hp_text:Label
@@ -66,9 +73,7 @@ var buff_label:Label
 var xp_text:Label
 var target_text:Label
 var combat_feedback:Label
-var basic_button:Button
 var stop_button:Button
-var cut_button:Button
 var respawn_button:Button
 var attribute_panel:PanelContainer
 var attribute_values:Dictionary={}
@@ -88,7 +93,6 @@ var inventory_use:Button
 var inventory_equipped:Label
 var inventory_selection:=""
 var inventory_signature:=""
-var potion_button:Button
 var item_catalog:Dictionary={}
 var item_order:Array=[]
 var icon_atlas:Texture2D
@@ -225,22 +229,6 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	small.content_margin_right=9
 	small.content_margin_top=6
 	small.content_margin_bottom=6
-	player_hud=hud_panel(small,Control.PRESET_TOP_LEFT)
-	player_hud.position=Vector2(12,12)
-	player_hud.custom_minimum_size.x=220
-	var titlebox:=VBoxContainer.new()
-	titlebox.add_theme_constant_override("separation",2)
-	player_hud.add_child(titlebox)
-	character_label=app.label("",14,Color("#ead2a3"))
-	character_label.clip_text=true
-	titlebox.add_child(character_label)
-	energy_text=app.label("",11,Color("#d4c5a1"))
-	energy_text.name="EnergyText"
-	titlebox.add_child(energy_text)
-	buff_label=app.label("",11,Color("#b6e3a1"))
-	buff_label.clip_text=true
-	titlebox.add_child(buff_label)
-	buff_label.hide()
 
 	location_hud=hud_panel(small,Control.PRESET_TOP_RIGHT)
 	location_hud.offset_left=-246
@@ -283,18 +271,15 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	center_panel.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	dock.add_child(center_panel)
 	var center:=VBoxContainer.new()
-	center.custom_minimum_size.x=345
+	center.custom_minimum_size.x=457
 	center.add_theme_constant_override("separation",3)
 	center_panel.add_child(center)
-	xp_text=app.label("",11,Color("#f5d791"))
-	xp_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	center.add_child(xp_text)
-	xp_bar=ProgressBar.new()
-	xp_bar.custom_minimum_size.y=8
-	xp_bar.show_percentage=false
-	xp_bar.add_theme_stylebox_override("fill",RPGUI.skin("green",3,0,0))
-	xp_bar.add_theme_stylebox_override("background",RPGUI.skin("bar_frame",3,0,0))
+	xp_bar=make_meter("green")
 	center.add_child(xp_bar)
+	xp_text=meter_caption(xp_bar)
+	energy_bar=make_meter("purple")
+	center.add_child(energy_bar)
+	energy_text=meter_caption(energy_bar)
 	combat_row=HBoxContainer.new()
 	combat_row.alignment=BoxContainer.ALIGNMENT_CENTER
 	combat_row.add_theme_constant_override("separation",3)
@@ -302,42 +287,15 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	mana_orb=OrbHUD.create("mana")
 	dock.add_child(mana_orb)
 	mana_text=OrbHUD.caption(mana_orb,"MANA",Color("#e3f5ff"))
-	basic_button=hud_button("F · Atq","Ataque automático (F)")
-	basic_button.icon=item_icon("weapon_wood_sword")
-	basic_button.add_theme_constant_override("icon_max_width",18)
-	basic_button.pressed.connect(func():attack("basic"))
-	combat_row.add_child(basic_button)
-	basic_button.add_theme_stylebox_override("normal",OrbHUD.slot())
-	basic_button.add_theme_stylebox_override("hover",RPGUI.skin("button_hover",8,7,4))
-	stop_button=hud_button("Esc · Parar","Cancelar ataque")
-	stop_button.pressed.connect(func():village.player.cancel_auto_attack())
-	combat_row.add_child(stop_button)
-	stop_button.hide()
-	cut_button=hud_button("1 · Corte","Habilidade Corte (1)")
-	cut_button.pressed.connect(func():attack("cut"))
-	combat_row.add_child(cut_button)
-	cut_button.add_theme_stylebox_override("normal",OrbHUD.slot())
-	cut_button.add_theme_stylebox_override("hover",RPGUI.skin("button_hover",8,7,4))
-	potion_button=hud_button("H · Poção","Consumir poção de vida (H)")
-	potion_button.icon=item_icon("potion_health")
-	potion_button.add_theme_constant_override("icon_max_width",18)
-	potion_button.pressed.connect(use_potion)
-	combat_row.add_child(potion_button)
-	potion_button.add_theme_stylebox_override("normal",OrbHUD.slot())
-	potion_button.add_theme_stylebox_override("hover",RPGUI.skin("button_hover",8,7,4))
-	var bag:=hud_button("B · Bolsa","Inventário (B)")
-	bag.pressed.connect(toggle_inventory)
-	combat_row.add_child(bag)
-	attrs_button=hud_button("C · Atrib.","Atributos (C)")
-	attrs_button.pressed.connect(toggle_attributes)
-	combat_row.add_child(attrs_button)
-	var journal:=hud_button("J · Diário","Diário de missões (J)")
-	journal.pressed.connect(toggle_journal)
-	combat_row.add_child(journal)
-	respawn_button=hud_button("Renascer","Retornar a Bravamar")
-	respawn_button.pressed.connect(func():village.player.action("/v1/world/respawn",{}))
-	combat_row.add_child(respawn_button)
-	respawn_button.hide()
+	load_hotbar()
+	for i in range(10):
+		var slot:=HotbarSlot.new()
+		combat_row.add_child(slot)
+		slot.setup(self,i)
+		hotbar_slots.append(slot)
+	hotbar_menu=PopupMenu.new()
+	hotbar_menu.id_pressed.connect(func(id):assign_hotbar(hotbar_edit_index,hotbar_menu_bindings[id]))
+	add_child(hotbar_menu)
 
 	context_hud=hud_panel(small,Control.PRESET_CENTER_BOTTOM)
 	context_hud.offset_bottom=-62
@@ -346,6 +304,18 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	var context_box:=VBoxContainer.new()
 	context_box.add_theme_constant_override("separation",3)
 	context_hud.add_child(context_box)
+	buff_label=app.label("",13,Color("#b6e3a1"))
+	buff_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	context_box.add_child(buff_label)
+	buff_label.hide()
+	stop_button=hud_button("Esc · Parar","Cancelar ataque")
+	stop_button.pressed.connect(func():village.player.cancel_auto_attack())
+	context_box.add_child(stop_button)
+	stop_button.hide()
+	respawn_button=hud_button("Renascer","Retornar a Bravamar")
+	respawn_button.pressed.connect(func():village.player.action("/v1/world/respawn",{}))
+	context_box.add_child(respawn_button)
+	respawn_button.hide()
 	target_text=app.label("",12,Color("#f2dfa0"))
 	target_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	context_box.add_child(target_text)
@@ -531,7 +501,7 @@ func update_status()->void:
 func on_camera_mode(mode:int)->void:
 	app.set_camera_preference(mode)
 	camera_choice.select(mode)
-	control_hint.text="F5: trocar visão  •  WASD / clique: mover  •  Shift: correr  •  Q/E: girar (E perto de NPC: falar)  •  Rodinha: zoom · G coleta / T uma carga" if mode==0 else "F5: trocar visão  •  WASD: mover  •  Shift: correr  •  Botão direito + mouse: olhar  •  Q/E: girar (E perto de NPC: falar) · G coleta / T uma carga"
+	control_hint.text="F5: trocar visão  •  WASD / clique: mover  •  Shift: correr  •  Q/E: girar (E perto de NPC: falar)  •  Rodinha: zoom · G coleta / T uma carga · 1–0 atalhos · B bolsa · C atributos · J diário" if mode==0 else "F5: trocar visão  •  WASD: mover  •  Shift: correr  •  Botão direito + mouse: olhar  •  Q/E: girar (E perto de NPC: falar) · G coleta / T uma carga · 1–0 atalhos · B bolsa · C atributos · J diário"
 
 func build_quest_ui(style:StyleBoxFlat)->void:
 	dialog_panel=PanelContainer.new()
@@ -598,6 +568,7 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_panel.hide()
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(hotbar_menu) and hotbar_menu.visible:return
 	if is_instance_valid(market_panel) and market_panel.visible:
 		if is_instance_valid(market_confirm) and market_confirm.visible:return
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
@@ -702,8 +673,8 @@ func _input(event:InputEvent)->void:
 		elif event.keycode==KEY_B and not village.dialog_open:
 			toggle_inventory()
 			get_viewport().set_input_as_handled()
-		elif event.keycode==KEY_H and not village.dialog_open and not journal_panel.visible and not attribute_panel.visible:
-			use_potion()
+		elif event.keycode in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0] and not hotbar_menu.visible and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible and not settings_panel.visible:
+			activate_hotbar(9 if event.keycode==KEY_0 else int(event.keycode)-int(KEY_1))
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_ESCAPE and inventory_panel.visible:
 			toggle_inventory()
@@ -861,6 +832,7 @@ func build_attributes(style:StyleBoxFlat)->void:
 	attribute_panel.add_child(box)
 	box.add_child(app.label("ATRIBUTOS  /  CAÇADOR",22,Color("#ead2a3")))
 	attribute_summary=app.label("",15)
+	attribute_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(attribute_summary)
 	var names:Dictionary={"strength":"FOR · Força / dano físico","agility":"AGI · Agilidade / crítico","intelligence":"INT · Inteligência / magia futura","vitality":"VIT · Vitalidade / vida e defesa","spirit":"ESP · Espírito / mana e resistência"}
 	for key in names:
@@ -908,7 +880,7 @@ func update_combat()->void:
 	village.selected["inventory"]=village.inventory.get("items",[])
 	village.selected["equipment"]=village.inventory.get("equipment",{})
 	village.selected["progression"]={"xp":data["xp"],"points":data["points"],"attributes":data["attributes"]}
-	character_label.text="%s · Nv. %d · %d G"%[village.selected.get("name"),data["level"],village.inventory.get("gold",0)]
+	if is_instance_valid(village.player_marker):village.player_marker.text="%s · Nv. %d"%[village.selected.get("name","Viajante"),int(data["level"])]
 	hp_text.text="HP\n%d/%d" % [data["hp"],data["max_hp"]]
 	hp_bar.tooltip_text="Vida: %d de %d" % [data["hp"],data["max_hp"]]
 	var mana_value:=int(data["mana"])
@@ -917,7 +889,9 @@ func update_combat()->void:
 	mana_orb.value=mana_value
 	mana_text.text="MANA\n%d/%d"%[mana_value,mana_max]
 	mana_orb.tooltip_text="Mana: %d de %d. O combate atual utiliza energia; mana ainda não é consumida."%[mana_value,mana_max]
-	energy_text.text="Energia %d"%data["energy"]
+	energy_goal=float(data["energy"])
+	energy_bar.max_value=maxf(1,float(data.get("max_energy",100)))
+	energy_text.text="ENERGIA %d/%d"%[int(energy_goal),int(energy_bar.max_value)]
 	hp_max=maxf(1,float(data["max_hp"]))
 	hp_goal=float(data["hp"])
 	hp_bar.max_value=hp_max
@@ -925,13 +899,14 @@ func update_combat()->void:
 	if danger!=low_health:
 		low_health=danger
 		hp_bar.tint_progress=Color("#ffb7a7") if danger else Color.WHITE
-	xp_text.text="XP %d/%d  ·  %d pts." % [data["xp"],data["xp_next"],data["points"]]
+	xp_text.text="XP %d/%d" % [data["xp"],data["xp_next"]]
 	xp_max=maxf(1,float(data["xp_next"]))
 	xp_goal=float(data["xp"])
 	xp_bar.max_value=xp_max
 	if not bars_initialized:
 		hp_bar.value=hp_goal
 		xp_bar.value=xp_goal
+		energy_bar.value=energy_goal
 		bars_initialized=true
 	var id:String=village.selected_mob
 	if village.mob_states.has(id):
@@ -944,18 +919,9 @@ func update_combat()->void:
 	if target_hp.visible:
 		target_hp.max_value=maxf(1,float(village.mob_states[id]["max_hp"]))
 		target_hp.value=village.mob_states[id]["hp"]
-	basic_button.visible=village.map_id not in ["bravamar","residence"]
-	cut_button.visible=basic_button.visible
-	attrs_button.text="C · Atrib. +" if int(data["points"])>0 else "C · Atrib."
-	var potions:int=item_quantity("potion_health")+item_quantity("potion_health_t2")
-	var potion_cd:int=int(village.inventory.get("potion_cd_ms",0))
-	potion_button.text="H · %.0fs"%ceilf(float(potion_cd)/1000.0) if potion_cd>0 else "H · Poção ×%d"%potions
-	potion_button.disabled=potions<=0 or potion_cd>0 or bool(data["dead"])
-	basic_button.disabled=village.map_id in ["bravamar","residence"] or data["dead"] or village.inventory.get("equipment",{}).get("weapon","")=="" or not village.mob_states.has(id)
 	stop_button.visible=village.player.auto_target!=""
 	if stop_button.visible:target_text.text+=" • "+village.player.auto_status
-	cut_button.disabled=basic_button.disabled or int(data["energy"])<12 or int(data.get("cut_cd_ms",0))>0
-	cut_button.text="1 · %.1fs" % (float(data.get("cut_cd_ms",0))/1000.0) if int(data.get("cut_cd_ms",0))>0 else "1 · Corte"
+	refresh_hotbar()
 	respawn_button.visible=data["dead"]
 	respawn_button.disabled=int(data.get("respawn_ms",0))>0
 	respawn_button.text="Renascer %.1fs" % (float(data.get("respawn_ms",0))/1000.0) if respawn_button.disabled else "Renascer"
@@ -994,7 +960,7 @@ func update_combat()->void:
 	last_hurt=data["hurt_event"]
 	last_heal=data.get("heal_event",0)
 	refresh_inventory()
-	attribute_summary.text="Nível %d  •  %d pontos livres  •  ATQ %d  •  DEF %d\nCrítico %.1f%%  •  Vida máxima %d" % [data["level"],data["points"],data["attack"],data["armor"],100*float(data["crit"]),data["max_hp"]]
+	attribute_summary.text="%s · Nível %d · %d G\n%d pontos livres · ATQ %d · DEF %d\nCrítico %.1f%% · Vida máxima %d" % [village.selected.get("name","Viajante"),int(data["level"]),village.inventory.get("gold",0),data["points"],data["attack"],data["armor"],100*float(data["crit"]),data["max_hp"]]
 	attribute_summary.text+="\nColetor Nv. %d • XP %d/%d"%[village.gathering.get("level",1),village.gathering.get("xp",0),village.gathering.get("xp_next",70)]
 	for entry in [["preparer","Preparador"],["builder","Construtor"],["merchant","Mercador"],["farmer","Fazendeiro"]]:
 		var pr:Dictionary=village.careers.get(entry[0],{"level":1,"xp":0})
@@ -1136,10 +1102,7 @@ func market_inventory_layout(active:bool)->void:
 func refresh_inventory()->void:
 	if inventory_panel==null or village.inventory.is_empty():return
 	var data:Dictionary=village.inventory
-	var cd:int=data.get("potion_cd_ms",0)
-	var count:=item_quantity("potion_health")+item_quantity("potion_health_t2")
-	potion_button.text="H · %ds ×%d"%[ceili(cd/1000.0),count] if cd>0 else "H · Poção ×%d"%count
-	potion_button.disabled=count<=0 or cd>0 or village.player.dead or village.combat.get("hp",0)>=village.combat.get("max_hp",0)
+	refresh_hotbar()
 	if not inventory_panel.visible:return
 	inventory_title.text="BOLSA  •  %d/40 slots  •  %.2f/80 kg  •  %d G"%[data["slots"],float(data["weight_g"])/1000,data["gold"]]
 	var equipment:Dictionary=data["equipment"]
@@ -1156,7 +1119,8 @@ func refresh_inventory()->void:
 			node.queue_free()
 		var stacks:Array=data["items"]
 		for i in range(40):
-			var b:=Button.new()
+			var b:=HotbarItem.new()
+			b.world=self
 			b.custom_minimum_size=Vector2(42,40) if market_panel.visible else Vector2(60,58)
 			b.add_theme_stylebox_override("normal",RPGUI.skin("slot",4,2,2))
 			b.add_theme_stylebox_override("disabled",RPGUI.skin("slot",4,2,2))
@@ -1164,6 +1128,7 @@ func refresh_inventory()->void:
 			if i<stacks.size():
 				var stack:Dictionary=stacks[i]
 				var id:String=stack["item_id"]
+				b.binding="item:"+id
 				b.icon=item_icon(id)
 				b.text=str(int(stack["quantity"])) if int(stack["quantity"])>1 else ""
 				b.tooltip_text=item_catalog[id]["name"]+" · "+str(int(stack["quantity"]))+" · "+("Incomum" if item_catalog[id]["rarity"]=="uncommon" else "Comum")
@@ -1205,7 +1170,7 @@ func refresh_inventory()->void:
 	var is_potion:=inventory_selection in ["potion_health","potion_health_t2"]
 	inventory_use.visible=not market_panel.visible and (is_potion or inventory_selection in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"])
 	inventory_use.text="Consumir "+str(item["name"])
-	inventory_use.disabled=village.player.dead or (is_potion and potion_button.disabled)
+	inventory_use.disabled=village.player.dead or (is_potion and (int(village.inventory.get("potion_cd_ms",0))>0 or village.combat.get("hp",0)>=village.combat.get("max_hp",0)))
 
 
 func show_item_feedback(message:String)->void:
@@ -1244,7 +1209,7 @@ func notify_hud(message:String,duration:int=2600)->void:
 func refresh_context()->void:
 	if context_hud==null:return
 	combat_feedback.visible=not combat_feedback.text.is_empty() and Time.get_ticks_msec()<feedback_until
-	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible or gather_label.visible
+	context_hud.visible=target_text.visible or talk_button.visible or combat_feedback.visible or gather_label.visible or stop_button.visible or respawn_button.visible or buff_label.visible
 
 func _process(delta:float)->void:
 	if market_pending and not village.player.online:
@@ -1267,6 +1232,7 @@ func _process(delta:float)->void:
 			var k:=1.0 if app.reduced_motion else minf(1,delta*12)
 			hp_bar.value=lerpf(hp_bar.value,hp_goal,k)
 			xp_bar.value=lerpf(xp_bar.value,xp_goal,k)
+			energy_bar.value=lerpf(energy_bar.value,energy_goal,k)
 		if is_instance_valid(region_banner):
 			region_banner.visible=Time.get_ticks_msec()<region_banner_until
 		if is_instance_valid(damage_pulse):
@@ -1277,7 +1243,7 @@ func _process(delta:float)->void:
 func fit_bottom(panel:PanelContainer,bottom:float)->void:
 	# Reset to actual minimum after context/actions disappear, without full-width containers.
 	var extent:=panel.get_combined_minimum_size()
-	if not panel.size.is_equal_approx(extent) or not is_equal_approx(panel.offset_left,-extent.x*.5):
+	if not panel.size.is_equal_approx(extent) or not is_equal_approx(panel.offset_left,-extent.x*.5) or not is_equal_approx(panel.offset_bottom,-bottom):
 		panel.offset_left=-extent.x*.5
 		panel.offset_right=extent.x*.5
 		panel.offset_top=-bottom-extent.y
@@ -2411,3 +2377,126 @@ func on_market_response(data:Dictionary,success:bool)->void:
 	if data.has("market"):market_data=data["market"]
 	render_market()
 	market_status.text=("Mercado atualizado." if market_op=="inspect" else "Operação concluída. Confira ordens e custódia.") if success else "Operação recusada: confira saldo, itens, limites e preços atualizados."
+
+
+func make_meter(tint:String)->ProgressBar:
+	var bar:=ProgressBar.new()
+	bar.custom_minimum_size.y=22
+	bar.show_percentage=false
+	bar.add_theme_stylebox_override("fill",RPGUI.skin(tint,3,0,0))
+	bar.add_theme_stylebox_override("background",RPGUI.skin("bar_frame",3,0,0))
+	return bar
+
+func meter_caption(bar:ProgressBar)->Label:
+	var text:=Label.new()
+	text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	text.add_theme_font_size_override("font_size",15)
+	text.add_theme_color_override("font_color",Color.WHITE)
+	text.add_theme_color_override("font_outline_color",Color("#0a070b"))
+	text.add_theme_constant_override("outline_size",4)
+	text.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bar.add_child(text)
+	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return text
+
+func hotbar_section()->String:
+	return "hotbar_"+str(village.selected.get("id",""))
+
+func load_hotbar()->void:
+	var saved:Variant=app.config.get_value(hotbar_section(),"bindings",[])
+	if saved is Array and saved.size()==10:
+		for i in range(1,10):
+			var binding:=str(saved[i])
+			if binding=="" or can_assign_hotbar(binding):hotbar_bindings[i]=binding
+	hotbar_bindings[0]="skill:basic"
+
+func can_assign_hotbar(binding:String)->bool:
+	if binding=="skill:cut":return true
+	if not binding.begins_with("item:"):return false
+	var id:=binding.substr(5)
+	return item_catalog.has(id) and (id in ["potion_health","potion_health_t2","wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"] or str(item_catalog[id].get("slot",""))!="")
+
+func assign_hotbar(i:int,binding:String)->void:
+	if i<1 or i>=10 or (binding!="" and not can_assign_hotbar(binding)):return
+	hotbar_bindings[i]=binding
+	app.config.set_value(hotbar_section(),"bindings",hotbar_bindings.duplicate())
+	app.config.save("user://settings.cfg")
+	refresh_hotbar()
+
+func drop_hotbar(i:int,binding:String,source:int)->void:
+	if i<1 or i>=10 or not can_assign_hotbar(binding):return
+	if source>0 and source<10 and source!=i:
+		assign_hotbar(source,hotbar_bindings[i])
+	assign_hotbar(i,binding)
+
+func configure_hotbar(i:int)->void:
+	if i==0:
+		notify_hud("Slot 1 reservado ao autoataque.")
+		return
+	if market_panel.visible or village.dialog_open:return
+	village.release_mouse()
+	hotbar_edit_index=i
+	hotbar_menu.clear()
+	hotbar_menu_bindings=["","skill:cut"]
+	hotbar_menu.add_item("Limpar slot",0)
+	hotbar_menu.add_item("Habilidade: Corte",1)
+	for id in item_order:
+		var binding:String="item:"+str(id)
+		if can_assign_hotbar(binding) and item_quantity(id)>0:
+			hotbar_menu.add_item(str(item_catalog[id]["name"])+" × "+str(item_quantity(id)),hotbar_menu_bindings.size())
+			hotbar_menu_bindings.append(binding)
+	hotbar_menu.position=Vector2i(get_viewport().get_mouse_position())
+	hotbar_menu.popup()
+
+func activate_hotbar(i:int)->void:
+	if i<0 or i>=10 or village.dialog_open or inventory_panel.visible or attribute_panel.visible or journal_panel.visible or settings_panel.visible or village.player.dead:return
+	var binding:=hotbar_bindings[i]
+	if binding=="":return
+	if binding.begins_with("skill:"):
+		attack(binding.substr(6))
+	elif binding.begins_with("item:"):
+		var id:=binding.substr(5)
+		if item_quantity(id)<=0:notify_hud("Item indisponível na bolsa.");return
+		if id in ["potion_health","potion_health_t2"]:
+			village.player.action("/v1/world/potion",{"item":id})
+		elif id in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"]:
+			village.player.action("/v1/world/consume",{"item":id})
+		elif item_catalog.has(id):
+			var slot:String=item_catalog[id].get("slot","")
+			if slot!="":village.player.action("/v1/world/equipment",{"slot":slot,"item":id})
+
+func refresh_hotbar()->void:
+	if hotbar_slots.size()!=10:return
+	var data:Dictionary=village.combat
+	var signature:=JSON.stringify([hotbar_bindings,village.inventory.get("items",[]),village.inventory.get("equipment",{}),ceili(float(data.get("cut_cd_ms",0))/1000.0),ceili(float(village.inventory.get("potion_cd_ms",0))/1000.0),village.map_id])
+	if signature==hotbar_signature:return
+	hotbar_signature=signature
+	for i in range(10):
+		var b=hotbar_slots[i]
+		var binding:=hotbar_bindings[i]
+		var name_:String="Vazio · clique direito para configurar"
+		var count:=""
+		var icon_id:=""
+		var active:=true
+		if binding=="skill:basic":
+			name_="Autoataque (1)"
+			icon_id=str(village.inventory.get("equipment",{}).get("weapon","weapon_wood_sword"))
+		elif binding=="skill:cut":
+			name_="Corte · 12 energia"
+			icon_id="weapon_wood_sword"
+			var cd:=ceili(float(data.get("cut_cd_ms",0))/1000.0)
+			if cd>0:count=str(cd)+"s"
+		elif binding.begins_with("item:"):
+			icon_id=binding.substr(5)
+			name_=str(item_catalog.get(icon_id,{}).get("name",icon_id))
+			var qty:=item_quantity(icon_id)
+			count=str(qty)
+			active=qty>0
+			if icon_id.begins_with("potion_health"):
+				var cd:=ceili(float(village.inventory.get("potion_cd_ms",0))/1000.0)
+				if cd>0:count=str(cd)+"s"
+		b.icon=item_icon(icon_id) if icon_id!="" else null
+		b.count_label.text=count
+		b.tooltip_text=name_ if i==0 else name_+" · botão direito configura"
+		b.modulate=Color.WHITE if active else Color(.6,.6,.6)

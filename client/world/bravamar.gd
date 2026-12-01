@@ -233,7 +233,7 @@ func _ready()->void:
 		apply_gather(gathering)
 		apply_peers(state.get("peers",[]))
 		var mark:=Label3D.new()
-		mark.text=String(selected.get("name","Viajante"))
+		mark.text="%s · Nv. %d"%[selected.get("name","Viajante"),int(selected.get("level",1))]
 		mark.font=GameFonts.ui()
 		mark.font_size=32
 		mark.pixel_size=.009
@@ -497,10 +497,6 @@ func _input(event:InputEvent)->void:
 		elif event.keycode==KEY_TAB:
 			select_nearest()
 			get_viewport().set_input_as_handled()
-		elif event.keycode==KEY_F or event.keycode==KEY_1:
-			if selected_mob=="":select_nearest()
-			attack_requested.emit("basic" if event.keycode==KEY_F else "cut")
-			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_F5:
 			set_camera_mode((camera_mode+1)%3)
 			get_viewport().set_input_as_handled()
@@ -576,7 +572,7 @@ func apply_combat(data:Dictionary)->void:
 		if not dead and m["state"] in ["patrol","chase","return","attack","idle"]:
 			node.rotation.y=mob_heading(m)
 		mob_states[id]=m
-		mark.text=("%s%s · Nv. %s\n%s/%s" % ["▶ " if id==selected_mob else "",m["name"],m["level"],m["hp"],m["max_hp"]])
+		mark.text=("%s%s · Nv. %d\n%d/%d" % ["▶ " if id==selected_mob else "",m["name"],int(m["level"]),int(m["hp"]),int(m["max_hp"])])
 		mark.modulate=Color("#ffd76e") if id==selected_mob else Color("#e5c9a2")
 		if dead and old.is_empty():node.hide();mark.hide()
 		if id==selected_mob and dead:

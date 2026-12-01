@@ -5,3 +5,6 @@
 - Campos editáveis usam fonte padrão para manter distinção de maiúsculas/minúsculas em login e chat. Caracteres ausentes são recuperados pela fonte fallback do Godot.
 
 Sem mudança de gameplay ou economia.
+
+## P1.7.6
+Colus e Cinzel substituídas por Bebas Neue (Google Fonts, SIL OFL 1.1), incluída diretamente no cliente. BlackChancery permanece narrativa.

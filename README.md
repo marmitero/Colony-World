@@ -178,5 +178,5 @@ Mercado e bolsa lado a lado, sem alterar as regras econômicas. Tema medieval do
 ### P1.7.4 — HUD de combate com orbes
 Vida à esquerda, mana à direita, XP acima das ações; identidade RPG preservada. [Documentação](docs/p1/ORB_HUD.md).
 
-### P1.7.5 — Tipografia
-BlackChancery para diálogos e NPCs, Colus local para interface e números (Cinzel OFL como fallback temporário). [Instalação Colus](tools/fonts/README.md).
+### P1.7.6 — Tipografia e barra de atalhos
+BlackChancery para textos narrativos e Bebas Neue (OFL) para menus, números e HUD. Vida e mana em orbes; XP verde e energia roxa com valores centralizados. 1 autoataque, 2–0 configuráveis por clique direito ou arrastando itens da bolsa. B bolsa, C atributos, J diário. [Documentação](docs/p1/HOTBAR.md).
