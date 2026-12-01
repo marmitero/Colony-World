@@ -167,7 +167,7 @@ Construa Canteiro cultivável ou Curral de porcos com V (abrigo reforçado tamb�
 Botica de Nilo T1/T2: poções de vida, ensopados, chá e tônico; receitas consomem itens agrícolas e de caça/coleta. B · Bolsa seleciona e consome itens, H usa poção T1 (T2 se faltar T1). Refeições e bebidas têm dois espaços de efeitos temporários com contagem na HUD; substituição sem acumular dentro da categoria. [Documentação/balanceamento](docs/p1/P1.6.md). Aprovada em 30/11/2026.
 
 ## P1.7 — Mercador e mercado
-Converse com Oren em Bravamar e abra Mercado. Escolha item, compra/venda, quantidade e preço unitário. Ordens compatíveis cruzam automaticamente por preço e antiguidade, inclusive quando outro jogador está offline. Taxa de anúncio 2%, de venda 5%, custódia de gold e itens, cancelamento e retirada. Mercador recebe XP de negócios entre contas distintas. [Documentação e balanceamento](docs/p1/P1.7.md). Entregue para aprovação.
+Converse com Oren em Bravamar e abra Mercado. Escolha item, compra/venda, quantidade e preço unitário. Ordens compatíveis cruzam automaticamente por preço e antiguidade, inclusive quando outro jogador está offline. Taxa de anúncio 2%, de venda 5%, custódia de gold e itens, cancelamento e retirada. Mercador recebe XP de negócios entre contas distintas. [Documentação e balanceamento](docs/p1/P1.7.md). **Finalizada e aprovada em 01/12/2026**, incluindo P1.7.1–P1.7.6 e os ajustes de conexão e menu Esc.
 
 ### P1.7.1 — Mercado mais intuitivo
 Comprar: ofertas ativas, busca, preço fixo, quantidade e confirmação. Vender: somente itens comerciáveis em bolsa. Minhas ordens e custódia. Encomendas preservadas como opção avançada; compra imediata não gera taxa de anúncio.
@@ -186,3 +186,5 @@ Login revalida servidor offline automaticamente a cada 3 segundos e oferece bot�
 
 #### P1.7.6 — Barra de localização e menu Esc
 Região e zona lado a lado, centralizadas no canto superior direito. Esc abre/fecha menu quando livre; primeiro fecha janela ativa ou cancela ataque/coleta.
+
+**Checkpoint P1.7:** polimento geral da estética da mochila e demais interfaces registrado para uma rodada futura, sem bloquear a etapa aprovada. Próxima etapa prevista: P1.8 — contratos de serviços entre jogadores. Não iniciada.
