@@ -1,16 +1,33 @@
-# Launcher automático — Colony World
-## Instalação única (Windows)
-Baixe `Colony-Launcher.zip` e extraia **na pasta atual do Colony World**, onde já está jogar.bat, aceitando substituir esse arquivo. O pacote contém somente o bootstrap e os fontes do atualizador (não contém o jogo, Godot ou dados de conta). Não apague a instalação anterior. Execute jogar.bat normalmente. Go 1.24+ e Godot 4.7.2 continuam sendo os pré-requisitos, já usados no projeto. Não requer Git, token, conta GitHub ou administrador.
+# Launcher visual V3 — Colony World
 
-## Fluxo
-1. Na primeira vez, compila o atualizador localmente; nas próximas usa o executável versão 2 em build.
+## Instalação única (Windows)
+
+1. Baixe [Instalar-Launcher-V3.bat](Instalar-Launcher-V3.bat) pelo botão **Download raw file** no GitHub.
+2. Coloque-o na pasta atual do Colony World, ao lado de `jogar.bat`, e execute uma vez com o jogo e launchers fechados. O instalador contém apenas os arquivos do launcher V3, sobrescreve os fontes/bootstrap antigos e não altera o runtime, Godot ou AppData.
+3. Abra `launcher.bat`. A janela consulta automaticamente a main; clique **JOGAR** quando estiver pronta. O `jogar.bat` continua sendo a alternativa por terminal.
+4. Go 1.24+ e Godot 4.7.2 continuam necessários. Não é necessário Git, conta, token ou administrador.
+
+O pacote ZIP antigo é da V2 e não instala a interface gráfica. A primeira instalação da V3 é manual; depois as atualizações do jogo continuam incrementais. A interface usa Windows PowerShell 5.1 e WinForms nativos, sem navegador, Electron ou dependências externas.
+
+## Interface
+
+- Identidade medieval verde e dourada; imagem de Bravamar reutilizada de `docs/p0/bravamar-overview.png` quando disponível.
+- Carrossel de três destaques e comunicados locais P1.7/P1.8; link para notas reais da main no GitHub.
+- Commit ativo e commit remoto quando a consulta é bem-sucedida; a instalação original não tem SHA confirmado.
+- Barra de arquivo ocupa o modo indeterminado durante transferência; barra total mede arquivos verificados, incluindo reaproveitados. Não estima bytes inexistentes.
+- Verificar atualiza; Reparar força revalidação; Modo local pula a consulta. Falha de rede mantém a versão local, sem indicar falsamente que está atualizada.
+- JOGAR chama o atualizador em modo offline para iniciar a versão preparada. A janela minimiza durante o jogo e recupera o estado ao encerrar. Os logs de cada operação estão em build/launcher-gui-*.log.
+- Não fecha operações no meio. A janela tem proteção contra duplicidade, e o atualizador mantém seu mutex original durante cada operação.
+
+## Fluxo do atualizador
+1. Na primeira vez, compila o atualizador localmente; nas próximas usa o executável versão 3 em build.
 2. Consulta a branch pública main de marmitero/Colony-World; fixa o SHA do commit e obtém sua árvore recursiva. Se a árvore for incompleta, mantém a versão local.
 3. Seleciona somente arquivos do runtime: client, server, shared, migrations e tools/launch.ps1. Não baixa os enormes assets originais, protótipos, docs ou históricos.
 4. Compara tamanho e hash de blob Git dos arquivos já disponíveis, reaproveita os idênticos da versão atual, anterior ou instalação original, e baixa os faltantes do commit fixado. Cada arquivo é verificado por tamanho e hash, caminhos são validados e versões preparadas em uma pasta temporária.
 5. Após verificar todos os arquivos, ativa a pasta de versão completa e inicia o launch.ps1 dela. O Godot importa o projeto da versão ativa; o servidor é compilado e iniciado como antes, e logs permanecem em build na instalação original.
 6. Ao atualizar, mantém a versão atual e anterior verificadas. Só remove o cache mais antigo criado pelo atualizador, nunca a pasta original, assets do usuário, Godot ou AppData. O mutex Windows impede dois launchers simultâneos.
 
-A main é o canal de desenvolvimento (não um canal de releases estáveis). A atualização é um snapshot fixo de commit, não mistura scripts e servidor de commits diferentes. Não modifica fontes da instalação original nem arquivos locais fora do cache. O bootstrap v2 é estável; se o atualizador em si for alterado futuramente, uma nova versão do pequeno pacote poderá ser instalada.
+A main é o canal de desenvolvimento (não um canal de releases estáveis). A atualização é um snapshot fixo de commit, não mistura scripts e servidor de commits diferentes. Não modifica fontes da instalação original nem arquivos locais fora do cache. O bootstrap v3 é estável; se o atualizador em si for alterado futuramente, uma nova versão do pequeno pacote poderá ser instalada.
 
 ## Sem conexão e reparo
 Se GitHub estiver indisponível, rate limited, ou um download falhar, preserva a versão ativa verificada; se nunca atualizou, usa a instalação original. Não rebaixa automaticamente para versão antiga se o cache ativo estiver perdido, pois o servidor antigo pode não compreender dados novos.
@@ -21,5 +38,10 @@ Se GitHub estiver indisponível, rate limited, ou um download falhar, preserva a
 - Dados continuam em %LOCALAPPDATA%\ColonyWorld\dev e configurações Godot no diretório de usuário. **Não apague AppData.**
 - O cache fica em .cw-launcher/versions e state.json. Não edite diretamente. Arquivos adicionados às pastas geradas não são persistentes após rotação.
 
-## Testes
+## Testes históricos do atualizador V2
 Go: reaproveitamento inicial, alteração de dois arquivos, remoção de arquivo do runtime sem remover original, integridade, erro de rede, fallback, colisões de caminhos e cache incompleto sem downgrade. Compilação Windows amd64. Teste real do GitHub a partir de P1.7.6 para P1.8: 347 arquivos necessários; 324 reaproveitados e 23 baixados (0,27 MB). Os volumes variam a cada atualização. Teste manual Windows ainda depende do computador do usuário.
+
+
+## Validação V3 (pendente de aprovação)
+
+O código do atualizador mantém o comportamento anterior e acrescenta somente eventos de progresso quando CW_LAUNCHER_GUI=1. O instalador foi montado e o ZIP interno passou na verificação CRC. A validação em Windows deve confirmar: abrir janela, consultar main, testar carrossel, atualizar/reparar, desconectar rede e iniciar em modo local, conferir logs, iniciar e fechar jogo, preservar dados e testar em PC modesto. O ambiente desta entrega não possui Windows nem PowerShell/Go compatíveis; execução GUI e regressão Go não verificadas localmente. Não avançamos a fase P1.8 nem alteramos gameplay.
