@@ -135,6 +135,7 @@ func (u updater) get(address string) (*http.Response, error) {
 	}
 	req.Header.Set("User-Agent", "ColonyWorldLauncher/1.0")
 	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Cache-Control", "no-cache")
 	r, e := u.http.Do(req)
 	if e != nil {
 		return nil, e
@@ -162,7 +163,7 @@ func (u updater) json(address string, v any) error {
 }
 func (u updater) head() (commitInfo, error) {
 	var c commitInfo
-	e := u.json(u.api+"/repos/"+repo+"/commits/"+branch, &c)
+	e := u.json(u.api+"/repos/"+repo+"/commits/"+branch+fmt.Sprintf("?cw_check=%d", time.Now().UnixNano()), &c)
 	if e == nil && (!shaPattern.MatchString(c.SHA) || !shaPattern.MatchString(c.Commit.Tree.SHA)) {
 		e = errors.New("commit invalido")
 	}
