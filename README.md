@@ -191,3 +191,6 @@ Região e zona lado a lado, centralizadas no canto superior direito. Esc abre/fe
 
 ## P1.8 — Contratos de serviço
 Fale com Oren (E) e abra Contratos. Publique encomendas com item, quantidade, recompensa e prazo; outro jogador aceita, entrega os itens e recebe pagamento em custódia. Gold reservado + taxa 1%, expiração, cancelamento e abandono. Retirada no Mercado / Custódia. [Documentação](docs/p1/P1.8.md). Entregue para aprovação.
+
+## Launcher automático
+Instale uma única vez o [pacote pequeno do launcher](tools/launcher/Colony-Launcher.zip) na pasta já extraída do Colony World (substituindo jogar.bat). Depois execute jogar.bat para consultar a main, reaproveitar arquivos idênticos e baixar apenas diferenças do runtime. O launcher preserva Godot, build, artes originais, AppData e a instalação original; mantém duas versões verificadas em .cw-launcher. [Documentação e diagnóstico](tools/launcher/README.md).

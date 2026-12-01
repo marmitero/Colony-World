@@ -12,3 +12,6 @@ __pycache__/
 client/menu_assets/*.png
 
 client/world/assets/*.png
+
+# Launcher-created version cache (never commit).
+.cw-launcher/

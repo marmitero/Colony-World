@@ -3,13 +3,14 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $client = Join-Path $root "client"
 $server = Join-Path $root "server"
-$build = Join-Path $root "build"
+$installRoot = if ($env:CW_INSTALL_ROOT) { $env:CW_INSTALL_ROOT } else { $root }
+$build = Join-Path $installRoot "build"
 $ownProcess = $null
 
 function Find-Godot {
     if ($env:GODOT_EXE -and (Test-Path -LiteralPath $env:GODOT_EXE -PathType Leaf)) { return (Resolve-Path -LiteralPath $env:GODOT_EXE).Path }
     # Explicit local filenames also support renamed executables.
-    foreach ($dir in @((Join-Path $root "tools\godot"), $root)) {
+    foreach ($dir in @((Join-Path $installRoot "tools\godot"), $installRoot, (Join-Path $root "tools\godot"), $root)) {
         foreach ($name in @("GODOT_EXE.exe", "godot.exe", "godot4.exe")) {
             $candidate = Join-Path $dir $name
             if (Test-Path -LiteralPath $candidate -PathType Leaf) { return (Resolve-Path -LiteralPath $candidate).Path }
@@ -19,7 +20,7 @@ function Find-Godot {
         $cmd = Get-Command $name -ErrorAction SilentlyContinue
         if ($cmd) { return $cmd.Source }
     }
-    foreach ($dir in @($root, (Join-Path $root "tools\godot"))) {
+    foreach ($dir in @($installRoot, (Join-Path $installRoot "tools\godot"), $root, (Join-Path $root "tools\godot"))) {
         if (Test-Path $dir) {
             $exe = Get-ChildItem -LiteralPath $dir -Filter "Godot_v4*_win64_console.exe" -File | Select-Object -First 1
             if (-not $exe) { $exe = Get-ChildItem -LiteralPath $dir -Filter "Godot_v4*_win64.exe" -File | Select-Object -First 1 }
