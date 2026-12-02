@@ -48,43 +48,35 @@ func TestArenaCombatBoundaryAndRespawn(t *testing.T) {
 	c.Leave(b.ID)
 	attack(a, b.ID, "basic", ErrCombat)
 	c.State(b)
+	before := c.get(b).hp
+	live := attack(a, b.ID, "basic", nil)
+	if len(live.Peers) != 1 || live.Peers[0].HurtEvent != 1 || c.State(b).Combat.HurtEvent != live.Peers[0].HurtEvent || c.get(b).hp >= before {
+		t.Fatal("damage reaction event missing from attacker or defender snapshot")
+	}
+	now = now.Add(900 * time.Millisecond)
 	c.get(b).hp = 1
 	s := attack(a, b.ID, "cut", nil)
-	if s.Combat.ArenaExitMS != 8000 || s.Combat.BasicCD != 900 || s.Combat.CutCD != 5000 || s.Combat.KillEvent != 0 ||
+	if s.Combat.BasicCD != 900 || s.Combat.CutCD != 5000 || s.Combat.KillEvent != 0 ||
 		len(s.Peers) != 1 || !s.Peers[0].Arena || !s.Peers[0].Dead || s.Peers[0].HP != 0 {
 		t.Fatalf("unexpected PvP result: %+v, peers: %+v", s.Combat, s.Peers)
 	}
 	attack(b, a.ID, "basic", ErrCombat)
-	now = now.Add(time.Second)
-	if s, _ := c.Move(a, Input{DZ: 1}); s.Zone != "arena" || s.Z > edge {
-		t.Fatalf("left while in combat: %+v", s.Position)
+	now = now.Add(100 * time.Millisecond)
+	if s, _ := c.Move(a, Input{DZ: 1}); s.Zone != "safe" || s.Z <= edge {
+		t.Fatalf("could not leave immediately after attacking: %+v", s.Position)
 	}
 	if _, err := c.Respawn(b); err != ErrCombat {
 		t.Fatal("early respawn", err)
 	}
 	now = now.Add(3 * time.Second)
-	if s, err := c.Respawn(b); err != nil || s.Zone != "safe" || s.Combat.Dead || s.Combat.ArenaExitMS != 0 ||
+	if s, err := c.Respawn(b); err != nil || s.Zone != "safe" || s.Combat.Dead ||
 		s.Combat.HP != s.Combat.MaxHP || s.Combat.Energy != s.Combat.MaxEnergy || len(s.Inventory.Items) != 1 {
 		t.Fatalf("unsafe or penalized respawn: %+v, %v", s, err)
 	}
-	saved := c.Checkpoint(NewGather(m))
-	restartedMovement := New()
-	restartedMovement.now = m.now
-	restarted := NewCombat(restartedMovement)
-	restarted.now = m.now
-	if err := restarted.Restore(NewGather(restartedMovement), saved); err != nil {
-		t.Fatal(err)
-	}
-	if s := restarted.State(a); s.Zone != "arena" || s.Combat.ArenaExitMS != 4000 {
-		t.Fatal("arena cooldown lost after restart", s.Position, s.Combat.ArenaExitMS)
-	}
-	now = now.Add(4 * time.Second)
-	if s, _ := c.Move(a, Input{DZ: 1}); s.Zone != "safe" || s.Z <= edge {
-		t.Fatalf("south exit did not open: %+v", s.Position)
-	}
+
 }
 
-func TestArenaPotionModifierAndDesignatedExit(t *testing.T) {
+func TestArenaPotionModifierAndFreeEastExit(t *testing.T) {
 	m := New()
 	c := NewCombat(m)
 	now := time.Now()
@@ -103,7 +95,7 @@ func TestArenaPotionModifierAndDesignatedExit(t *testing.T) {
 		t.Fatal("arena potion modifier", s.Combat.Heal, err)
 	}
 	now = now.Add(time.Second)
-	if s, _ := c.Move(ch, Input{DX: 1}); s.Zone != "arena" {
-		t.Fatal("escaped through east edge", s.Position)
+	if s, _ := c.Move(ch, Input{DX: 1}); s.Zone != "safe" {
+		t.Fatal("east edge should allow exit", s.Position)
 	}
 }

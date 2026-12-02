@@ -187,7 +187,6 @@ func _ready()->void:
 	add_marker("← Bravamar",Vector3(53,2.6,-3),Color("#f4e3a7"),25)
 	add_marker("Setor de fronteira · PvP futuro",Vector3(123,2.8,-3),Color("#e4b883"),25)
 	add_marker("ARENA · PvP livre",Vector3(0,2.8,-1),Color("#ffb697"),34)
-	add_marker("Saída sul · Zona segura",Vector3(0,1.5,5.8),Color("#b7e4a7"),15)
 	add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
 	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
 	var forest_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))

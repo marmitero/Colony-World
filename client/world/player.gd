@@ -132,15 +132,6 @@ func walkable(p:Vector2)->bool:
 		return local_walkable(p-Vector2(o[0],o[1]),rust_geo)
 	return local_walkable(p,geo)
 
-func movement_allowed(from:Vector2,to:Vector2)->bool:
-	if not walkable(to):return false
-	if world.instance_id!="":return true
-	var arena:Dictionary=geo["arena"]
-	var center:=Vector2(arena["center"][0],arena["center"][1])
-	var radius:=float(arena["radius"])
-	if from.distance_to(center)>radius or to.distance_to(center)<=radius:return true
-	return int(world.combat.get("arena_exit_ms",0))<=0 and to.y>center.y and absf(to.x-center.x)<=2.0
-
 func local_walkable(p:Vector2,g:Dictionary)->bool:
 	var r:=float(g["radius"])
 	var b:Array=g["bounds"]
@@ -208,9 +199,9 @@ func _physics_process(delta:float)->void:
 	var step:=desired*speed*(accepted_ms/1000.0)
 	var p:=Vector2(position.x,position.z)
 	var next:=p+step
-	if not movement_allowed(p,next):
-		if movement_allowed(p,Vector2(next.x,p.y)):next.y=p.y
-		elif movement_allowed(p,Vector2(p.x,next.y)):next.x=p.x
+	if not walkable(next):
+		if walkable(Vector2(next.x,p.y)):next.y=p.y
+		elif walkable(Vector2(p.x,next.y)):next.x=p.x
 		else:next=p
 	var valid_step:=next-p
 	velocity=Vector3(valid_step.x,0,valid_step.y)/maxf(delta,.001)
@@ -231,7 +222,7 @@ func _physics_process(delta:float)->void:
 		play_work()
 	elif dead:
 		hide_tools()
-		if action_clip!="Death":play_action("Death",300000)
+		if action_clip!="Death":play_action("Death",0)
 	elif Time.get_ticks_msec()>=action_until:
 		hide_tools()
 		hide_weapons()
@@ -249,7 +240,7 @@ func _physics_process(delta:float)->void:
 		action(path,body)
 		return
 	var active:bool=desired!=Vector2.ZERO or auto_target!="" or world.gathering.get("active","")!="" or world.refining.get("active","")!=""
-	var interval:=100 if active else 220
+	var interval:=100 if active or zone=="arena" else 160 if not world.peer_nodes.is_empty() else 220
 	if not busy and (now-last_send_at>=interval or pending_ms>=MAX_PENDING_MS-.1):
 		send()
 
@@ -279,10 +270,10 @@ func replay_pending(start:Vector2)->Vector2:
 		var part:=amount/float(steps)
 		for i in range(steps):
 			var next:=p+part
-			if movement_allowed(p,next):p=next
+			if walkable(next):p=next
 			else:
-				if movement_allowed(p,Vector2(next.x,p.y)):p.x=next.x
-				if movement_allowed(p,Vector2(p.x,next.y)):p.y=next.y
+				if walkable(Vector2(next.x,p.y)):p.x=next.x
+				if walkable(Vector2(p.x,next.y)):p.y=next.y
 	return p
 
 func send()->void:
@@ -459,18 +450,14 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 func play_action(clip:String,duration:int)->void:
 	action_clip=clip
 	action_until=Time.get_ticks_msec()+duration
-	for a in visual.find_children("*","AnimationPlayer",true,false):
-		var ap:=a as AnimationPlayer
-		if ap.has_animation(clip):
-			ap.get_animation(clip).loop_mode=Animation.LOOP_NONE
-			ap.play(clip,.05)
+	AvatarVisual.play_once(visual,clip)
 
 func apply_combat(data:Dictionary)->void:
 	var was_dead:=dead
 	dead=data.get("dead",false)
 	if dead:cancel_auto_attack()
 	if dead and not was_dead:
-		play_action("Death",300000)
+		play_action("Death",0)
 		hide_weapons()
 	elif was_dead and not dead:
 		action_clip=""
@@ -486,7 +473,7 @@ func apply_combat(data:Dictionary)->void:
 			var m:Dictionary=targets[world.selected_mob]
 			var d:=Vector2(m["x"],m["z"])-authority
 			if d.length()>.1:visual.rotation.y=atan2(d.x,d.y)
-	elif not dead and int(data.get("hurt_event",0))!=hurt_event and Time.get_ticks_msec()>=action_until:
+	if not dead and int(data.get("hurt_event",0))!=hurt_event:
 		play_action("RecieveHit",350)
 	hurt_event=data.get("hurt_event",0)
 

@@ -500,8 +500,7 @@ func update_status()->void:
 		show_region_banner()
 	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id!="bravamar" else "Zona segura"
 	if village.player.zone=="arena":
-		var remaining:=int(village.combat.get("arena_exit_ms",0))
-		zone_label.text="Arena PvP · saída em %ds" % ceili(remaining/1000.0) if remaining>0 else "Arena PvP · saída sul"
+		zone_label.text="Arena PvP"
 	zone_label.add_theme_color_override("font_color",Color("#ffb294") if village.player.zone=="arena" else Color("#a8d89b"))
 	update_combat()
 	status.text="Reconectando…" if not village.player.online else "Resposta lenta…" if village.player.slow_connection else ""

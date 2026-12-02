@@ -107,7 +107,7 @@ Ação em tempo real, alcance e colisão server-side, esquiva com janela breve, 
 | amarela | PvP livre fora de refúgios; aviso de entrada, não por ataque | desgaste + perda de até 10% dos recursos carregados não protegidos |
 | vermelha | PvP livre, rotas alternativas e aviso de fronteira | até 25% dos recursos carregados não protegidos, desgaste; equipamentos nunca caem |
 
-A arena tem borda visível, espaço de entrada com linha de visão, sem invulnerabilidade explorável; volta à cidade após 8s sem combate em saída delimitada. Penalidade por atacar personagens muito inferiores em zonas abertas: redução de recompensa e reputação de agressor, guardas nos refúgios; nenhuma recompensa por matar repetidamente a mesma conta. Componentes indispensáveis possuem rota verde mais lenta ou alternativa por mercado; não se obriga PvP para atividade civil. Relatórios e moderação, bloqueio/mute, nomes adequados e ferramentas anti-bot.
+A arena tem borda visível, espaço de entrada com linha de visão, sem invulnerabilidade explorável; passagem livre para a cidade em qualquer ponto da borda, inclusive durante o combate. Penalidade por atacar personagens muito inferiores em zonas abertas: redução de recompensa e reputação de agressor, guardas nos refúgios; nenhuma recompensa por matar repetidamente a mesma conta. Componentes indispensáveis possuem rota verde mais lenta ou alternativa por mercado; não se obriga PvP para atividade civil. Relatórios e moderação, bloqueio/mute, nomes adequados e ferramentas anti-bot.
 
 ## 6. Coleta, residência, contratos e veículos
 

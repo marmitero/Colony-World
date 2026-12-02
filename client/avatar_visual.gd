@@ -58,3 +58,12 @@ static func play(n:Node3D,clip:String,blend:float=.15)->void:
 		if ap.has_animation(clip):
 			if ap.get_animation(clip).loop_mode!=Animation.LOOP_LINEAR:ap.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
 			if ap.current_animation!=clip:ap.play(clip,blend)
+
+static func play_once(n:Node3D,clip:String,blend:float=.05)->void:
+	if not n.has_meta("cw_animations"):n.set_meta("cw_animations",n.find_children("*","AnimationPlayer",true,false))
+	for o in n.get_meta("cw_animations"):
+		var ap:=o as AnimationPlayer
+		if ap.has_animation(clip):
+			ap.get_animation(clip).loop_mode=Animation.LOOP_NONE
+			if ap.current_animation==clip:ap.stop(true)
+			ap.play(clip,blend)

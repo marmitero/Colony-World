@@ -24,6 +24,7 @@ type Peer struct {
 	Arena       bool            `json:"arena,omitempty"`
 	HP          int             `json:"hp,omitempty"`
 	MaxHP       int             `json:"max_hp,omitempty"`
+	HurtEvent   int             `json:"hurt_event"`
 	AttackEvent int             `json:"attack_event"`
 }
 type participant struct {
@@ -74,7 +75,7 @@ func (c *Combat) peers(id string, p Position) []Peer {
 			continue
 		}
 		e := c.players[other]
-		peer := Peer{CharacterID: other, Name: q.ch.Name, Appearance: q.ch.Appearance, Level: q.ch.Level, X: q.pos.X, Z: q.pos.Z, Heading: q.heading, Motion: q.motion, Dead: e.hp <= 0, AttackEvent: e.attackEvent}
+		peer := Peer{CharacterID: other, Name: q.ch.Name, Appearance: q.ch.Appearance, Level: q.ch.Level, X: q.pos.X, Z: q.pos.Z, Heading: q.heading, Motion: q.motion, Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent}
 		if c.movement.inArena(p) && c.movement.inArena(q.pos) {
 			peer.Arena, peer.HP, peer.MaxHP = true, int(math.Ceil(e.hp)), e.maxHP
 		}

@@ -13,7 +13,7 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 | P1.6 ✅ aprovada | Preparador ampliado: seis receitas T1/T2, refeições, bebidas, poções, efeitos e integração agrícola |
 | P1.7 ✅ finalizada e aprovada (01/12/2026) | Mercado Oren: ordens independentes, execução preço-tempo, custódia, taxas e XP Mercador; refinamentos P1.7.1–P1.7.6, HUD, atalhos, tipografia, conexão e menu Esc |
 | P1.8 ⏳ entregue para aceite | Encomendas verificáveis entre jogadores, pagamento reservado, prazo, aceitação, entrega atômica, cancelamento, abandono e custódia; trabalho NPC avançado P2 |
-| P1.9 ⏳ implementada para aceite | Arena PvP livre em Bravamar, proteção bilateral na borda, saída sul após 8 s, cura e renascimento seguro sem perdas. [Entrega](P1.9.md) |
+| P1.9 ⏳ implementada para aceite | Arena PvP livre em Bravamar, proteção bilateral na borda, entrada e saída livres, cura e renascimento seguro sem perdas. [Entrega](P1.9.md) |
 | P1.10 | Prado das Cercas Z2, recursos e criaturas, mundo contínuo |
 | P1.11 | Forjaponte C2, NPCs, missões e estações comerciais |
 | P1.12 | Tutorial econômico integrado, receitas T1/T2 faltantes, consumo recorrente e especialização |

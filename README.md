@@ -194,7 +194,7 @@ Fale com Oren (E) e abra Contratos. Publique encomendas com item, quantidade, re
 
 ## P1.9 — Arena PvP central
 
-Entre no círculo central de Bravamar, selecione outro jogador com Tab ou clique e use o ataque básico ou o Corte. O PvP vale apenas entre jogadores dentro da arena. A saída sul libera após oito segundos sem combate. Ao cair, renasça na vila com vida e energia completas, sem perdas. [Regras e validação](docs/p1/P1.9.md). Entregue para aprovação.
+Entre no círculo central de Bravamar, selecione outro jogador com Tab ou clique e use o ataque básico ou o Corte. O PvP vale apenas entre jogadores dentro da arena. A borda pode ser cruzada em qualquer direção durante o combate. Ao cair, renasça na vila com vida e energia completas, sem perdas. [Regras e validação](docs/p1/P1.9.md). Entregue para aprovação.
 
 ## Launcher automático e visual V3.2
 Baixe o [instalador V3.2](tools/launcher/Instalar-Launcher-V3.bat) e execute na pasta já extraída do Colony World. Abra `launcher.bat` para usar o portal gráfico de Bravamar; `jogar.bat` permanece como alternativa de terminal. O atualizador preserva Godot, build, artes originais, AppData e a instalação original; mantém duas versões em .cw-launcher. [Documentação e diagnóstico](tools/launcher/README.md). A V3.2 prepara o Godot e o servidor antes de habilitar **JOGAR**. A V3.1 foi aprovada no Windows em 01/12/2026. A abertura rápida da V3.2 aguarda aceite.

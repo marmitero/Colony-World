@@ -8,7 +8,13 @@ var heading:=0.0
 var motion:="idle"
 var dead:=false
 var attack_event:=0
-var attack_until:=0
+var action_until:=0
+var hurt_event:=0
+var segment_start:=Vector3.ZERO
+var segment_elapsed:=0.0
+var segment_duration:=.16
+var last_position_at:=0
+var initialized:=false
 var appearance:Dictionary={}
 func setup(data:Dictionary)->void:
 	appearance=data.get("appearance",{})
@@ -23,33 +29,66 @@ func setup(data:Dictionary)->void:
 	marker.position.y=2.15
 	add_child(marker)
 	attack_event=int(data.get("attack_event",0))
+	hurt_event=int(data.get("hurt_event",0))
 	apply(data)
 	position=destination
+	segment_start=destination
+	initialized=true
 	visual.rotation.y=heading
 func apply(data:Dictionary)->void:
-	destination=Vector3(data["x"],0,data["z"])
+	var next:=Vector3(data["x"],0,data["z"])
+	var now:=Time.get_ticks_msec()
+	if not initialized or next.distance_to(destination)>4.0:
+		position=next
+		destination=next
+		segment_start=next
+		segment_elapsed=segment_duration
+		last_position_at=now
+	elif next.distance_squared_to(destination)>.000001:
+		segment_start=position
+		destination=next
+		segment_elapsed=0.0
+		segment_duration=clampf(float(now-last_position_at)/1000.0,.10,.30)
+		last_position_at=now
 	heading=float(data.get("heading",0))
 	motion=data.get("motion","idle")
+	var was_dead:=dead
 	dead=bool(data.get("dead",false))
 	if appearance!=data.get("appearance",{}):
 		appearance=data.get("appearance",{})
 		AvatarVisual.apply(visual,appearance)
 	marker.text="%s  •  Nv. %d"%[data.get("name","Viajante"),int(data.get("level",1))]
 	marker.modulate=Color("#ffb294") if data.get("arena",false) and not dead else Color("#9cddf4")
-	var event:=int(data.get("attack_event",0))
-	if event>attack_event:
-		attack_until=Time.get_ticks_msec()+650
-	attack_event=event
+	var attack:=int(data.get("attack_event",0))
+	var hurt:=int(data.get("hurt_event",0))
+	if dead:
+		if not was_dead:
+			position=destination
+			segment_start=destination
+			AvatarVisual.play_once(visual,"Death")
+	elif hurt!=hurt_event:
+		AvatarVisual.play_once(visual,"RecieveHit")
+		action_until=now+350
+	elif attack!=attack_event:
+		AvatarVisual.play_once(visual,"Attack" if attack%2 else "Attack2")
+		action_until=now+650
+	elif was_dead:
+		action_until=0
+		AvatarVisual.play(visual,"Idle")
+	attack_event=attack
+	hurt_event=hurt
 func set_labels(enabled:bool)->void:
 	if is_instance_valid(marker):marker.visible=enabled
 func _process(delta:float)->void:
 	if not is_instance_valid(visual):return
-	if position.distance_to(destination)>4:position=destination
-	else:position=position.lerp(destination,minf(delta*12,1))
+	var moving:=false
+	if not dead and segment_elapsed<segment_duration:
+		segment_elapsed=minf(segment_elapsed+delta,segment_duration)
+		position=segment_start.lerp(destination,segment_elapsed/segment_duration)
+		moving=position.distance_squared_to(destination)>.000001
 	visual.rotation.y=lerp_angle(visual.rotation.y,heading,minf(delta*15,1))
+	if dead or Time.get_ticks_msec()<action_until:return
 	var clip:="Idle"
-	if dead:clip="Death"
-	elif Time.get_ticks_msec()<attack_until:clip="Attack" if attack_event%2 else "Attack2"
-	elif motion=="run":clip="Run"
-	elif motion=="walk":clip="Walk"
+	if motion=="run":clip="Run"
+	elif motion=="walk" or moving:clip="Walk"
 	AvatarVisual.play(visual,clip)

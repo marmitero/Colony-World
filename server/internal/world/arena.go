@@ -7,18 +7,12 @@ import (
 	"time"
 )
 
-const arenaExitDelay = 8 * time.Second
-
 func (s *Service) arenaContains(x, z float64) bool {
 	return distance(x, z, s.geom.Arena.Center[0], s.geom.Arena.Center[1]) <= s.geom.Arena.Radius
 }
 
 func (s *Service) inArena(p Position) bool {
 	return p.Map == "bravamar" && p.Instance == "" && s.arenaContains(p.X, p.Z)
-}
-
-func arenaExitRemaining(e *encounter, now time.Time) time.Duration {
-	return max(0, e.arenaFight.Add(arenaExitDelay).Sub(now))
 }
 
 func (c *Combat) recordAttack(id string, e *encounter, kind string, now time.Time, dx, dz float64) {
@@ -53,11 +47,9 @@ func (c *Combat) attackPlayer(ch auth.Character, pos Position, e *encounter, tar
 	other.hurtEvent++
 	other.damage = hit
 	other.lastFight = now
-	other.arenaFight = now
 	if other.hp == 0 {
 		other.deadAt = now
 	}
-	e.arenaFight = now
 	c.recordAttack(ch.ID, e, kind, now, p.X-pos.X, p.Z-pos.Z)
 	return c.view(ch, pos, e), nil
 }
