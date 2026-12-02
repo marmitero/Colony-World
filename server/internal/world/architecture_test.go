@@ -64,3 +64,49 @@ func TestArchitectureRestoresLegacyPositionAtExpandedWall(t *testing.T) {
 		t.Fatal("legacy position or combat state lost", p)
 	}
 }
+
+func TestTownServicesReachableFromSpawn(t *testing.T) {
+	s := New()
+	start := s.State("walker")
+	const step = .4
+	type cell struct{ x, z int }
+	queue := []cell{{}}
+	seen := map[cell]bool{{}: true}
+	reached := map[string]bool{}
+	for i := 0; i < len(queue) && len(reached) < len(npcCatalog); i++ {
+		p := queue[i]
+		x, z := start.X+float64(p.x)*step, start.Z+float64(p.z)*step
+		for id, npc := range npcCatalog {
+			if distance(x, z, npc.X, npc.Z) < InteractionDistance-.2 {
+				reached[id] = true
+			}
+		}
+		for _, direction := range []cell{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			next := cell{p.x + direction.x, p.z + direction.z}
+			if seen[next] {
+				continue
+			}
+			seen[next] = true
+			nx, nz := start.X+float64(next.x)*step, start.Z+float64(next.z)*step
+			if s.Region(nx, nz) == "bravamar" && s.Walkable(nx, nz) && s.Walkable((x+nx)/2, (z+nz)/2) {
+				queue = append(queue, next)
+			}
+		}
+	}
+	for id := range npcCatalog {
+		if !reached[id] {
+			t.Errorf("NPC %s disconnected from Bravamar spawn", id)
+		}
+	}
+}
+
+func TestOpenStructuresLeaveClearPassages(t *testing.T) {
+	s := New()
+	// The gazebo interior and the mine arch opening must be walkable at ground level.
+	if !s.Walkable(0, -18.6) {
+		t.Error("gazebo center blocked")
+	}
+	if !s.Walkable(s.regions.RustOffset[0]-3, s.regions.RustOffset[1]-34) {
+		t.Error("mine arch center blocked")
+	}
+}

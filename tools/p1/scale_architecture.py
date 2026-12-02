@@ -18,6 +18,7 @@ DOOR_WIDTHS = {"house":.61,"house2":.60,"house3":.81,"house4":1.90,"mill":.63,
                "inn":.86,"stable":.78,"tower":.65,"smith":.68,"sawmill":.62}
 OPEN = {"gazebo":1.18,"market":1.10,"market2":1.10,"arch":1.15,"well":1.12,"fence":1.0}
 MAPS = {"bravamar":"collision","forest":"forest_collision","rust":"rust_collision","prado":"prado_collision"}
+PROFILES=json.loads(Path(__file__).with_name("architecture_footprints.json").read_text())
 BASE = "4e5facdfbd50167ea96f3985205dbeb10d24aeeb"
 
 def original(path):
@@ -44,7 +45,7 @@ def overlaps(a,b,margin):
 
 def candidates(x,z):
     yield x,z
-    for step in range(1,113):
+    for step in range(1,131):
         for i in range(32):
             a=i*math.tau/32
             yield round(x+step*.5*math.cos(a),3),round(z+step*.5*math.sin(a),3)
@@ -76,7 +77,7 @@ for region, filename in MAPS.items():
     if region=="bravamar":
         # Extend northern blocks while keeping the arena, coast and east/west seams.
         def north(z):
-            return round(-8+(z+8)*1.85,4) if z < -8 else z
+            return round(-8+(z+8)*2.12,4) if z < -8 else z
         geometry["bounds"][2]=north(geometry["bounds"][2])
         for mesh in layout["meshes"]:
             for vertex in mesh["vertices"]:
@@ -94,7 +95,7 @@ for region, filename in MAPS.items():
             continue
         scale=round(scale,4)
         structures.append((p,box_for(p,boxes),scale))
-    moving={id(b) for p,b,s in structures if b and p["asset"] in DOORS}
+    moving={id(b) for p,b,s in structures if b and (p["asset"] in DOORS or p["asset"] in ("market","market2"))}
     flexible=[(p,b) for p in layout["placements"]
               if region=="bravamar" and p["asset"] in ("tree","rock","crate","barrel","cart","bench","bonfire","cauldron")
               and (b:=box_for(p,boxes)) is not None]
@@ -105,8 +106,11 @@ for region, filename in MAPS.items():
         blocked += [dict(x=0,z=-3,hx=47.5,hz=1.1,rot=0),
                     dict(x=0,z=8,hx=1.4,hz=7,rot=0),
                     dict(x=0,z=-1,hx=6,hz=6,rot=0)]
+    roof_at={(p["x"],p["z"]):p for p in layout["placements"] if p["kind"]=="roof"}
+    footprint_instances=[]
+    stall_origins={(-23,7):(-22,6),(-25,9):(-27,7),(-20,10):(-17,8),(-23,13):(-22,12),(18,8):(18,8)}
     building_deltas={}
-    for p,b,scale in sorted(structures,key=lambda row: (0 if row[0].get("service") in ("port","portshop","stable") else 1, -(row[1]["hx"]*row[1]["hz"]*row[2]**2) if row[1] else 0)):
+    for p,b,scale in sorted(structures,key=lambda row: (0 if row[0]["asset"] in ("market","market2") else 1 if row[0].get("service") in ("port","portshop","stable") else 2, -(row[1]["hx"]*row[1]["hz"]*row[2]**2) if row[1] else 0)):
         factor=scale/p["scale"]
         old=(p["x"],p["z"])
         p["scale"]=scale
@@ -114,21 +118,41 @@ for region, filename in MAPS.items():
             for key in ("hx","hz","height"):
                 b[key]=round(b[key]*factor,4)
         if b and id(b) in moving:
-            for x,z in candidates(*old):
+            preferred=stall_origins.get(old,old) if p["asset"] in ("market","market2") else old
+            for x,z in candidates(*preferred):
                 b.update(x=x,z=z)
-                if fits(b,geometry,region) and all(not overlaps(b,o,.78) for o in blocked):
+                if fits(b,geometry,region) and all(not overlaps(b,o,2.0 if id(o) in moving else 1.05) for o in blocked):
                     p.update(x=x,z=z)
                     blocked.append(b)
                     break
             else:
                 raise ValueError(f"No room for {region} {p.get('service',p['asset'])}")
+        if p["asset"] in PROFILES:
+            footprint_instances.append((p,b))
         if p.get("service"):
             building_deltas[p["service"]]=(p["x"]-old[0],p["z"]-old[1])
-        for roof in layout["placements"]:
-            if roof["kind"]=="roof" and (roof["x"],roof["z"])==old:
-                roof.update(x=p["x"],z=p["z"])
-                roof["scale_xyz"]=[round(v*factor,4) for v in roof["scale_xyz"]]
-                roof["y"]=round(roof["y"]*factor,4)
+        if roof:=roof_at.get(old):
+            roof.update(x=p["x"],z=p["z"],rotation=p["rotation"])
+            # Seat the eaves on the building shell, using measured model dimensions.
+            if p["asset"]=="house4":
+                roof["scale_xyz"]=[round(v*scale,4) for v in (1.85,.90,1.83)]
+                roof["y"]=round(5.10*scale,4)
+            else:
+                roof["scale_xyz"]=[round(v*scale,4) for v in (1.36,.78,1.12)]
+                roof["y"]=round(5.18*scale,4)
+            # Gables are independent terrain meshes in the original layout.
+            # Rebuild their world vertices in the same frame as the moved roof.
+            half_width,half_depth,eave,ridge=(3.91,4.58,5.08,7.68) if p["asset"]=="house4" else (2.06,2.23,5.15,6.99)
+            ux,uz=axes(dict(rot=p["rotation"]))
+            prefix=f"gable_{p['service']}_"
+            for mesh in layout["meshes"]:
+                if not mesh["id"].startswith(prefix):
+                    continue
+                depth=half_depth if mesh["id"].endswith("_front") else -half_depth
+                mesh["vertices"]=[[round(p["x"]+scale*(x*ux[0]+depth*uz[0]),4),
+                                   round(scale*y,4),
+                                   round(p["z"]+scale*(x*ux[1]+depth*uz[1]),4)]
+                                  for x,y in ((-half_width,eave),(half_width,eave),(0,ridge))]
     for p,b in flexible:
         if not any(overlaps(b,o,.2) for o in blocked if id(o) in moving):
             continue
@@ -160,7 +184,30 @@ for region, filename in MAPS.items():
         npc_text=json.dumps(npcs,indent=2,ensure_ascii=False)+"\n"
         for folder in (CLIENT,SERVER):
             (folder/"npcs.json").write_text(npc_text)
-    layout["architecture_scale"]=2
+    # Use packing envelopes above, then replace them with player-height physical footprints.
+    replaced={id(b) for _,b in footprint_instances if b}
+    boxes=[b for b in boxes if id(b) not in replaced]
+    for p,b in footprint_instances:
+        asset,scale=p["asset"],p["scale"]
+        key=b["id"] if b else p["id"]
+        ux,uz=axes(dict(rot=p["rotation"]))
+        for i,(x,z,hx,hz) in enumerate(PROFILES[asset]):
+            boxes.append(dict(id=key if i==0 else f"{key}_ground_{i}",
+                              x=round(p["x"]+scale*(x*ux[0]+z*uz[0]),4),
+                              z=round(p["z"]+scale*(x*ux[1]+z*uz[1]),4),
+                              hx=round(hx*scale,4),hz=round(hz*scale,4),
+                              height=2.05,rot=p["rotation"]))
+    # Align neighboring surfaces to the actual region seams, eliminating coplanar overlap.
+    for mesh in layout["meshes"]:
+        for v in mesh["vertices"]:
+            if region=="bravamar" and mesh["id"] in ("terrain","shore","west_road","east_road"):
+                v[0]=max(-47.5,min(47.5,v[0]))
+            elif region=="forest" and mesh["id"] in ("forest_floor","trail_0") and v[0]>=46.5:
+                v[0]=47.5
+            elif region=="rust" and mesh["id"] in ("rust_floor","rust_trail_0") and v[0]<=-46.5:
+                v[0]=-47.5
+    geometry["boxes"]=boxes
+    layout["architecture_scale"]=3
     save(layout_path,layout)
     for folder in (CLIENT,SERVER):
         save(folder/(filename+".json"),geometry)
