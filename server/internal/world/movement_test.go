@@ -70,8 +70,19 @@ func TestSolidCollisionStopsMovement(t *testing.T) {
 	s := New()
 	now := time.Now()
 	s.now = func() time.Time { return now }
-	// Approach the guild hall from its southern side; its footprint is centered at (0,-23).
-	start := entry{Position: Position{X: 0, Z: -16, Zone: "safe", CharacterID: "fixture"}, last: now}
+	// Approach the current guild hall footprint from the south.
+	var hall Box
+	for _, b := range s.geom.Boxes {
+		if b.ID == "guild" {
+			hall = b
+			break
+		}
+	}
+	if hall.ID == "" {
+		t.Fatal("guild footprint missing")
+	}
+	edge := hall.Z + hall.HZ
+	start := entry{Position: Position{X: hall.X, Z: edge + 1.15, Zone: "safe", CharacterID: "fixture"}, last: now}
 	if !s.geom.Walkable(start.X, start.Z) {
 		t.Fatal("fixture blocked")
 	}
@@ -85,7 +96,7 @@ func TestSolidCollisionStopsMovement(t *testing.T) {
 			t.Fatal(p, e)
 		}
 	}
-	if p.Z < -18 || p.Z >= -16 {
+	if p.Z < edge+s.geom.Radius-.001 || p.Z >= start.Z {
 		t.Fatal("guild collision failed", p)
 	}
 }

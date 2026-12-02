@@ -25,6 +25,18 @@ func TestArchitectureKeepsNPCApproachesWalkable(t *testing.T) {
 	}
 }
 
+func TestRegistrarShortcutFollowsNewLocation(t *testing.T) {
+	s := New()
+	npc, ok := NPCByID("sela")
+	if !ok {
+		t.Fatal("registrar missing")
+	}
+	pos := s.MoveToResidenceRegistrar("fixture")
+	if !s.Walkable(pos.X, pos.Z) || !s.NearNPC("fixture", npc) {
+		t.Fatal("invalid registrar approach", pos)
+	}
+}
+
 func TestArchitectureRestoresLegacyPositionAtExpandedWall(t *testing.T) {
 	m := New()
 	c := NewCombat(m)

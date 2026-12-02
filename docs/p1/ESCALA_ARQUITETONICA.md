@@ -1,13 +1,13 @@
 # Escala arquitetônica
 
-A referência de escala é o avatar nominal de 1,75 m. A meta para as portas decorativas menores é cerca de 2,10 m de altura e 0,90 m de largura. As medidas das aberturas são estimativas obtidas com vistas ortográficas dos modelos normalizados. A entrada da guilda já é mais alta e mantém a proporção de entrada principal.
+A referência é o avatar nominal de 1,75 m. A revisão aplica o mesmo fator aos três eixos de cada edifício público, preservando as proporções originais da fachada, incluindo a porta. Para as portas menores, a meta visual continua sendo aproximadamente 2,10 m de altura e 0,90 m de largura, com estimativas obtidas em vistas ortográficas dos modelos. Coberturas separadas conservam suas proporções de montagem.
 
-A revisão alcança as edificações públicas de Bravamar, o moinho do Bosque, as construções do Prado e o arco da Mina Ferrugem. Coberturas separadas acompanham seus edifícios. Pavilhões, bancas, cercas e poços usam fatores próprios. Objetos de decoração e recursos conservam suas funções e escalas.
+Bravamar ganhou espaço ao norte para acomodar os volumes proporcionais. Algumas construções, decorações e NPCs foram reposicionados. As saídas leste e oeste, a arena e a linha de costa mantêm suas referências. O moinho do Bosque, a mina e as construções do Prado usam a mesma regra de escala uniforme. Colisões públicas e dados dos NPCs estão sincronizados entre cliente e servidor.
 
-As colisões públicas foram recalculadas no cliente e no servidor. NPCs junto às fachadas foram reposicionados quando necessário. Nas residências, casas de madeira e reforçadas e pavilhões ganham altura. A área de ocupação da receita permanece a mesma, incluindo as construções existentes. A geometria externa serve como referência para interiores futuros. As portas ainda são decorativas e o volume do edifício continua sólido.
+Casas e pavilhões em lotes particulares também usam escala uniforme dentro da área da receita, inclusive quando já construídos. Em lotes existentes, o espaço disponível pode deixar a porta menor que a meta das edificações públicas. As portas são decorativas e o volume continua sólido nesta fase.
 
-Quando um personagem de um checkpoint anterior foi salvo numa posição que passou a colidir com a nova fachada, o servidor procura chão livre próximo na mesma região. O estado de combate continua salvo.
+Ao restaurar um checkpoint salvo antes da reorganização, o servidor procura chão livre perto da posição antiga se a posição passou a colidir com uma estrutura. A busca permanece na mesma região e conserva o estado de combate.
 
 ## Validação
 
-A suíte Go verificou os acessos aos NPCs, a restauração de posição em fachada ampliada e a travessia de Bravamar até o Prado. No Godot 4.7.2, a cena principal foi carregada em modo headless, com verificação da altura calculada de ambas as portas residenciais e dos seus volumes de colisão. A conferência visual em jogo fica para aceite.
+A suíte Go passou incluindo travessia ao Prado, colisão junto à guilda, acesso aos NPCs, atalho de Sela e recuperação de posições antigas. O Godot 4.7.2 carregou a cena em modo headless e validou a escala uniforme e os volumes preservados das residências. A conferência visual no Windows fica para aceite.

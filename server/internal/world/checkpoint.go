@@ -35,7 +35,7 @@ type checkpoint struct {
 
 // Only durable facts are saved. Presence, aggro, leases, transient events and patrol goals are rebuilt.
 func (c *Combat) Checkpoint(g *Gather) []byte {
-	d := checkpoint{Version: 1, ArchitectureRevision: 1, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
+	d := checkpoint{Version: 1, ArchitectureRevision: 2, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
 	for id, e := range c.players {
 		d.Players[id] = savedPlayer{c.movement.DurablePosition(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill}
 	}
@@ -72,7 +72,7 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 			return errors.New("invalid saved coordinates")
 		}
 		if !c.movement.Walkable(p.Position.X, p.Position.Z) {
-			if d.ArchitectureRevision != 0 || !c.movement.relocateAfterResize(&p.Position) {
+			if d.ArchitectureRevision >= 2 || !c.movement.relocateAfterResize(&p.Position) {
 				return errors.New("invalid saved player position")
 			}
 		}

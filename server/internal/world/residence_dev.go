@@ -5,8 +5,11 @@ package world
 func (s *Service) MoveToResidenceRegistrar(id string) Position {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	p := Position{Map: "bravamar", Zone: "safe", CharacterID: id, X: 13, Z: -13.5}
+	registrar, _ := NPCByID("sela")
+	p := Position{Map: "bravamar", Zone: "safe", CharacterID: id, X: registrar.X, Z: registrar.Z}
+	if !s.relocateAfterResize(&p) {
+		p = s.initial(id).Position
+	}
 	s.states[id] = entry{Position: p, last: s.now()}
 	return p
 }
-

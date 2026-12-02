@@ -22,7 +22,6 @@ var building_preview:Node3D
 var building_selection:Node3D
 var selected_building_id:=0
 var buildings:Array=[]
-var architecture:Dictionary
 var building_catalog:Dictionary={}
 var forest_offset:Vector2
 var rust_offset:Vector2
@@ -242,7 +241,6 @@ func _ready()->void:
 	add_child(public_root)
 	for node in public_children:
 		node.reparent(public_root)
-	architecture=JSON.parse_string(FileAccess.get_file_as_string("res://world/architecture.json"))
 	for recipe in JSON.parse_string(FileAccess.get_file_as_string("res://world/buildings.json")):
 		building_catalog[recipe["id"]]=recipe
 	show_instance(state.get("instance",""))
@@ -910,16 +908,8 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 		first=false
 	if not first:
 		var ratio:=minf(float(r["width"])/maxf(.01,bounds.size.x),float(r["depth"])/maxf(.01,bounds.size.z))*.9
-		var dimensions:=Vector3.ONE*ratio
-		var door_heights:Dictionary=architecture.get("door_heights",{})
-		if door_heights.has(r["asset"]):
-			dimensions.x=float(r["width"])*.96/maxf(.01,bounds.size.x)
-			dimensions.z=float(r["depth"])*.96/maxf(.01,bounds.size.z)
-			dimensions.y=maxf(ratio,float(architecture["door_target"])/float(door_heights[r["asset"]]))
-		elif r["asset"]=="gazebo":
-			dimensions.y=maxf(ratio,1.28)
-		model.scale=dimensions
-		model.position=Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*dimensions
+		model.scale=Vector3.ONE*ratio
+		model.position=Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*ratio
 	wrapper.set_meta("pick_height",maxf(1,bounds.size.y*model.scale.y))
 	if ghost:
 		var mat:=StandardMaterial3D.new()
