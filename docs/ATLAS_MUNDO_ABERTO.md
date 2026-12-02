@@ -1,0 +1,102 @@
+# Atlas do mundo aberto — Colony World
+
+**Status** · proposta de planejamento de 02/12/2026, baseada no mapa enviado pelo usuário. Nomes, faixas de nível e conteúdo de áreas sem rótulo são propostas. O desenho indica vizinhança e ramificações, com escala física a definir no protótipo. O atlas atualiza a proposta de geografia do GDD quando aprovado.
+
+## Leitura do mapa
+
+| Cor | Regra planejada |
+|---|---|
+| Verde | Cidade segura, com serviços, missões e retorno local. A arena delimitada de Bravamar mantém sua regra própria. |
+| Azul | Zona de caça e coleta sem PvP. Criaturas hostis continuam possíveis. |
+| Vermelho | Zona de caça e coleta com PvP ativo. A borda precisa ser reconhecível no terreno e no HUD. |
+
+O Porto de Bravamar é um distrito da cidade central. A segunda caixa verde escrita **Bravamar**, no sudeste, fica registrada como **C4 — Cidade Sudeste**, com nome provisório **Vigília Alta**. Confirmar se o rótulo repetido é um nome definitivo, outra cidade ou um distrito. A caixa verde do sudoeste fica como **C3 — Cidade Sudoeste**, nome provisório **Porto Junco**. A cidade da ilha fica como **C5 — Cidade da Ilha**, com nome provisório **Farol da Vigília**. Assim, o desenho tem cinco núcleos urbanos, incluindo Bravamar e Forjaponte, mais o distrito portuário.
+
+Contagem de trabalho da imagem: **5 cidades, 12 zonas azuis e 20 vermelhas**, incluindo 9 vermelhas no arquipélago. Contato de canto entre blocos é tratado como intenção de proximidade. As rotas abaixo propõem como ligar esses blocos no terreno. Novos atalhos precisam preservar a progressão e o acesso marítimo.
+
+### Rotas continentais
+
+```mermaid
+flowchart TD
+    C1["Bravamar"] --- B01["Bosque do Orvalho"]
+    B01 --- B02["Prado das Cercas"]
+    B02 --- B03["Corredor do Prado"]
+    B03 --- B04["Baixio da Ferraria"]
+    B04 --- C2["Forjaponte"]
+    C2 --- B05["Encosta das Brasas"]
+```
+
+- **Noroeste.** A Encosta leva à Muralha Rubra. O Baixio dá acesso a Bosque da Cinza e Pedreira Contestada, por duas estradas laterais marcadas. A rota civil de Bravamar até Forjaponte é inteiramente segura contra PvP.
+- **Sudoeste.** Bosque do Orvalho → Várzea dos Salgueiros → Charco das Lanternas → C3 → Costa das Marés → Brejo da Bandeira → Restinga Partida.
+- **Leste.** Bravamar → Recanto do Cobre → Desfiladeiro Ferrugem → Mata do Sal → C4 → Passagem dos Cedros. O Desfiladeiro também abre a rota Planalto Rubro → Serra Sangrenta → Dunas de Vidro → Fenda Leste. A Passagem dos Cedros leva a Bosque Obsidiano → Fenda do Ouro.
+- **Mar.** Porto de Bravamar → corredor de navegação em mar aberto → cais da Cidade da Ilha. O desembarque fica em área verde. As saídas da cidade levam ao Ancoradouro da Névoa e às Ruínas da Vigia. São duas rotas avançadas que se conectam no alto da ilha e seguem para o leste.
+
+### Cidades e serviços
+
+| Local | Função e identidade | NPCs e conteúdo |
+|---|---|---|
+| C1 Bravamar · início | Vila inicial, economia básica e arena. Porto como distrito | Tutorial, mercado, contratos, ofícios iniciais e capitã do porto para missões futuras |
+| C2 Forjaponte · acesso sugerido 8–12 | Centro metalúrgico e ponte comercial do noroeste | Mestra metalúrgica, cartógrafo, guarda, corretor e curandeira. Missões de entrega e reconhecimento |
+| C3 Cidade Sudoeste · 20–28 | Polo de pesca, fitoterapia, alimentos e logística costeira | Boticária, pescador, estaleira, comissão de fretes e missões de abastecimento |
+| C4 Cidade Sudeste · 30–38 | Polo de lapidação, abastecimento de fronteira e expedições | Lapidária, intendente, chefe de expedições, corretor e instrutora de sobrevivência |
+| C5 Cidade da Ilha · 45–50 | Pouso seguro, reparo naval e preparação para expedições avançadas | Mestre de cais, cartógrafa naval, curandeiro, intendente e cadeia de missões da ilha |
+
+### Regiões azuis
+
+| ID · região | Nível sugerido | Nicho · criaturas · recurso · ponto de interesse / NPC |
+|---|---|---|
+| B01 Bosque do Orvalho | 1–5 | Primeiros combates e coleta · gosmas e fauna atual · pinho/cobre/ervas · moinho e marco do guarda-florestal |
+| B02 Prado das Cercas | 5–9 | Agricultura e busca de provisões · porcos ferais, abelhas e bandidos atuais · trigo/fibra/argila · fazenda abandonada |
+| B03 Corredor do Prado | 7–10 | Estrada de caravanas · cães ferais e saqueadores · madeira e fibra · posto de manutenção e capataz |
+| B04 Baixio da Ferraria | 8–12 | Aproximação de Forjaponte · javalis e sentinelas da pedreira · carvão/pedra · ponte, batedor e cesta de entrega |
+| B05 Encosta das Brasas | 12–16 | Trilha de mineração civil · lagartos e morcegos · minério comum e carvão · forno desativado e inspetora |
+| B06 Várzea dos Salgueiros | 8–14 | Coleta ao longo do rio · garças e lobos · salgueiro/ervas · ponte de pesca e barqueiro de margem |
+| B07 Charco das Lanternas | 14–21 | Bioma úmido · sapos e lodos · juncos/fungos/estanho · santuário e boticária itinerante |
+| B08 Costa das Marés | 20–28 | Cadeia marítima civil · caranguejos e enguias · sal/algas/peixe · farol e guia de pesca |
+| B09 Recanto do Cobre | 5–9 | Segunda rota segura para coleta e combate leve · besouros e salteadores · cobre/argila · mina rasa e prospector |
+| B10 Desfiladeiro Ferrugem | 10–15 | Mineração pesada · criaturas atuais da mina · ferro/pedra/sal · mina e posto avançado |
+| B11 Mata do Sal | 17–26 | Patrulha e reflorestamento · felinos e criaturas salinas · resina/madeira/sal · antiga estação de carga e guarda |
+| B12 Passagem dos Cedros | 30–38 | Insumos avançados por rota segura · cervos e elementais · cedro/plantas frias · observatório e pesquisadora |
+
+### Regiões vermelhas continentais
+
+| ID · região | Nível sugerido | Nicho · criaturas · recurso · ponto de interesse / NPC |
+|---|---|---|
+| R01 Muralha Rubra | 15–20 | Extração em fortificações · bandidos · ferro concentrado · portão e aviso de risco |
+| R02 Bosque da Cinza | 12–18 | Madeira em corredores estreitos · feras e dríades · carvalho/resina · torre de vigia |
+| R03 Pedreira Contestada | 14–20 | Disputa por veios · golems e mineiros renegados · ferro/pedra · guindaste e trilhas laterais |
+| R04 Brejo da Bandeira | 22–28 | Coleta rápida em terreno aberto · crocodilos e saqueadores · estanho/juncos · passarela |
+| R05 Restinga Partida | 26–32 | Caça em recifes · piratas e enguias · sal/pérolas · naufrágio |
+| R06 Planalto Rubro | 18–24 | Mineração sob disputa · lagartos e golems · basalto/prata · fronteira fortificada |
+| R07 Serra Sangrenta | 24–30 | Rotas altas e baixas · lobos e elementais · prata/cedro · posto soterrado |
+| R08 Dunas de Vidro | 30–38 | Exploração desértica · escorpiões e sentinelas · quartzo/aloé · obelisco |
+| R09 Fenda Leste | 38–45 | Desfiladeiro profundo · bestas cristalinas · minério aurífero · ponte natural |
+| R10 Bosque Obsidiano | 35–42 | Colheita sob emboscada · dríades hostis · resina escura/obsidiana · ruínas de extração |
+| R11 Fenda do Ouro | 42–48 | Mineração avançada · escaravelhos e guardiões · ouro/cristais · fornalha em ruínas |
+
+### Regiões vermelhas da ilha
+
+Faixa proposta para o conjunto **45–50**. Criaturas comuns e elites são planejadas por função de combate. A validação de assets e o balanceamento definem quais entram na versão final.
+
+| ID · região | Função · criaturas · recurso · referência |
+|---|---|
+| I01 Ancoradouro da Névoa | Primeira saída oeste · saqueadores e caranguejos · madeira de naufrágio · balsas encalhadas |
+| I02 Costa Cortante | Caça costeira · siris e aves · sal cristalino · falésia |
+| I03 Escarpa do Vento | Controle de encostas · harpias e felinos · fibras resistentes · torre caída |
+| I04 Coroa da Ilha | Encontro das duas rotas · guardiões de pedra · minério raro · marco de cume |
+| I05 Ruínas da Vigia | Primeira saída norte · sentinelas e espectros · fragmentos antigos · ruínas sobre o cais |
+| I06 Jardim de Coral | Coleta avançada em terraços · crustáceos e elementais · coral fossilizado · terraços de maré |
+| I07 Falésias do Trovão | Travessia por prateleiras rochosas · aves e golems · quartzo carregado · arcos expostos |
+| I08 Vale do Abismo | Expedições longas · feras e sentinelas · minerais profundos · vale vulcânico |
+| I09 Ponta da Tempestade | Último ponto da cadeia · elite de tempestade · componentes de prestígio · farol quebrado |
+
+### Presença local nas áreas vermelhas
+
+Cada zona vermelha tem ao menos um personagem com papel local. Na sequência R01–R11: sentinela desertora, lenhadora exilada, mestre de guincho, piloteira do brejo, náufrago, inspetora mineira, guia serrano, astrônoma, cartógrafo de pontes, coletora de resina e metalúrgico foragido. Na sequência I01–I09: resgatador de carga, vigia de falésia, montanhista, guardiã do marco, arqueóloga, naturalista, reparadora de arcos, guia de campo e expedição desaparecida com sobrevivente. Encontrá-los pode abrir diálogo, pistas ou missões. A presença de NPCs não altera a política PvP dessas zonas.
+
+## Regras de continuidade e risco
+
+- Estradas, pontes, cais e mar usam coordenadas contínuas. O cliente carrega terreno e modelos antecipadamente. Entrar em uma região altera nome, política de PvP e conteúdo visível, enquanto o personagem segue na mesma posição e direção. Ausência de uma região no cliente nunca autoriza o servidor a deixá-lo andar em terreno inválido.
+- Nos limites vermelhos, o servidor usa a posição real dos participantes para autorizar PvP. Placas, terreno e HUD mostram o risco antes da entrada. Preservar saída livre e proteção bilateral da arena como ponto de partida. Regras de perda, recompensa e combate naval exigem decisão separada. A proposta inicial é manter recursos indispensáveis disponíveis por cadeias azuis.
+- Ilha acessível apenas por embarcação habilitada, a partir de rota náutica em coordenadas do mundo. Proposta inicial de teste é nível 45, barco oceânico sob controle de capitão habilitado e sequência de missões concluída. Cada passageiro também precisa cumprir os requisitos pessoais. O servidor verifica elegibilidade no embarque e no corredor, com retorno seguro em caso de desconexão, recusa ou falha. O porto tem acesso público. A autorização delimita a rota oceânica avançada. Porto e mar são espaços físicos.
+- Cidades têm NPCs e serviços. Nas áreas de caça, distribuir guias, postos, personagens itinerantes e objetivos ambientais conforme a função de cada local. A ficha de produção de cada região precisa definir silhueta e bioma, inimigos e comportamento, recurso e consumidor, pontos de interesse, NPCs e missões, rotas, bordas e teste de travessia.
