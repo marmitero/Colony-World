@@ -413,6 +413,17 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	control_hint=app.label("",12)
 	control_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	settings_box.add_child(control_hint)
+	var effects_choice:=OptionButton.new()
+	effects_choice.add_item("Sombras e partículas · padrão")
+	effects_choice.add_item("Sombras e partículas · baixo")
+	effects_choice.select(1 if bool(app.config.get_value("video","low_effects",false)) else 0)
+	village.set_low_effects(effects_choice.selected==1)
+	effects_choice.item_selected.connect(func(index:int):
+		village.set_low_effects(index==1)
+		app.config.set_value("video","low_effects",index==1)
+		app.config.save("user://settings.cfg")
+	)
+	settings_box.add_child(effects_choice)
 	settings_box.add_child(app.label("ÁUDIO",13,Color("#ead2a3")))
 	for setting in [["master","Volume geral",.45],["music","Música",.55],["effects","Efeitos",.65],["ambient","Ambiente",.45]]:
 		var key:String=setting[0]

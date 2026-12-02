@@ -28,3 +28,5 @@ O número de entregas pode ser refinado antes de começar a etapa correspondente
 O [novo roadmap de mundo aberto](../ROADMAP_MUNDO_ABERTO.md) e o [atlas regional](../ATLAS_MUNDO_ABERTO.md) detalham a proposta baseada no mapa enviado pelo usuário.
 
 As [dimensões dos mapas jogáveis](../DIMENSOES_MAPAS.md) registram os limites em metros, incluindo a ampliação do Baixio.
+
+O [piloto de carregamento por células do Baixio](BAIXIO_CELULAS.md) está disponível para validação antes da ampliação das regiões.

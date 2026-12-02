@@ -64,6 +64,17 @@ var labels_enabled:=true
 var region_env:Environment
 var label_clock:=0.0
 var region_sun:DirectionalLight3D
+const CELL_SIZE:=24.0
+const CELL_LOAD_RADIUS:=44.0
+const CELL_KEEP_RADIUS:=62.0
+const CELL_FRAME_BUDGET_US:=2000
+var visual_cells:Dictionary={}
+var visual_cell_roots:Dictionary={}
+var visual_cell_progress:Dictionary={}
+var cell_asset_requests:Dictionary={}
+var cell_asset_cache:Dictionary={}
+var pilot_dust:CPUParticles3D
+var low_effects:=false
 signal gather_requested(continuous:bool)
 signal attack_requested(kind:String)
 signal target_changed
@@ -129,11 +140,18 @@ func _ready()->void:
 			for v in mesh["vertices"]:
 				v[0]+=origin[0]
 				v[2]+=origin[1]
-			layout["meshes"].append(mesh)
+			if district["id"]=="baixio" and mesh["id"] in ["baixio_floor","baixio_riacho"]:
+				index_cell_surface(mesh)
+			else:
+				layout["meshes"].append(mesh)
 		for placement in district_layout["placements"]:
 			placement["x"]+=origin[0]
 			placement["z"]+=origin[1]
-			layout["placements"].append(placement)
+			if district["id"]=="baixio" and placement["kind"]=="prop" and placement["asset"]!="fence":
+				var key:=visual_cell_key(Vector2(placement["x"],placement["z"]))
+				visual_cell(key)["props"].append(placement)
+			else:
+				layout["placements"].append(placement)
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
@@ -288,6 +306,9 @@ func _ready()->void:
 		player.add_child(mark)
 		player_marker=mark
 		focus=player.position
+		setup_pilot_dust()
+		if instance_id=="" and map_id=="baixio":
+			update_visual_cells(Vector2(focus.x,focus.z),true)
 	camera=Camera3D.new()
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.near=.08
@@ -307,7 +328,136 @@ func _ready()->void:
 	target_ring.hide()
 	print("CW_P05_WORLD_READY placements=",instances," npc=",anchors.size()," exits=",layout["exits"].size())
 
-func make_surface(data:Dictionary)->void:
+func visual_cell_key(point:Vector2)->Vector2i:
+	return Vector2i(floori(point.x/CELL_SIZE),floori(point.y/CELL_SIZE))
+
+func visual_cell(key:Vector2i)->Dictionary:
+	if not visual_cells.has(key):
+		visual_cells[key]={"surfaces":[],"props":[]}
+	return visual_cells[key]
+
+func index_cell_surface(surface:Dictionary)->void:
+	var vertices:Array=surface["vertices"]
+	var groups:Dictionary={}
+	for face in surface["faces"]:
+		var center:=Vector2.ZERO
+		for i in face:
+			center+=Vector2(vertices[i][0],vertices[i][2])
+		var key:=visual_cell_key(center/3.0)
+		if not groups.has(key):
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"vertices":[], "faces":[]}
+			visual_cell(key)["surfaces"].append(groups[key])
+		var cell:Dictionary=groups[key]
+		var offset:int=cell["vertices"].size()
+		for i in face:cell["vertices"].append(vertices[i])
+		cell["faces"].append([offset,offset+1,offset+2])
+
+func cell_distance_squared(point:Vector2,key:Vector2i)->float:
+	var start:=Vector2(key)*CELL_SIZE
+	var extent:=Vector2.ONE*CELL_SIZE
+	return point.distance_squared_to(point.clamp(start,start+extent))
+
+func finish_cell_asset_requests()->void:
+	for path in cell_asset_requests.keys():
+		var status:=ResourceLoader.load_threaded_get_status(path)
+		if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
+		if status==ResourceLoader.THREAD_LOAD_LOADED:
+			cell_asset_cache[path]=ResourceLoader.load_threaded_get(path)
+		cell_asset_requests.erase(path)
+
+func update_visual_cells(point:Vector2,immediate:bool=false)->void:
+	for key in visual_cell_roots.keys():
+		if cell_distance_squared(point,key)<=CELL_KEEP_RADIUS*CELL_KEEP_RADIUS:continue
+		var root:Node3D=visual_cell_roots[key]
+		root.get_parent().remove_child(root)
+		root.queue_free()
+		visual_cell_roots.erase(key)
+		visual_cell_progress.erase(key)
+
+	var pending:Array[Vector2i]=[]
+	var first:=visual_cell_key(point-Vector2.ONE*CELL_LOAD_RADIUS)
+	var last:=visual_cell_key(point+Vector2.ONE*CELL_LOAD_RADIUS)
+	for x in range(first.x,last.x+1):
+		for z in range(first.y,last.y+1):
+			var key:=Vector2i(x,z)
+			if not visual_cells.has(key) or cell_distance_squared(point,key)>CELL_LOAD_RADIUS*CELL_LOAD_RADIUS:continue
+			var cell:Dictionary=visual_cells[key]
+			var count:int=cell["surfaces"].size()+cell["props"].size()
+			if int(visual_cell_progress.get(key,0))<count:pending.append(key)
+	pending.sort_custom(func(a:Vector2i,b:Vector2i)->bool:return cell_distance_squared(point,a)<cell_distance_squared(point,b))
+
+	var deadline:=Time.get_ticks_usec()+CELL_FRAME_BUDGET_US
+	for key in pending:
+		if not visual_cell_roots.has(key):
+			var root:=Node3D.new()
+			root.name="Baixio_%d_%d"%[key.x,key.y]
+			public_root.add_child(root)
+			visual_cell_roots[key]=root
+		var cell:Dictionary=visual_cells[key]
+		var surfaces:Array=cell["surfaces"]
+		var props:Array=cell["props"]
+		var index:int=visual_cell_progress.get(key,0)
+		while index<surfaces.size()+props.size():
+			if index<surfaces.size():
+				make_surface(surfaces[index],visual_cell_roots[key])
+			else:
+				var placement:Dictionary=props[index-surfaces.size()]
+				var path:=placement_asset_path(placement)
+				if not immediate and not cell_asset_cache.has(path):
+					if cell_asset_requests.has(path):break
+					if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path,"PackedScene")==OK:
+						cell_asset_requests[path]=true
+						break
+				var prop:=place(placement,visual_cell_roots[key],cell_asset_cache.get(path) as PackedScene)
+				if placement["asset"] in ["grass","flowers"]:
+					for mesh in prop.find_children("*","MeshInstance3D",true,false):
+						mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			index+=1
+			visual_cell_progress[key]=index
+			if not immediate and Time.get_ticks_usec()>=deadline:return
+
+func setup_pilot_dust()->void:
+	pilot_dust=CPUParticles3D.new()
+	pilot_dust.emitting=false
+	pilot_dust.amount=12
+	pilot_dust.lifetime=.45
+	pilot_dust.gravity=Vector3(0,.4,0)
+	pilot_dust.initial_velocity_min=.12
+	pilot_dust.initial_velocity_max=.4
+	pilot_dust.spread=55
+	pilot_dust.direction=Vector3.UP
+	var quad:=QuadMesh.new()
+	quad.size=Vector2(.16,.16)
+	var material:=StandardMaterial3D.new()
+	material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+	var fade:=Gradient.new()
+	fade.colors=PackedColorArray([Color(.65,.53,.36,.35),Color(.65,.53,.36,0)])
+	var texture:=GradientTexture2D.new()
+	texture.gradient=fade
+	texture.width=32
+	texture.height=32
+	texture.fill=GradientTexture2D.FILL_RADIAL
+	texture.fill_from=Vector2(.5,.5)
+	texture.fill_to=Vector2(1,.5)
+	material.albedo_texture=texture
+	quad.material=material
+	pilot_dust.mesh=quad
+	pilot_dust.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pilot_dust.position.y=.08
+	player.add_child(pilot_dust)
+
+func set_low_effects(value:bool)->void:
+	low_effects=value
+	region_sun.directional_shadow_max_distance=35.0 if value else 85.0
+	if is_instance_valid(pilot_dust) and value:
+		pilot_dust.emitting=false
+		pilot_dust.hide()
+	elif is_instance_valid(pilot_dust):
+		pilot_dust.show()
+
+func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base:=Color(data["color"])
@@ -340,9 +490,9 @@ func make_surface(data:Dictionary)->void:
 	var surface:=st.commit()
 	surface.surface_set_material(0,m)
 	node.mesh=surface
-	add_child(node)
+	(self if parent==null else parent).add_child(node)
 
-func place(p:Dictionary)->Node3D:
+func placement_asset_path(p:Dictionary)->String:
 	var id:=String(p["asset"])
 	var path:="res://world/assets/"+id+".glb"
 	if p.get("kind")=="resource" and id=="rock":path="res://world/gather_assets/copper_vein.glb"
@@ -351,21 +501,26 @@ func place(p:Dictionary)->Node3D:
 	var source:=String(p.get("asset_source",""))
 	if source!="":path="res://world/"+source+"_assets/"+id+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+id+".glb"
-	var scene:=load(path) as PackedScene if ResourceLoader.exists(path) else null
+	return path
+
+func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
+	if scene==null:
+		var path:=placement_asset_path(p)
+		if ResourceLoader.exists(path):scene=load(path) as PackedScene
+		else:push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 	var node:Node3D
 	if scene==null:
-		push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 		node=Node3D.new()
 	else:
 		node=scene.instantiate() as Node3D
-	add_child(node)
+	(self if parent==null else parent).add_child(node)
 	node.position=Vector3(p["x"],p["y"],p["z"])
 	node.rotation_degrees.y=p["rotation"]
 	node.scale=Vector3.ONE*float(p["scale"])
 	if p.has("scale_xyz"):
 		var scales:Array=p["scale_xyz"]
 		node.scale=Vector3(scales[0],scales[1],scales[2])
-	instances+=1
+	if parent==null:instances+=1
 	if p["kind"]=="npc":
 		for item in node.find_children("*","AnimationPlayer",true,false):
 			var ap:=item as AnimationPlayer
@@ -446,11 +601,16 @@ func set_focus(pos:Vector3,size_:float)->void:
 	update_camera()
 func _process(delta:float)->void:
 	if not is_instance_valid(camera):return
+	finish_cell_asset_requests()
+	if is_instance_valid(pilot_dust):
+		pilot_dust.emitting=instance_id=="" and map_id=="baixio" and not low_effects and enabled and player.velocity.length_squared()>4.0
 	if instance_id!="":
 		if is_instance_valid(player):
 			focus=focus.lerp(player.position,minf(delta*9,1))
 			update_camera()
 		return
+	if is_instance_valid(player):
+		update_visual_cells(Vector2(player.position.x,player.position.z))
 	if animate:
 		elapsed+=delta
 		for i in range(boats.size()):
@@ -558,6 +718,9 @@ func _input(event:InputEvent)->void:
 			else:azimuth+=15
 		update_camera()
 func _exit_tree()->void:
+	for path in cell_asset_requests:
+		ResourceLoader.load_threaded_get(path)
+	cell_asset_requests.clear()
 	release_mouse()
 func toggle_markers()->void:
 	labels_enabled=not labels_enabled
