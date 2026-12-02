@@ -139,3 +139,31 @@ func TestForjaponteServicesAndReturn(t *testing.T) {
 		t.Fatal("undiscovered respawn", p)
 	}
 }
+
+func TestBaixioExpandedBanksAndCrossings(t *testing.T) {
+	s := New()
+	for _, z := range []float64{-73, -25, 16} {
+		for x := -330.0; x <= -300; x += .25 {
+			if s.Region(x, z) != "baixio" || !s.Walkable(x, z) {
+				t.Fatalf("crossing blocked at %.2f, %.2f", x, z)
+			}
+		}
+	}
+	for _, x := range []float64{-330, -300} {
+		for z := -98.0; z <= 36; z += .25 {
+			if s.Region(x, z) != "baixio" || !s.Walkable(x, z) {
+				t.Fatalf("bank blocked at %.2f, %.2f", x, z)
+			}
+		}
+	}
+	for _, z := range []float64{-90, -50, -10, 30} {
+		if s.Walkable(-312, z) {
+			t.Fatalf("creek walkable outside the bridges at z=%.2f", z)
+		}
+	}
+	for _, z := range []float64{-99.1, 37.1} {
+		if s.Region(-330, z) == "baixio" || s.Walkable(-330, z) {
+			t.Fatalf("outer edge open at z=%.2f", z)
+		}
+	}
+}

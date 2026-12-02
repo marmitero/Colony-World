@@ -1,0 +1,19 @@
+# Dimensões dos mapas jogáveis
+
+Medidas no plano horizontal, com 1 unidade do mundo igual a 1 metro. X é a largura leste–oeste e Z é a extensão norte–sul. As dimensões representam os limites externos de cada região, incluindo obstáculos e áreas internas como o riacho. Os limites estão em coordenadas globais.
+
+| Região | Largura X | Extensão Z | Limites X | Limites Z |
+|---|---:|---:|---:|---:|
+| Bravamar | 95 m | ≈ 100 m | −47,5 a 47,5 | −66,3 até ≈ 33,7 |
+| Bosque do Orvalho | 95 m | 89 m | −142,5 a −47,5 | −47,5 a 41,5 |
+| Prado das Cercas | 95 m | 89 m | −237,5 a −142,5 | −47,5 a 41,5 |
+| Corredor do Prado | 52,5 m | 67 m | −290 a −237,5 | −47 a 20 |
+| Baixio da Ferraria | 50 m | 136 m | −340 a −290 | −99 a 37 |
+| Forjaponte | 62 m | 66 m | −402 a −340 | −76 a −10 |
+| Desfiladeiro Ferrugem | 95 m | 89 m | 47,5 a 142,5 | −47,5 a 41,5 |
+
+Em Bravamar, o limite sul acompanha a costa e o máximo inclui a ponta caminhável do cais. Os extremos de X e Z descrevem um envelope. A arena de Bravamar é uma subárea circular com 11,6 m de diâmetro. Cada terreno residencial tem 32 × 32 m e fica em uma instância própria.
+
+## Ampliação do Baixio
+
+O Baixio passou de 50 × 67 m para 50 × 136 m. O Pátio da Pedreira e o Abrigo da Várzea dão destino às novas trilhas, com rochas para coleta e grupos de salteadores afastados da estrada principal. Duas pontes laterais cruzam o riacho. O alinhamento da estrada e as entradas pelo Corredor do Prado e por Forjaponte mantêm as coordenadas anteriores.

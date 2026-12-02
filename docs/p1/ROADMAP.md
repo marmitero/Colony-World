@@ -26,3 +26,5 @@ O número de entregas pode ser refinado antes de começar a etapa correspondente
 **Launcher visual V3.1.** Etapa concluída e aprovada em 01/12/2026 após confirmação de funcionamento no Windows pelo usuário. [Documentação do launcher](../../tools/launcher/README.md).
 
 O [novo roadmap de mundo aberto](../ROADMAP_MUNDO_ABERTO.md) e o [atlas regional](../ATLAS_MUNDO_ABERTO.md) detalham a proposta baseada no mapa enviado pelo usuário.
+
+As [dimensões dos mapas jogáveis](../DIMENSOES_MAPAS.md) registram os limites em metros, incluindo a ampliação do Baixio.
