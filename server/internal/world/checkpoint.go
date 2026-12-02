@@ -26,15 +26,16 @@ type savedNode struct {
 	Ready   time.Time `json:"ready"`
 }
 type checkpoint struct {
-	Version  int                    `json:"version"`
-	Players  map[string]savedPlayer `json:"players"`
-	DeadMobs []savedMob             `json:"dead_mobs"`
-	Nodes    []savedNode            `json:"nodes"`
+	Version              int                    `json:"version"`
+	ArchitectureRevision int                    `json:"architecture_revision,omitempty"`
+	Players              map[string]savedPlayer `json:"players"`
+	DeadMobs             []savedMob             `json:"dead_mobs"`
+	Nodes                []savedNode            `json:"nodes"`
 }
 
 // Only durable facts are saved. Presence, aggro, leases, transient events and patrol goals are rebuilt.
 func (c *Combat) Checkpoint(g *Gather) []byte {
-	d := checkpoint{Version: 1, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
+	d := checkpoint{Version: 1, ArchitectureRevision: 1, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
 	for id, e := range c.players {
 		d.Players[id] = savedPlayer{c.movement.DurablePosition(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill}
 	}
@@ -64,8 +65,16 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 	}
 	now := c.now()
 	for id, p := range d.Players {
-		if id == "" || p.Position.CharacterID != id || p.MaxHP < 1 || p.HP < 0 || p.HP > float64(p.MaxHP) || p.Energy < 0 || math.IsNaN(p.HP) || !c.movement.Walkable(p.Position.X, p.Position.Z) || c.movement.Region(p.Position.X, p.Position.Z) != p.Position.Map {
+		if id == "" || p.Position.CharacterID != id || p.MaxHP < 1 || p.HP < 0 || p.HP > float64(p.MaxHP) || p.Energy < 0 || math.IsNaN(p.HP) || c.movement.Region(p.Position.X, p.Position.Z) != p.Position.Map {
 			return errors.New("invalid saved player")
+		}
+		if math.IsNaN(p.Position.X) || math.IsNaN(p.Position.Z) || math.IsInf(p.Position.X, 0) || math.IsInf(p.Position.Z, 0) {
+			return errors.New("invalid saved coordinates")
+		}
+		if !c.movement.Walkable(p.Position.X, p.Position.Z) {
+			if d.ArchitectureRevision != 0 || !c.movement.relocateAfterResize(&p.Position) {
+				return errors.New("invalid saved player position")
+			}
 		}
 		c.movement.classify(&p.Position)
 		c.movement.states[id] = entry{Position: p.Position, last: now}
@@ -109,4 +118,20 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 		n.ready = v.Ready
 	}
 	return nil
+}
+
+// Move legacy checkpoints that now intersect an expanded footprint to nearby
+// ground in the same region, retaining HP, inventory and progression.
+func (s *Service) relocateAfterResize(p *Position) bool {
+	for radius := .25; radius <= 8; radius += .25 {
+		for i := 0; i < 32; i++ {
+			a := float64(i) * math.Pi / 16
+			x, z := p.X+radius*math.Cos(a), p.Z+radius*math.Sin(a)
+			if s.Region(x, z) == p.Map && s.Walkable(x, z) {
+				p.X, p.Z = x, z
+				return true
+			}
+		}
+	}
+	return false
 }

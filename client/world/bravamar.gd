@@ -22,6 +22,7 @@ var building_preview:Node3D
 var building_selection:Node3D
 var selected_building_id:=0
 var buildings:Array=[]
+var architecture:Dictionary
 var building_catalog:Dictionary={}
 var forest_offset:Vector2
 var rust_offset:Vector2
@@ -193,7 +194,7 @@ func _ready()->void:
 			add_marker(npc["name"]+" · "+npc["role"],model.position+Vector3(0,2.15,0),Color(npc["color"]),24,true)
 			npc_markers[p["id"]]=markers[-1]
 		elif p["kind"]=="building" and p.has("service") and not String(p["service"]).begins_with("home"):
-			add_marker(p["label"],model.position+Vector3(0,6.5,0),Color("#e0e5c8"),22)
+			add_marker(p["label"],model.position+Vector3(0,6.5*model.scale.y,0),Color("#e0e5c8"),22)
 	add_marker("← Bosque do Orvalho · Nv. 1–5",Vector3(-44,2.6,-3),Color("#d4e8b4"),28)
 	add_marker("Bravamar →",Vector3(-53,2.6,-3),Color("#f4e3a7"),28)
 	add_marker("Desfiladeiro Ferrugem → Nv. 10–15",Vector3(46,2.6,-3),Color("#e9c3a0"),25)
@@ -241,6 +242,7 @@ func _ready()->void:
 	add_child(public_root)
 	for node in public_children:
 		node.reparent(public_root)
+	architecture=JSON.parse_string(FileAccess.get_file_as_string("res://world/architecture.json"))
 	for recipe in JSON.parse_string(FileAccess.get_file_as_string("res://world/buildings.json")):
 		building_catalog[recipe["id"]]=recipe
 	show_instance(state.get("instance",""))
@@ -908,8 +910,16 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 		first=false
 	if not first:
 		var ratio:=minf(float(r["width"])/maxf(.01,bounds.size.x),float(r["depth"])/maxf(.01,bounds.size.z))*.9
-		model.scale=Vector3.ONE*ratio
-		model.position=Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*ratio
+		var dimensions:=Vector3.ONE*ratio
+		var door_heights:Dictionary=architecture.get("door_heights",{})
+		if door_heights.has(r["asset"]):
+			dimensions.x=float(r["width"])*.96/maxf(.01,bounds.size.x)
+			dimensions.z=float(r["depth"])*.96/maxf(.01,bounds.size.z)
+			dimensions.y=maxf(ratio,float(architecture["door_target"])/float(door_heights[r["asset"]]))
+		elif r["asset"]=="gazebo":
+			dimensions.y=maxf(ratio,1.28)
+		model.scale=dimensions
+		model.position=Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*dimensions
 	wrapper.set_meta("pick_height",maxf(1,bounds.size.y*model.scale.y))
 	if ghost:
 		var mat:=StandardMaterial3D.new()
