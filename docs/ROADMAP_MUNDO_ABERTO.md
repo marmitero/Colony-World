@@ -1,6 +1,6 @@
 # Roadmap proposto — mundo aberto de Colony World
 
-**Status** · P1.11 aprovada em 02/12/2026. P1.12 entregue para aceite. O mapa enviado orienta a topologia. O [atlas](ATLAS_MUNDO_ABERTO.md) identifica todos os blocos e propõe conteúdo por região.
+**Status** · P1.11 aprovada em 02/12/2026. P1.12 aprovada em 02/12/2026. O mapa enviado orienta a topologia. O [atlas](ATLAS_MUNDO_ABERTO.md) identifica todos os blocos e propõe conteúdo por região.
 
 ## Decisão sobre a P1.11
 
