@@ -10,7 +10,7 @@ Ao restaurar um checkpoint salvo antes da reorganização, o servidor procura ch
 
 ## Validação
 
-A suíte Go passou incluindo travessia ao Prado, colisão junto à guilda, acesso aos NPCs, atalho de Sela e recuperação de posições antigas. O Godot 4.7.2 carregou a cena em modo headless e validou a escala uniforme e os volumes preservados das residências. A conferência visual no Windows fica para aceite.
+A suíte Go passou incluindo travessia ao Prado, colisão junto à guilda, acesso aos NPCs, atalho de Sela e recuperação de posições antigas. O Godot 4.7.2 carregou a cena em modo headless e validou a escala uniforme e os volumes preservados das residências. A validação visual da revisão final foi aprovada pelo usuário em 02/12/2026.
 
 ## Revisão de circulação e assentamento
 
@@ -20,4 +20,4 @@ O posicionamento usa a largura completa dos modelos e uma margem de 2 m entre as
 
 A colisão de caminhada usa perfis dos modelos no nível do avatar. Nos volumes fechados, os limites acompanham as paredes baixas. Em pavilhões, bancas, arcos e alpendres, o perfil marca pilares e elementos sólidos ao nível do chão. Os arquivos de colisão são espelhados no cliente e no servidor. O servidor reposiciona personagens de checkpoints anteriores quando uma nova estrutura passa a ocupar sua posição.
 
-A renderização de Bravamar confirmou o reposicionamento dos painéis e o encaixe das coberturas. A suíte Go confirmou a rota desde o ponto inicial até todos os 12 NPCs, a passagem pelo pavilhão e pelo arco da mina e a travessia até o Prado. A inspeção final no Windows fica para aceite.
+A renderização de Bravamar confirmou o reposicionamento dos painéis e o encaixe das coberturas. A suíte Go confirmou a rota desde o ponto inicial até todos os 12 NPCs, a passagem pelo pavilhão e pelo arco da mina e a travessia até o Prado. O usuário aprovou a revisão de circulação e assentamento em 02/12/2026.
