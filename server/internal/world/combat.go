@@ -238,7 +238,7 @@ func (c *Combat) advance(now time.Time) {
 			m.returning = true
 			m.patrolling = false
 		}
-		if !m.aggro && !m.returning && hostile(m.Species) {
+		if !m.aggro && !m.returning && (hostile(m.Species) || (homeRegion == "prado" && m.Species == "pig")) {
 			best := 4.2
 			for _, id := range ids {
 				if !valid(id) {

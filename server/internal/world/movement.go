@@ -19,15 +19,20 @@ var forestData []byte
 //go:embed rust_collision.json
 var rustData []byte
 
+//go:embed prado_collision.json
+var pradoData []byte
+
 //go:embed regions.json
 var regionData []byte
 
 type Regions struct {
-	ForestOffset  [2]float64 `json:"forest_offset"`
-	RustOffset    [2]float64 `json:"rust_offset"`
-	RustBoundaryX float64    `json:"rust_boundary_x"`
-	FuturePVX     float64    `json:"future_pvp_x"`
-	BoundaryX     float64    `json:"boundary_x"`
+	PradoOffset    [2]float64 `json:"prado_offset"`
+	PradoBoundaryX float64    `json:"prado_boundary_x"`
+	ForestOffset   [2]float64 `json:"forest_offset"`
+	RustOffset     [2]float64 `json:"rust_offset"`
+	RustBoundaryX  float64    `json:"rust_boundary_x"`
+	FuturePVX      float64    `json:"future_pvp_x"`
+	BoundaryX      float64    `json:"boundary_x"`
 }
 
 type Box struct {
@@ -85,6 +90,7 @@ type entry struct {
 type Service struct {
 	mu                 sync.Mutex
 	geom               Geometry
+	prado              Geometry
 	forest             Geometry
 	rust               Geometry
 	regions            Regions
@@ -108,11 +114,15 @@ func New() *Service {
 	if e := json.Unmarshal(rustData, &rust); e != nil {
 		panic(e)
 	}
+	var prado Geometry
+	if e := json.Unmarshal(pradoData, &prado); e != nil {
+		panic(e)
+	}
 	var regions Regions
 	if e := json.Unmarshal(regionData, &regions); e != nil {
 		panic(e)
 	}
-	return &Service{geom: g, forest: forest, rust: rust, regions: regions, states: map[string]entry{}, residenceBuildings: map[string][]auth.Building{}, now: time.Now}
+	return &Service{geom: g, prado: prado, forest: forest, rust: rust, regions: regions, states: map[string]entry{}, residenceBuildings: map[string][]auth.Building{}, now: time.Now}
 }
 func (s *Service) initial(id string) entry {
 	return entry{Position: Position{Map: "bravamar", X: s.geom.Spawn[0], Z: s.geom.Spawn[1], Zone: "safe", CharacterID: id}, last: s.now()}
@@ -272,6 +282,9 @@ func (g Geometry) Walkable(x, z float64) bool {
 
 // Region is descriptive only; movement never changes coordinates on crossing.
 func (s *Service) Region(x, z float64) string {
+	if x < s.regions.PradoBoundaryX {
+		return "prado"
+	}
 	if x < s.regions.BoundaryX {
 		return "bosque"
 	}
@@ -281,10 +294,12 @@ func (s *Service) Region(x, z float64) string {
 	return "bravamar"
 }
 func (s *Service) Walkable(x, z float64) bool {
-	if s.Region(x, z) == "bosque" {
+	switch s.Region(x, z) {
+	case "prado":
+		return s.prado.Walkable(x-s.regions.PradoOffset[0], z-s.regions.PradoOffset[1])
+	case "bosque":
 		return s.forest.Walkable(x-s.regions.ForestOffset[0], z-s.regions.ForestOffset[1])
-	}
-	if s.Region(x, z) == "ferrugem" {
+	case "ferrugem":
 		return s.rust.Walkable(x-s.regions.RustOffset[0], z-s.regions.RustOffset[1])
 	}
 	return s.geom.Walkable(x, z)

@@ -25,6 +25,7 @@ var buildings:Array=[]
 var building_catalog:Dictionary={}
 var forest_offset:Vector2
 var rust_offset:Vector2
+var prado_offset:Vector2
 var region_geometry:Dictionary
 var camera:Camera3D
 var focus:=Vector3(0,0,0)
@@ -88,7 +89,7 @@ func _ready()->void:
 	for m in forest["meshes"]:
 		m["id"]="forest_"+m["id"]
 		for v in m["vertices"]:
-			v[0]+=forest_offset.x
+			v[0]=maxf(float(v[0]),float(region_geometry["prado_boundary_x"])-forest_offset.x)+forest_offset.x
 			v[2]+=forest_offset.y
 		layout["meshes"].append(m)
 	for p in forest["placements"]:
@@ -109,6 +110,18 @@ func _ready()->void:
 		p["z"]+=rust_offset.y
 		p["region"]="ferrugem"
 		layout["placements"].append(p)
+	var prado_origin:Array=region_geometry["prado_offset"]
+	prado_offset=Vector2(prado_origin[0],prado_origin[1])
+	var prado:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/prado.json"))
+	for mesh in prado["meshes"]:
+		for vertex in mesh["vertices"]:
+			vertex[0]+=prado_offset.x
+			vertex[2]+=prado_offset.y
+		layout["meshes"].append(mesh)
+	for placement in prado["placements"]:
+		placement["x"]+=prado_offset.x
+		placement["z"]+=prado_offset.y
+		layout["placements"].append(placement)
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
@@ -187,6 +200,10 @@ func _ready()->void:
 	add_marker("← Bravamar",Vector3(53,2.6,-3),Color("#f4e3a7"),25)
 	add_marker("Setor de fronteira · PvP futuro",Vector3(123,2.8,-3),Color("#e4b883"),25)
 	add_marker("ARENA · PvP livre",Vector3(0,2.8,-1),Color("#ffb697"),34)
+	add_marker("← Prado das Cercas · Nv. 5–9",Vector3(-138,2.6,-3),Color("#efd898"),25)
+	add_marker("Bosque do Orvalho →",Vector3(-148,2.6,-3),Color("#d4e8b4"),24)
+	add_marker("Fazenda abandonada",Vector3(-204,2.5,13),Color("#efd898"),24)
+	add_marker("Rota de Forjaponte · estrada fechada",Vector3(-233,2.6,-4),Color("#efd898"),25)
 	add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
 	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
 	var forest_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
@@ -198,6 +215,11 @@ func _ready()->void:
 	for box in rust_geo["boxes"]:
 		box["x"]+=rust_offset.x
 		box["z"]+=rust_offset.y
+		geo["boxes"].append(box)
+	var prado_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/prado_collision.json"))
+	for box in prado_geo["boxes"]:
+		box["x"]+=prado_offset.x
+		box["z"]+=prado_offset.y
 		geo["boxes"].append(box)
 	for box in geo["boxes"]:
 		var body:=StaticBody3D.new()
@@ -278,6 +300,8 @@ func make_surface(data:Dictionary)->void:
 				tint=base.lerp(Color("#79975c"),1.0-smoothstep(48.0,64.0,v.x))
 			elif data["id"]=="rust_trail_0":
 				tint=base.lerp(Color("#c5aa7e"),1.0-smoothstep(48.0,64.0,v.x))
+			elif data["id"]=="prado_floor":
+				tint=base.lerp(Color("#737d55"),smoothstep(-153.0,-142.5,v.x))
 			elif data["id"]=="forest_forest_floor":
 				tint=base.lerp(Color("#79975c"),smoothstep(-64.0,-48.0,v.x))
 			elif data["id"]=="forest_trail_0":
@@ -302,6 +326,8 @@ func place(p:Dictionary)->Node3D:
 	if p.get("kind")=="resource" and id=="rock":path="res://world/gather_assets/copper_vein.glb"
 	if p.get("region")=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
 	if p.get("region")=="ferrugem" and ResourceLoader.exists("res://world/rust_assets/"+id+".glb"):path="res://world/rust_assets/"+id+".glb"
+	var source:=String(p.get("asset_source",""))
+	if source!="":path="res://world/"+source+"_assets/"+id+".glb"
 	if not ResourceLoader.exists(path):path="res://menu_assets/"+id+".glb"
 	var scene:=load(path) as PackedScene if ResourceLoader.exists(path) else null
 	var node:Node3D
@@ -413,8 +439,8 @@ func _process(delta:float)->void:
 	var refresh_labels:=label_clock>=.20
 	if refresh_labels:label_clock=0.0
 	if is_instance_valid(player):
-		var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#ffd3a4")
-		var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4cabb")
+		var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#f4e2a4") if map_id=="prado" else Color("#ffd3a4")
+		var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4e5bf") if map_id=="prado" else Color("#e4cabb")
 		region_sun.light_color=region_sun.light_color.lerp(light_target,minf(1,delta*1.8))
 		region_env.ambient_light_color=region_env.ambient_light_color.lerp(ambient_target,minf(1,delta*1.8))
 		if refresh_labels:
@@ -700,6 +726,7 @@ func nearest_resource()->String:
 
 
 func region_at(x:float)->String:
+	if x<float(region_geometry["prado_boundary_x"]):return "prado"
 	if x<float(region_geometry["boundary_x"]):return "bosque"
 	if x>float(region_geometry["rust_boundary_x"]):return "ferrugem"
 	return "bravamar"

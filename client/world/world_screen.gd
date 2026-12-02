@@ -493,7 +493,7 @@ func update_status()->void:
 	if is_instance_valid(build_panel) and build_panel.visible:
 		if village.instance_id!=village.selected.get("id"):close_construction()
 		else:refresh_construction(false)
-	region_title.text="RESIDÊNCIA · TERRENO PRIVADO" if village.map_id=="residence" else "DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
+	region_title.text="RESIDÊNCIA · TERRENO PRIVADO" if village.map_id=="residence" else "DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "PRADO DAS CERCAS · 5–9" if village.map_id=="prado" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
 	if previous_region!=village.map_id:
 		previous_region=village.map_id
 		if is_instance_valid(world_audio):world_audio.set_region("bosque" if previous_region=="residence" else previous_region)
@@ -1012,7 +1012,8 @@ func update_combat()->void:
 func item_icon(id:String)->Texture2D:
 	var custom_path:="res://world/item_icons/farm/"+id+".svg"
 	if ResourceLoader.exists(custom_path):return load(custom_path) as Texture2D
-	var i:=item_order.find(id)
+	var atlas_id:=String(item_catalog.get(id,{}).get("icon",id)) if id in ["meadow_fiber","meadow_clay"] else id
+	var i:=item_order.find(atlas_id)
 	if i<0 or icon_atlas==null:return null
 	var tex:=AtlasTexture.new()
 	tex.atlas=icon_atlas
@@ -1420,7 +1421,7 @@ func record_activity(message:String)->void:
 
 func show_region_banner()->void:
 	if not is_instance_valid(region_banner):return
-	region_banner.text={"bravamar":"Bravamar","bosque":"Bosque do Orvalho","ferrugem":"Desfiladeiro Ferrugem"}.get(village.map_id,region_title.text.split(" · ")[0])
+	region_banner.text={"bravamar":"Bravamar","bosque":"Bosque do Orvalho","ferrugem":"Desfiladeiro Ferrugem","prado":"Prado das Cercas"}.get(village.map_id,region_title.text.split(" · ")[0])
 	region_banner_until=Time.get_ticks_msec()+2400
 	region_banner.show()
 	record_activity("Chegou a "+region_banner.text+".")

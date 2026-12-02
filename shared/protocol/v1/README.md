@@ -105,3 +105,7 @@ POST /v1/world/contracts com op inspect, create (item, quantity, reward, hours, 
 ### P1.9 — Arena PvP
 
 Health e hello anunciam `phase=P1.9`. A posição usa `zone=arena` no círculo de Bravamar. `POST /v1/world/attack` aceita `target=player:<character_id>` e os tipos existentes `basic` e `cut`. O servidor valida o alvo e a fronteira e retorna `409 combat_unavailable` quando a tentativa é inválida. Os snapshots expõem `combat.arena_exit_ms` durante o saída livre. Entre jogadores no círculo, a lista `peers` inclui `arena`, `hp` e `max_hp`, com HP zero representado por ausência do campo e `dead=true`.
+
+### P1.10 — Prado das Cercas
+
+Health e hello anunciam `phase=P1.10`. Snapshots usam `map=prado` e `zone=safe` na região a oeste do Bosque. O fluxo de movimento, coleta e combate permanece no protocolo v1.
