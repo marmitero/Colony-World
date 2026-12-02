@@ -164,9 +164,58 @@ try {
         }
         if (-not $ready) { throw "Servidor nao respondeu. Verifique build\server.err.log e a porta 3000." }
     }
-    $gameLog = Join-Path $build "godot-game.$PID.log"
-    $game = Start-Process -FilePath $godot -WorkingDirectory $client -ArgumentList @("--path", ('"{0}"' -f $client), "--rendering-method", "gl_compatibility", "--log-file", ('"{0}"' -f $gameLog)) -Wait -PassThru
-    if ($game.ExitCode -ne 0) { throw "Cliente finalizado com erro: $($game.ExitCode)" }
+    $session = $env:CW_GAME_SESSION
+    if (-not $Prepared -or $session -notmatch '^[a-f0-9]{32}$') { $session = "" }
+    $request = if ($session) { Join-Path $build "game-session.$session.request" } else { "" }
+    $countFile = if ($session) { Join-Path $build "game-session.$session.count" } else { "" }
+    $games = @()
+    $launchNumber = 0
+    $lastCount = ""
+    $failed = $false
+    do {
+        $remaining = @()
+        foreach ($game in $games) {
+            if ($game.HasExited) {
+                $game.WaitForExit()
+                if ($game.ExitCode -ne 0) {
+                    Write-Host "Cliente finalizado com erro: $($game.ExitCode)"
+                    $failed = $true
+                }
+                $game.Dispose()
+            } else {
+                $remaining += $game
+            }
+        }
+        $games = $remaining
+        $requested = $session -and (Test-Path -LiteralPath $request -PathType Leaf)
+        if ($launchNumber -eq 0 -or ($requested -and $games.Count -lt 2)) {
+            $launchNumber++
+            $gameLog = Join-Path $build "godot-game.$PID.$launchNumber.log"
+            try {
+                $info = New-Object System.Diagnostics.ProcessStartInfo
+                $info.FileName = $godot
+                $info.WorkingDirectory = $client
+                $info.UseShellExecute = $false
+                $info.Arguments = '--path "{0}" --rendering-method gl_compatibility --log-file "{1}"' -f $client, $gameLog
+                $game = [System.Diagnostics.Process]::Start($info)
+                if ($null -eq $game) { throw "O cliente nao iniciou." }
+                $games += $game
+            } catch {
+                Write-Host "Falha ao abrir cliente: $($_.Exception.Message)"
+                $failed = $true
+            }
+        }
+        if ($session) {
+            $count = [string]$games.Count
+            if ($count -ne $lastCount) {
+                Set-Content -LiteralPath $countFile -Value $count -Encoding ASCII
+                $lastCount = $count
+            }
+            if ($requested) { Remove-Item -LiteralPath $request -Force }
+        }
+        if ($games.Count -gt 0) { Start-Sleep -Milliseconds 120 }
+    } while ($games.Count -gt 0)
+    if ($failed) { throw "Um cliente terminou com erro. Confira os logs godot-game na pasta build." }
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
     Write-Host "Diagnostico: build\server.err.log e build\godot-game.*.log (arquivo mais recente)."

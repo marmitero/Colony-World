@@ -29,6 +29,12 @@ A janela agora mantém o objeto .NET Process e seus streams até concluir a oper
 
 Foi incluído teste Windows de processos silenciosos com saídas 0/23 e de stdout/stderr com saída 7. A integridade do instalador foi conferida. O usuário confirmou o funcionamento da versão corrigida no Windows.
 
+## Duas janelas para testes multiplayer
+
+Com o primeiro cliente aberto, volte ao launcher e clique em **JOGAR (2a JANELA)**. Entre com outra conta e outro personagem. Os clientes compartilham o servidor local. O launcher permite até duas janelas e encerra o servidor que iniciou após o fechamento da última. **Verificar**, **Reparar** e **Modo local** ficam disponíveis novamente quando os dois clientes fecham.
+
+Execute o instalador atualizado uma vez para habilitar o botão. O launcher também precisa baixar a revisão correspondente pelo GitHub. O limite e a ordem de fechamento foram testados com processos simulados em PowerShell.
+
 ## Interface
 
 - Identidade medieval verde e dourada; imagem de Bravamar reutilizada de `docs/p0/bravamar-overview.png` quando disponível.
@@ -36,7 +42,7 @@ Foi incluído teste Windows de processos silenciosos com saídas 0/23 e de stdou
 - Commit ativo e commit remoto quando a consulta é bem-sucedida; a instalação original não tem SHA confirmado.
 - Barra de arquivo ocupa o modo indeterminado durante transferência; barra total mede arquivos verificados, incluindo reaproveitados. Não estima bytes inexistentes.
 - Verificar atualiza; Reparar força revalidação; Modo local pula a consulta. Falha de rede mantém a versão local, sem indicar falsamente que está atualizada.
-- JOGAR chama o atualizador em modo offline para iniciar a versão preparada. A janela minimiza durante o jogo e recupera o estado ao encerrar. Os logs de cada operação estão em build/launcher-gui-*.log.
+- JOGAR chama o atualizador em modo offline para iniciar a versão preparada. A janela permanece aberta durante o jogo para permitir a segunda instância. Os logs de cada operação estão em build/launcher-gui-*.log.
 - Não fecha operações no meio. A janela tem proteção contra duplicidade, e o atualizador mantém seu mutex original durante cada operação.
 
 ## Fluxo do atualizador

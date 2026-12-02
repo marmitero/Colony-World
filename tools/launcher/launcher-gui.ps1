@@ -131,6 +131,9 @@ $script:stdout=''
 $script:stderr=''
 $script:sequence=0
 $script:job=$null
+$script:gameSession=''
+$script:gameCount=''
+$script:gameRequest=''
 $script:diagnostic=Join-Path $build 'launcher-diagnostic.log'
 $script:command=''
 function Write-Diagnostic($message) {
@@ -209,13 +212,43 @@ function Prepare($mode) {
 $check.Add_Click({Prepare 'normal'})
 $repair.Add_Click({Prepare 'repair'})
 $offline.Add_Click({Prepare 'offline'})
+function Update-GameButton {
+    $count=0
+    if(Test-Path -LiteralPath $script:gameCount -PathType Leaf) {
+        $value=Get-Content -LiteralPath $script:gameCount -ErrorAction SilentlyContinue
+        if($value -match '^[012]$'){$count=[int]$value}
+    }
+    $pending=Test-Path -LiteralPath $script:gameRequest -PathType Leaf
+    $play.Enabled=($count -eq 1 -and -not $pending)
+    $play.Text=if($count -eq 2){'2 JANELAS ABERTAS'}elseif($pending){'ABRINDO...'}else{'JOGAR (2a JANELA)'}
+    if($count -gt 0){
+        $status.Text="$count de 2 janelas abertas."
+        $file.Text='Use contas diferentes para testar multiplayer.'
+    }
+}
 $play.Add_Click({
-    if(-not $script:ready -or $null -ne $script:proc){return}
-    Set-Buttons $true; $status.Text='Iniciando o jogo...'; $file.Text='Abrindo o cliente.'
+    if(-not $script:ready){return}
+    if($null -ne $script:proc) {
+        if($script:stage -ne 'game' -or -not $play.Enabled){return}
+        try {
+            New-Item -ItemType File -Path $script:gameRequest -ErrorAction Stop | Out-Null
+            Update-GameButton
+        } catch {
+            Write-Diagnostic $_.Exception.Message
+            Update-GameButton
+        }
+        return
+    }
+    Set-Buttons $true
+    $script:gameSession=[Guid]::NewGuid().ToString('N')
+    $script:gameCount=Join-Path $build "game-session.$script:gameSession.count"
+    $script:gameRequest=Join-Path $build "game-session.$script:gameSession.request"
+    $status.Text='Iniciando o jogo...'; $file.Text='Abrindo o cliente.'
     try {
+        $env:CW_GAME_SESSION=$script:gameSession
         Begin-Process $exe @('-root',('"'+$root+'\."'),'-play-prepared') 'game'
-        $form.WindowState='Minimized'
     } catch { Fail $_.Exception.Message }
+    finally { Remove-Item Env:CW_GAME_SESSION -ErrorAction SilentlyContinue }
 })
 $env:CW_LAUNCHER_GUI='1'
 $timer=New-Object Windows.Forms.Timer
@@ -242,7 +275,10 @@ $timer.Add_Tick({
                 $file.Text='Arquivo: '+$Matches[1]; $fileBar.Style='Marquee'
             }
         }
-        if(-not $script:proc.HasExited){return}
+        if(-not $script:proc.HasExited){
+            if($script:stage -eq 'game'){Update-GameButton}
+            return
+        }
         $job=$script:job
         $script:proc=$null; $script:job=$null
         $code=Complete-CWProcess $job
@@ -254,6 +290,8 @@ $timer.Add_Tick({
             Start-Update;return
         }
         if($script:stage -eq 'game') {
+            Remove-Item -LiteralPath @($script:gameCount,$script:gameRequest) -Force -ErrorAction SilentlyContinue
+            $play.Text='JOGAR'
             $form.WindowState='Normal'
             if($code -ne 0){Fail "O jogo terminou com erro (codigo $code).";return}
             $status.Text='Jogo encerrado. Pronto para jogar.'; Set-Buttons $false;return
