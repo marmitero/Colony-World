@@ -4,6 +4,7 @@ var visual:Node3D
 var geo:Dictionary
 var forest_geo:Dictionary
 var rust_geo:Dictionary
+var prado_geo:Dictionary
 var regions:Dictionary
 var token:String
 var character:Dictionary
@@ -71,6 +72,7 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	token=session
 	geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
 	forest_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
+	prado_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/prado_collision.json"))
 	rust_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/rust_collision.json"))
 	regions=JSON.parse_string(FileAccess.get_file_as_string("res://world/regions.json"))
 	collision_layer=2
@@ -124,6 +126,9 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 
 func walkable(p:Vector2)->bool:
 	if world.instance_id!="":return world.residence_walkable(p)
+	if p.x<float(regions["prado_boundary_x"]):
+		var o:Array=regions["prado_offset"]
+		return local_walkable(p-Vector2(o[0],o[1]),prado_geo)
 	if p.x<float(regions["boundary_x"]):
 		var o:Array=regions["forest_offset"]
 		return local_walkable(p-Vector2(o[0],o[1]),forest_geo)

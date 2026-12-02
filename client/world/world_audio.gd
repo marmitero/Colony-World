@@ -3,6 +3,7 @@ extends Node
 const TRACKS={
 	"bravamar":preload("res://world/audio/bravamar.ogg"),
 	"bosque":preload("res://world/audio/bosque.ogg"),
+	"prado":preload("res://world/audio/bravamar.ogg"),
 	"ferrugem":preload("res://world/audio/ferrugem.ogg")
 }
 const EFFECTS={
@@ -66,7 +67,7 @@ func set_region(id:String)->void:
 	channels[active].volume_db=-80
 	channels[active].play()
 	blend=0.0
-	ambient_target=0.9 if id=="bosque" else 0.25 if id=="bravamar" else 0.0
+	ambient_target=0.9 if id=="bosque" else 0.45 if id=="prado" else 0.25 if id=="bravamar" else 0.0
 func play_effect(id:String)->void:
 	if not EFFECTS.has(id):return
 	event_count+=1

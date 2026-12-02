@@ -72,7 +72,7 @@ func contractCategory(id string) string {
 	switch id {
 	case "slime_essence", "hide", "meat", "bone", "essence", "bat_wing", "rock_shell", "stone_core", "rust_scrap":
 		return "hunt"
-	case "pine_log", "copper_ore", "dew_herb", "wild_mushroom", "resin", "iron_ore", "rust_stone", "rock_salt":
+	case "pine_log", "copper_ore", "dew_herb", "wild_mushroom", "resin", "iron_ore", "rust_stone", "rock_salt", "meadow_fiber", "meadow_clay":
 		return "gather"
 	case "pine_plank", "charcoal", "copper_ingot", "iron_ingot":
 		return "refine"

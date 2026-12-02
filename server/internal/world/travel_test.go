@@ -44,7 +44,7 @@ func TestContinuousWorld(t *testing.T) {
 	if s.State("b").Map != "bravamar" {
 		t.Fatal("map leak")
 	}
-	if s.Walkable(-117.5, 19) || s.Walkable(-95, 46) || s.Walkable(-145, -3) {
+	if s.Walkable(-117.5, 19) || s.Walkable(-95, 46) || s.Walkable(-238, -3) {
 		t.Fatal("forest bounds")
 	}
 	for i := 0; i < 40; i++ {

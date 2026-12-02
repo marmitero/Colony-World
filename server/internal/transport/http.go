@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.9"
+const Phase = "P1.10"
 
 type Health struct {
 	Service         string `json:"service"`
