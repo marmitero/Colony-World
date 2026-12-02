@@ -9,6 +9,8 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	EconomyFocus     string   `json:"economy_focus,omitempty"`
+	EconomyStep      int      `json:"economy_step,omitempty"`
 	ForgeRoute       int      `json:"forge_route,omitempty"`
 	Phase            string   `json:"phase"`
 	ResumePhase      string   `json:"resume_phase,omitempty"`
@@ -16,13 +18,15 @@ type TutorialProgress struct {
 	LandDeedUnlocked bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
-	ForgeObjective string           `json:"forge_objective,omitempty"`
-	Progress       TutorialProgress `json:"progress"`
-	Title          string           `json:"title"`
-	Objective      string           `json:"objective"`
-	Targets        []string         `json:"targets"`
-	Completed      int              `json:"completed"`
-	Total          int              `json:"total"`
+	EconomyObjective string           `json:"economy_objective,omitempty"`
+	EconomyFocus     string           `json:"economy_focus,omitempty"`
+	ForgeObjective   string           `json:"forge_objective,omitempty"`
+	Progress         TutorialProgress `json:"progress"`
+	Title            string           `json:"title"`
+	Objective        string           `json:"objective"`
+	Targets          []string         `json:"targets"`
+	Completed        int              `json:"completed"`
+	Total            int              `json:"total"`
 }
 type Choice struct {
 	Action string `json:"action"`
@@ -107,6 +111,10 @@ func view(p TutorialProgress) QuestView {
 	}
 	if p.ForgeRoute > 0 {
 		q.ForgeObjective = forgeObjective(p.ForgeRoute)
+	}
+	if p.ForgeRoute >= 5 {
+		q.EconomyObjective = economyObjective(p)
+		q.EconomyFocus = economyFocusLabel(p.EconomyFocus)
 	}
 	return q
 }

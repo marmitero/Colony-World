@@ -290,5 +290,117 @@
     },
     "xp": 54,
     "cooldown_ms": 4000
+  },
+  {
+    "id": "fiber_wrap",
+    "name": "Embalagens de fibra",
+    "profession": "collector",
+    "level": 1,
+    "tier": 1,
+    "npc": "forja_mestra",
+    "station": "oficina_forjaponte",
+    "duration_ms": 12000,
+    "inputs": [
+      {
+        "item_id": "meadow_fiber",
+        "quantity": 2
+      }
+    ],
+    "output": {
+      "item_id": "fiber_wrap",
+      "quantity": 2
+    },
+    "xp": 8,
+    "cooldown_ms": 0
+  },
+  {
+    "id": "clay_flask",
+    "name": "Frascos de argila",
+    "profession": "collector",
+    "level": 10,
+    "tier": 2,
+    "npc": "forja_mestra",
+    "station": "oficina_forjaponte",
+    "duration_ms": 23000,
+    "inputs": [
+      {
+        "item_id": "meadow_clay",
+        "quantity": 2
+      },
+      {
+        "item_id": "charcoal",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "clay_flask",
+      "quantity": 2
+    },
+    "xp": 16,
+    "cooldown_ms": 0
+  },
+  {
+    "id": "travel_bread",
+    "name": "Pão de viagem",
+    "profession": "preparer",
+    "level": 1,
+    "tier": 1,
+    "npc": "nilo",
+    "station": "botica",
+    "duration_ms": 0,
+    "inputs": [
+      {
+        "item_id": "wheat",
+        "quantity": 2
+      },
+      {
+        "item_id": "water",
+        "quantity": 1
+      },
+      {
+        "item_id": "fiber_wrap",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "travel_bread",
+      "quantity": 2
+    },
+    "xp": 20,
+    "cooldown_ms": 4000
+  },
+  {
+    "id": "honey_infusion",
+    "name": "Infusão de mel",
+    "profession": "preparer",
+    "level": 10,
+    "tier": 2,
+    "npc": "nilo",
+    "station": "botica",
+    "duration_ms": 0,
+    "inputs": [
+      {
+        "item_id": "clay_flask",
+        "quantity": 1
+      },
+      {
+        "item_id": "honey",
+        "quantity": 1
+      },
+      {
+        "item_id": "dew_herb",
+        "quantity": 1
+      },
+      {
+        "item_id": "water",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "honey_infusion",
+      "quantity": 2
+    },
+    "xp": 40,
+    "cooldown_ms": 4000
   }
 ]

@@ -1,6 +1,6 @@
 # Roadmap proposto — mundo aberto de Colony World
 
-**Status** · planejamento para aprovação, 02/12/2026. O mapa enviado orienta a topologia. O [atlas](ATLAS_MUNDO_ABERTO.md) identifica todos os blocos e propõe conteúdo por região. Nenhuma implementação da P1.11 foi iniciada nesta revisão de planejamento.
+**Status** · P1.11 aprovada em 02/12/2026. P1.12 entregue para aceite. O mapa enviado orienta a topologia. O [atlas](ATLAS_MUNDO_ABERTO.md) identifica todos os blocos e propõe conteúdo por região.
 
 ## Decisão sobre a P1.11
 
@@ -37,7 +37,7 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 | Ordem | Entrega |
 |---|---|
 | **P1.11** | Rota segura Prado → B03 → B04 → Forjaponte, com cidade, NPCs, missão, comércio e estações. |
-| **P1.12** | Tutorial econômico entre Bravamar e Forjaponte, especializações e receitas T1/T2 que consumam fibra, argila e trigo de forma recorrente. Tarifas, pesos e taxas só entram após teste econômico. |
+| **[P1.12](p1/P1.12.md)** | Tutorial econômico entre Bravamar e Forjaponte, especializações e receitas T1/T2 que consumam fibra, argila e trigo de forma recorrente. Tarifas, pesos e taxas só entram após teste econômico. |
 | **P1.13** | Auditoria da P1, simulação econômica, regressão, demonstração e perfil de desempenho no PC alvo. |
 | **P2.0** | Carregamento contínuo em células, persistência e validação de fronteiras. Preparar servidor e armazenamento de produção antes de testes públicos. |
 | **P2.1** | Leste seguro inicial. Recanto do Cobre B09, reposicionamento do Desfiladeiro Ferrugem B10 e mapa de migração. |

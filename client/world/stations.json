@@ -19,5 +19,12 @@
     "npc": "tovan",
     "profession": "collector",
     "tier": 2
+  },
+  {
+    "id": "oficina_forjaponte",
+    "name": "Oficina pública de Bruna",
+    "npc": "forja_mestra",
+    "profession": "collector",
+    "tier": 2
   }
 ]

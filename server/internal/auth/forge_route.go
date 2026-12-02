@@ -38,6 +38,9 @@ func interactForgeRoute(c *Character, p *TutorialProgress, d *TutorialDialogue, 
 		d.Text = "Provisões entregues. Dário pode registrar sua chegada."
 		return nil
 	}
+	if npc == "forja_mestra" && p.ForgeRoute >= 5 {
+		return interactEconomy(p, d, action)
+	}
 	if action != "talk" {
 		return ErrTutorialAction
 	}
@@ -52,7 +55,11 @@ func interactForgeRoute(c *Character, p *TutorialProgress, d *TutorialDialogue, 
 		p.ForgeRoute = 4
 	case p.ForgeRoute == 4 && npc == "forja_mestra":
 		p.ForgeRoute = 5
+		return interactEconomy(p, d, action)
 	}
 	d.Text = forgeObjective(p.ForgeRoute)
+	if npc == "forja_corretor" && p.ForgeRoute >= 5 {
+		d.Text = "As ordens daqui também aparecem no mercado de Oren, em Bravamar. Anuncie embalagens, frascos ou provisões. Nas compras, retire o pedido na seção Custódia."
+	}
 	return nil
 }

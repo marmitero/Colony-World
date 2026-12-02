@@ -113,3 +113,7 @@ Health e hello anunciam `phase=P1.10`. Snapshots usam `map=prado` e `zone=safe` 
 ### P1.11 — Forjaponte
 
 Health e hello informam `phase=P1.11`. Os IDs de região novos são `corredor`, `baixio` e `forjaponte`. O diálogo usa `forge_deliver` com Caio para a entrega de trigo. O diário expõe `forge_objective` quando a missão regional está ativa ou concluída.
+
+### P1.12 — Ofícios da Estrada
+
+Health e hello informam `phase=P1.12`. O diário pode retornar `economy_objective` e `economy_focus`, com `economy_step` e o identificador da especialização em `progress`. Bruna apresenta as ações `economy_focus_bread` e `economy_focus_infusion` após a Estrada da Ferraria. As rotas existentes de produção e consumo registram o avanço no mesmo salvamento da transação.

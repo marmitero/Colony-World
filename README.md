@@ -207,3 +207,7 @@ A estrada oeste do Prado segue pelo Corredor e pelo Baixio da Ferraria até Forj
 
 ## Launcher automático e visual V3.2
 Baixe o [instalador V3.2](tools/launcher/Instalar-Launcher-V3.bat) e execute na pasta já extraída do Colony World. Abra `launcher.bat` para usar o portal gráfico de Bravamar; `jogar.bat` permanece como alternativa de terminal. O atualizador preserva Godot, build, artes originais, AppData e a instalação original; mantém duas versões em .cw-launcher. [Documentação e diagnóstico](tools/launcher/README.md). A V3.2 prepara o Godot e o servidor antes de habilitar **JOGAR**. A V3.1 foi aprovada no Windows em 01/12/2026. A abertura rápida da V3.2 aguarda aceite.
+
+## P1.12 — Ofícios da Estrada
+
+Após a Estrada da Ferraria, Bruna apresenta as especializações de Preparo e orienta a produção de pão de viagem. A oficina de Forjaponte usa fibra e argila do Prado, e a botica de Nilo em Bravamar transforma esses insumos em provisões T1/T2. [Entrega e roteiro de teste](docs/p1/P1.12.md).

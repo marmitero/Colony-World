@@ -133,7 +133,10 @@ func (s *Service) Craft(token, id, recipe string) (Character, error) {
 		if p.Level < r.Level || c.CraftCooldown(s.now()) > 0 || !c.consumeRecipe(r) {
 			return ErrRecipe
 		}
-		p.XP += r.EffectiveXP(p)
+		p.XP += c.economyRecipeXP(r.ID, r.EffectiveXP(p))
+		if r.ID == "travel_bread" {
+			c.advanceEconomy(economyBakeBread)
+		}
 		for p.Level < 50 && p.XP >= XPRequired(p.Level) {
 			p.XP -= XPRequired(p.Level)
 			p.Level++

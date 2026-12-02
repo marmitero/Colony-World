@@ -1,4 +1,5 @@
 extends Control
+const PROVISION_ITEMS=["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic","travel_bread","honey_infusion"]
 const ContractsPanel=preload("res://ui/contracts_panel.gd")
 var contracts_panel:PanelContainer
 const GameFonts=preload("res://ui/game_fonts.gd")
@@ -580,8 +581,12 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	journal_text=app.label("",17)
 	GameFonts.story(journal_text,21)
 	journal_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	journal_text.custom_minimum_size=Vector2(510,150)
-	jbox.add_child(journal_text)
+	journal_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var journal_scroll:=ScrollContainer.new()
+	journal_scroll.custom_minimum_size=Vector2(510,260)
+	journal_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	jbox.add_child(journal_scroll)
+	journal_scroll.add_child(journal_text)
 	var done:Button=app.button("Fechar diário (J)")
 	done.pressed.connect(toggle_journal)
 	jbox.add_child(done)
@@ -853,10 +858,15 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 	var forge_objective:=String(quest.get("forge_objective",""))
 	if not forge_objective.is_empty():
 		journal_text.text+="\n\nEstrada da Ferraria\n"+forge_objective
+	var economy_objective:=String(quest.get("economy_objective",""))
+	if not economy_objective.is_empty():
+		journal_text.text+="\n\nOfícios da Estrada\n"+economy_objective
+		var focus:=String(quest.get("economy_focus",""))
+		if not focus.is_empty():journal_text.text+="\nEspecialização: "+focus
 
 func close_dialog()->void:
 	if quest_busy:return
-	if active_npc in ["dara","tovan"] and (village.refining.get("active","")!="" or village.player.request_action=="/v1/world/craft" or village.player.queued_path=="/v1/world/craft"):
+	if active_npc in ["dara","tovan","forja_mestra"] and (village.refining.get("active","")!="" or village.player.request_action=="/v1/world/craft" or village.player.queued_path=="/v1/world/craft"):
 		village.player.action("/v1/world/refine_stop",{})
 	dialog_panel.hide()
 	active_npc=""
@@ -1019,9 +1029,9 @@ func update_combat()->void:
 		attribute_buttons[key].disabled=int(data["points"])<=0 or int(data["attributes"][key])>=120 or data["dead"]
 
 func item_icon(id:String)->Texture2D:
-	var custom_path:="res://world/item_icons/farm/"+id+".svg"
+	var atlas_id:=String(item_catalog.get(id,{}).get("icon",id))
+	var custom_path:="res://world/item_icons/farm/"+atlas_id+".svg"
 	if ResourceLoader.exists(custom_path):return load(custom_path) as Texture2D
-	var atlas_id:=String(item_catalog.get(id,{}).get("icon",id)) if id in ["meadow_fiber","meadow_clay"] else id
 	var i:=item_order.find(atlas_id)
 	if i<0 or icon_atlas==null:return null
 	var tex:=AtlasTexture.new()
@@ -1102,7 +1112,7 @@ func consume_selected()->void:
 	if village.player.dead or item_quantity(inventory_selection)<=0:return
 	if inventory_selection in ["potion_health","potion_health_t2"]:
 		village.player.action("/v1/world/potion",{"item":inventory_selection})
-	elif inventory_selection in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"]:
+	elif inventory_selection in PROVISION_ITEMS:
 		village.player.action("/v1/world/consume",{"item":inventory_selection})
 
 func equip_selected()->void:
@@ -1218,13 +1228,13 @@ func refresh_inventory()->void:
 	inventory_equip.disabled=not meets or village.player.dead
 	inventory_equip.text="Desequipar" if equipment.get(item["slot"],"")==inventory_selection else "Equipar"
 	var is_potion:=inventory_selection in ["potion_health","potion_health_t2"]
-	inventory_use.visible=not market_panel.visible and (is_potion or inventory_selection in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"])
+	inventory_use.visible=not market_panel.visible and (is_potion or inventory_selection in PROVISION_ITEMS)
 	inventory_use.text="Consumir "+str(item["name"])
 	inventory_use.disabled=village.player.dead or (is_potion and (int(village.inventory.get("potion_cd_ms",0))>0 or village.combat.get("hp",0)>=village.combat.get("max_hp",0)))
 
 
 func show_item_feedback(message:String)->void:
-	if message.begins_with("Teste de residência preparado") and not quest_busy:
+	if not quest_busy and (message.begins_with("Teste de residência preparado") or (int(quest.get("progress",{}).get("economy_step",0)) in [1,2] and (message.begins_with("Preparo concluído") or message.begins_with("Consumível usado")))):
 		send_quest("quest","/v1/world/quests",HTTPClient.METHOD_GET,"")
 	notify_hud(message)
 	if inventory_panel!=null and inventory_panel.visible:inventory_notice.text=message
@@ -1480,6 +1490,9 @@ func refresh_craft()->void:
 		var label:="Preparador" if profession=="preparer" else "Coletor"
 		var xp:int=int(recipe["xp"])
 		if profession=="collector":xp=roundi(xp*maxf(.1,1-.22*maxi(0,1+int(pr["level"])/10-int(recipe["tier"]))))
+		var focus:=String(quest.get("progress",{}).get("economy_focus",""))
+		if (focus=="bread" and id=="travel_bread") or (focus=="infusion" and id=="honey_infusion"):
+			xp+=int(float(xp)*0.1)
 		if int(pr["level"])>=50:xp=0
 		var output_name:String=item_catalog[recipe["output"]["item_id"]]["name"]
 		button.text="%d× %s · +%d XP %s"%[recipe["output"]["quantity"],output_name,xp,label]
@@ -2078,7 +2091,7 @@ func refresh_buffs(data:Dictionary)->void:
 	for buff in data.get("buffs",[]):
 		var id:String=buff["item"]
 		var seconds:=ceili(float(buff["remaining_ms"])/1000.0)
-		var tag:Dictionary={"wheat_stew":"ATQ +10%","pumpkin_stew":"ATQ +18%","herbal_tea":"EN +25%","honey_tonic":"EN +50%"}
+		var tag:Dictionary={"wheat_stew":"ATQ +10%","pumpkin_stew":"ATQ +18%","herbal_tea":"EN +25%","honey_tonic":"EN +50%","travel_bread":"ATQ +7%","honey_infusion":"EN +35%"}
 		texts.append("%s %ds"%[tag.get(id,id),seconds])
 		tips.append(str(item_catalog.get(id,{}).get("name",id))+" · "+str(seconds)+"s")
 	buff_label.text=" · ".join(texts)
@@ -2466,7 +2479,7 @@ func can_assign_hotbar(binding:String)->bool:
 	if binding=="skill:cut":return true
 	if not binding.begins_with("item:"):return false
 	var id:=binding.substr(5)
-	return item_catalog.has(id) and (id in ["potion_health","potion_health_t2","wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"] or str(item_catalog[id].get("slot",""))!="")
+	return item_catalog.has(id) and (id in ["potion_health","potion_health_t2"] or id in PROVISION_ITEMS or str(item_catalog[id].get("slot",""))!="")
 
 func assign_hotbar(i:int,binding:String)->void:
 	if i<1 or i>=10 or (binding!="" and not can_assign_hotbar(binding)):return
@@ -2511,7 +2524,7 @@ func activate_hotbar(i:int)->void:
 		if item_quantity(id)<=0:notify_hud("Item indisponível na bolsa.");return
 		if id in ["potion_health","potion_health_t2"]:
 			village.player.action("/v1/world/potion",{"item":id})
-		elif id in ["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic"]:
+		elif id in PROVISION_ITEMS:
 			village.player.action("/v1/world/consume",{"item":id})
 		elif item_catalog.has(id):
 			var slot:String=item_catalog[id].get("slot","")

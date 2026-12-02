@@ -74,11 +74,11 @@ func contractCategory(id string) string {
 		return "hunt"
 	case "pine_log", "copper_ore", "dew_herb", "wild_mushroom", "resin", "iron_ore", "rust_stone", "rock_salt", "meadow_fiber", "meadow_clay":
 		return "gather"
-	case "pine_plank", "charcoal", "copper_ingot", "iron_ingot":
+	case "pine_plank", "charcoal", "copper_ingot", "iron_ingot", "fiber_wrap", "clay_flask":
 		return "refine"
 	case "wheat", "pumpkin", "manure", "truffle", "honey", "wax":
 		return "farm"
-	case "potion_health", "potion_health_t2", "wheat_stew", "pumpkin_stew", "herbal_tea", "honey_tonic":
+	case "potion_health", "potion_health_t2", "wheat_stew", "pumpkin_stew", "herbal_tea", "honey_tonic", "travel_bread", "honey_infusion":
 		return "prepare"
 	default:
 		return "supply"

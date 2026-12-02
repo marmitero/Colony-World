@@ -18,10 +18,12 @@ type BuffRecipe struct {
 }
 
 var buffRecipes = map[string]BuffRecipe{
-	"wheat_stew":   {"meal", 180 * time.Second, 1.10, 1},
-	"pumpkin_stew": {"meal", 240 * time.Second, 1.18, 1},
-	"herbal_tea":   {"drink", 180 * time.Second, 1, 1.25},
-	"honey_tonic":  {"drink", 240 * time.Second, 1, 1.50},
+	"travel_bread":   {"meal", 120 * time.Second, 1.07, 1},
+	"honey_infusion": {"drink", 210 * time.Second, 1, 1.35},
+	"wheat_stew":     {"meal", 180 * time.Second, 1.10, 1},
+	"pumpkin_stew":   {"meal", 240 * time.Second, 1.18, 1},
+	"herbal_tea":     {"drink", 180 * time.Second, 1, 1.25},
+	"honey_tonic":    {"drink", 240 * time.Second, 1, 1.50},
 }
 
 func validBuffs(c *Character) bool {
@@ -77,6 +79,9 @@ func (s *Service) ConsumeBuff(token, id, item string) (Character, error) {
 		}
 		next[r.Group] = Buff{item, s.now().Add(r.Duration)}
 		c.Buffs = next
+		if item == "travel_bread" {
+			c.advanceEconomy(economyEatBread)
+		}
 		return nil
 	})
 }
