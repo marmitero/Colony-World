@@ -122,6 +122,18 @@ func _ready()->void:
 		placement["x"]+=prado_offset.x
 		placement["z"]+=prado_offset.y
 		layout["placements"].append(placement)
+	for district in region_geometry.get("northwest",[]):
+		var origin:Array=district["origin"]
+		var district_layout:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+".json"))
+		for mesh in district_layout["meshes"]:
+			for v in mesh["vertices"]:
+				v[0]+=origin[0]
+				v[2]+=origin[1]
+			layout["meshes"].append(mesh)
+		for placement in district_layout["placements"]:
+			placement["x"]+=origin[0]
+			placement["z"]+=origin[1]
+			layout["placements"].append(placement)
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
@@ -203,7 +215,10 @@ func _ready()->void:
 	add_marker("← Prado das Cercas · Nv. 5–9",Vector3(-138,2.6,-3),Color("#efd898"),25)
 	add_marker("Bosque do Orvalho →",Vector3(-148,2.6,-3),Color("#d4e8b4"),24)
 	add_marker("Fazenda abandonada",Vector3(-204,2.5,13),Color("#efd898"),24)
-	add_marker("Rota de Forjaponte · estrada fechada",Vector3(-233,2.6,-4),Color("#efd898"),25)
+	add_marker("← Corredor do Prado · Forjaponte",Vector3(-233,2.6,-4),Color("#efd898"),26)
+	add_marker("← Baixio da Ferraria",Vector3(-285,2.6,-16),Color("#efd898"),25)
+	add_marker("← Forjaponte · Zona segura",Vector3(-335,2.6,-31),Color("#efd898"),26)
+	add_marker("Forjaponte",Vector3(-351,2.5,-34),Color("#efd898"),27)
 	add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
 	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
 	var forest_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
@@ -221,6 +236,13 @@ func _ready()->void:
 		box["x"]+=prado_offset.x
 		box["z"]+=prado_offset.y
 		geo["boxes"].append(box)
+	for district in region_geometry.get("northwest",[]):
+		var origin:Array=district["origin"]
+		var district_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+"_collision.json"))
+		for box in district_geo["boxes"]:
+			box["x"]+=origin[0]
+			box["z"]+=origin[1]
+			geo["boxes"].append(box)
 	for box in geo["boxes"]:
 		var body:=StaticBody3D.new()
 		body.collision_layer=1
@@ -543,11 +565,12 @@ func toggle_markers()->void:
 
 
 func nearest_npc()->String:
-	if not is_instance_valid(player) or map_id!="bravamar":return ""
+	if not is_instance_valid(player) or instance_id!="":return ""
 	var closest:=""
 	var distance:=2.8
 	for id in npc_catalog:
 		var npc:Dictionary=npc_catalog[id]
+		if npc.get("region","bravamar")!=map_id:continue
 		var d:float=player.authority.distance_to(Vector2(npc["x"],npc["z"]))
 		if d<=distance:
 			distance=d
@@ -648,7 +671,7 @@ func select_nearest()->void:
 	var targets:=combat_targets()
 	for id in targets:
 		var m:Dictionary=targets[id]
-		if int(m["hp"])<=0 or region_at(float(m["x"]))!=map_id:continue
+		if int(m["hp"])<=0 or region_at(float(m["x"]),float(m["z"]))!=map_id:continue
 		var d:float=player.authority.distance_to(Vector2(m["x"],m["z"]))
 		if d<best:best=d;nearest=id
 	if selected_mob!=nearest and is_instance_valid(player):player.cancel_auto_attack()
@@ -661,7 +684,7 @@ func mob_at_screen(point:Vector2)->String:
 	var targets:=combat_targets()
 	for id in targets:
 		var m:Dictionary=targets[id]
-		if int(m["hp"])<=0 or region_at(float(m["x"]))!=map_id:continue
+		if int(m["hp"])<=0 or region_at(float(m["x"]),float(m["z"]))!=map_id:continue
 		if player.authority.distance_to(Vector2(m["x"],m["z"]))>14:continue
 		var node:=combat_target_node(id)
 		if not is_instance_valid(node):continue
@@ -719,13 +742,16 @@ func nearest_resource()->String:
 	var best:=2.8
 	for id in resource_states:
 		var r:Dictionary=resource_states[id]
-		if region_at(float(r["x"]))!=map_id:continue
+		if region_at(float(r["x"]),float(r["z"]))!=map_id:continue
 		var d:float=player.authority.distance_to(Vector2(r["x"],r["z"]))
 		if d<=best:best=d;result=id
 	return result
 
 
-func region_at(x:float)->String:
+func region_at(x:float,z:float)->String:
+	for district in region_geometry.get("northwest",[]):
+		var b:Array=district["bounds"]
+		if x>=float(b[0]) and x<float(b[1]) and z>=float(b[2]) and z<=float(b[3]):return district["id"]
 	if x<float(region_geometry["prado_boundary_x"]):return "prado"
 	if x<float(region_geometry["boundary_x"]):return "bosque"
 	if x>float(region_geometry["rust_boundary_x"]):return "ferrugem"

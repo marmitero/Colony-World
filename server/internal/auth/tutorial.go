@@ -9,18 +9,20 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	ForgeRoute       int      `json:"forge_route,omitempty"`
 	Phase            string   `json:"phase"`
 	ResumePhase      string   `json:"resume_phase,omitempty"`
 	Visits           []string `json:"visits"`
 	LandDeedUnlocked bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
-	Progress  TutorialProgress `json:"progress"`
-	Title     string           `json:"title"`
-	Objective string           `json:"objective"`
-	Targets   []string         `json:"targets"`
-	Completed int              `json:"completed"`
-	Total     int              `json:"total"`
+	ForgeObjective string           `json:"forge_objective,omitempty"`
+	Progress       TutorialProgress `json:"progress"`
+	Title          string           `json:"title"`
+	Objective      string           `json:"objective"`
+	Targets        []string         `json:"targets"`
+	Completed      int              `json:"completed"`
+	Total          int              `json:"total"`
 }
 type Choice struct {
 	Action string `json:"action"`
@@ -103,6 +105,9 @@ func view(p TutorialProgress) QuestView {
 			q.Completed = view(TutorialProgress{Phase: p.ResumePhase, Visits: p.Visits}).Completed
 		}
 	}
+	if p.ForgeRoute > 0 {
+		q.ForgeObjective = forgeObjective(p.ForgeRoute)
+	}
 	return q
 }
 func (s *Service) Tutorial(token string) (QuestView, error) {
@@ -141,7 +146,13 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 	before := initialTutorial(c.Tutorial)
 	p := initialTutorial(c.Tutorial)
 	d := TutorialDialogue{Choices: []Choice{}}
-	if action == "talk" {
+	updated := *c
+	if isForgeRouteNPC(npc) {
+		updated.Inventory = append([]ItemStack{}, c.Inventory...)
+		if err := interactForgeRoute(&updated, &p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if action == "talk" {
 		switch p.Phase {
 		case "arrival_visit":
 			if npc == "oren" {
@@ -228,7 +239,7 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	}
 	if !reflect.DeepEqual(before, p) {
-		v := *c
+		v := updated
 		v.Tutorial = &p
 		r.Slots[index] = &v
 		m := s.copyRosters()

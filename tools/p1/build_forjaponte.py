@@ -1,0 +1,100 @@
+"""Generate the P1.11 road, city and mirrored collision/content tables."""
+import json, math, random
+from pathlib import Path
+root=Path(__file__).resolve().parents[2]
+c=root/"client/world"; s=root/"server/internal/world"
+regions=[
+ ("corredor","Corredor do Prado · 7–10",[-264,-13],[-290,-237.5,-47,20],[(26.5,8),(14,8),(0,0),(-13,-2),(-26,-4)],"#98a260"),
+ ("baixio","Baixio da Ferraria · 8–12",[-315,-29],[-340,-290,-65,2],[(25,12),(12,9),(6,4),(0,4),(-7,2),(-25,-3)],"#898363"),
+ ("forjaponte","Forjaponte · cidade metalúrgica",[-371,-44],[-402,-340,-76,-10],[(31,12),(18,11),(10,5),(0,3),(-14,5),(-28,4)],"#92906f"),
+]
+def read(path):return json.loads(path.read_text())
+def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n")
+def mirror(name,data):
+ for folder in (c,s):save(folder/name,data)
+world=read(c/"regions.json")
+world["northwest"]=[dict(id=k,title=t,origin=o,bounds=b) for k,t,o,b,*_ in regions]
+mirror("regions.json",world)
+resources=[item for item in read(c/"resources.json") if not item["id"].startswith(("corredor_","baixio_"))]
+mobs=[item for item in read(s/"mobs.json") if not item["id"].startswith(("corredor_","baixio_"))]
+npcs=[item for item in read(c/"npcs.json") if item.get("region") not in ("corredor","baixio","forjaponte")]
+for key,title,(ox,oz),bounds,road,color in regions:
+ x0,x1,z0,z1=[bounds[0]-ox,bounds[1]-ox,bounds[2]-oz,bounds[3]-oz]
+ meshes,items,boxes=[],[],[]
+ rng=random.Random(key)
+ def surface(name,v,f,tint):
+  meshes.append(dict(id=key+"_"+name,color=tint,variation=True,vertices=v,faces=f))
+ def grid(name,xa,xb,za,zb,height,tint):
+  xs=sorted({xa,xb,*range(math.ceil(xa),math.ceil(xb),4)})
+  zs=sorted({za,zb,*range(math.ceil(za),math.ceil(zb),4)})
+  v=[[x,height,z] for z in zs for x in xs]; f=[]
+  for iz in range(len(zs)-1):
+   for ix in range(len(xs)-1):
+    i=iz*len(xs)+ix; j=i+len(xs)
+    f.extend([[i,i+1,j+1],[i,j+1,j]])
+  surface(name,v,f,tint)
+ def strip(name,points,tint,half=2.3,height=.025):
+  v=[];f=[]
+  for i,(x,z) in enumerate(points):
+   a,b=points[max(0,i-1)],points[min(len(points)-1,i+1)]
+   dx,dz=b[0]-a[0],b[1]-a[1];length=math.hypot(dx,dz)
+   v.extend([[max(x0,min(x1,x-dz/length*half)),height,z+dx/length*half],[max(x0,min(x1,x+dz/length*half)),height,z-dx/length*half]])
+   if i:f.extend([[2*i-2,2*i-1,2*i],[2*i-1,2*i+1,2*i]])
+  surface(name,v,f,tint)
+ def place(asset,x,z,label="",kind="prop",source="",scale=1,solid=None,r=0,y=0):
+  id=f"{key}_{kind}_{len(items):03d}"
+  items.append(dict(id=id,asset=asset,asset_source=source,x=x,z=z,y=y,rotation=r,scale=scale,label=label,kind=kind))
+  if solid:boxes.append(dict(id=id,x=x,z=z,hx=solid[0],hz=solid[1],height=solid[2],rot=r))
+  return id
+ def npc(id,name,role,x,z,asset,bio,dialog):
+  place(asset,x,z,kind="npc")
+  items[-1]["id"]=id
+  boxes.append(dict(id=id,x=x,z=z,hx=.325,hz=.325,height=1.75,rot=0))
+  npcs.append(dict(id=id,name=name,role=role,x=x+ox,z=z+oz,asset=asset,bio=bio,dialog=dialog,color="#e5cdaa",region=key))
+ def mob(asset,source,label,level,x,z):
+  id=place(asset,x,z,label,"creature",source);items[-1]["level"]=level
+  mobs.append(dict(id=id,species=asset,name=label,level=level,x=x+ox,z=z+oz))
+ def node(asset,source,label,item,tool,x,z,tier=1,scale=1,solid=None):
+  id=place(asset,x,z,label,"resource",source,scale,solid)
+  resources.append(dict(id=id,name=label,item=item,tool=tool,x=x+ox,z=z+oz,tier=tier,capacity=4,interval_ms=6500,respawn_ms=150000))
+ grid("floor",x0,x1,z0,z1,0,color)
+ strip("road",road,"#c1ad83")
+ if key=="corredor":
+  place("gazebo",-8,-8,"Posto das Caravanas","landmark",scale=1.18)
+  place("cart",-5,-7,solid=(1,.6,1))
+  for x in range(-18,12,3):place("fence",x,9,solid=(1,.10,1))
+  npc("corredor_capataz","Bento","Capataz das caravanas",-8,-5.2,"npc_ranger","Mantém as carroças na estrada.","Siga pela ponte do Baixio para levar provisões a Forjaponte.")
+  for x,z in [(10,-13),(16,-15),(-5,15),(-17,14)]:mob("pig","forest","Porco feral da estrada",7,x,z)
+  for x,z in [(18,-4),(7,-8),(-12,12),(-19,-10)]:node("fern","forest","Fibra da estrada","meadow_fiber","hand",x,z)
+ if key=="baixio":
+  grid("riacho",0,6,z0,z1,.01,"#658681")
+  strip("ponte",[(7,4),(-1,4)],"#98774e",2.3,.046)
+  for name,lo,hi in [("margem_sul",z0,1.65),("margem_norte",6.35,z1)]:
+   boxes.append(dict(id=key+"_"+name,x=3,z=(lo+hi)/2,hx=3,hz=(hi-lo)/2,height=.5,rot=0))
+  for x in [0,2,4,6]:
+   for z in [1.65,6.35]:place("fence",x,z,solid=(.85,.1,1))
+  place("arch",-16,-20,"Pedreira da Ferraria","landmark",scale=1.5)
+  npc("baixio_guarda","Rute","Batedora do Baixio",-6,-1,"npc_warrior","Conhece os desvios da pedreira.","A ponte segue livre. Os salteadores ficam longe da estrada.")
+  for x,z in [(-20,-15),(-11,-17),(18,22),(19,-17)]:mob("rust_raider","rust","Salteador do Baixio",9,x,z)
+  for x,z in [(-13,-13),(-19,-9),(12,-7),(19,19)]:node("boulder","rust","Pedra da ferraria","rust_stone","pickaxe",x,z,2,.65,(.5,.5,1))
+ if key=="forjaponte":
+  strip("praca",[(0,-5),(0,10)],"#ac9a88",7,.035)
+  for asset,x,z,scale,hx,hz,label in [
+   ("smith",-9,-9,2.44,5.5,4,"Ferraria de Bruna"),("house2",-21,13,2.56,3.7,5.6,"Casa dos Mineiros"),
+   ("inn",11,-12,2,4.9,6.7,"Pousada da Ponte"),("sawmill",-22,-15,2.53,5.4,4.2,"Pátio de Oficinas")]:
+   id=place(asset,x,z,label,"building",scale=scale,solid=(hx,hz,2.05))
+   items[-1]["service"]=id
+  place("market",-8,12,"Mercado da Ponte","landmark",scale=1.1)
+  place("well",5,10,solid=(.65,.65,1.1))
+  npc("forja_mestra","Bruna","Mestra metalúrgica",-8,-3.5,"npc_warrior","Coordena os fornos da cidade.","Use esta forja para trabalhar cobre e ferro.")
+  npc("forja_cartografo","Dário","Cartógrafo da Ponte",14,9,"npc_ranger","Registra as rotas abertas.","O caminho de volta passa pelo Baixio e pelo Prado.")
+  npc("forja_guarda","Lídia","Guarda das Minas",21,15,"npc_warrior","Patrulha a entrada da cidade.","A estrada de volta ao Baixio é segura contra PvP.")
+  npc("forja_corretor","Caio","Corretor metalúrgico",-5,9,"npc_rogue","Organiza as ordens do mercado.","O livro de ordens é compartilhado com Bravamar.")
+  npc("forja_curandeira","Eva","Curandeira da Ponte",10,-3,"npc_cleric","Acolhe mineiros feridos.","Dário registra Forjaponte como ponto de retorno após a entrega das provisões.")
+ for _ in range(65 if key!="forjaponte" else 30):
+  x,z=round(rng.uniform(x0+2,x1-2),2),round(rng.uniform(z0+2,z1-2),2)
+  if (abs(x)<7 and key=="baixio") or any(math.dist((x,z),q)<8 for q in road) or any(math.dist((x,z),(p["x"],p["z"]))<4 for p in items):continue
+  place(rng.choice(["grass","bush","flowers","rock","tree"]),x,z,scale=round(rng.uniform(.65,1.15),2))
+ save(c/(key+".json"),dict(meshes=meshes,placements=items))
+ mirror(key+"_collision.json",dict(version=1,spawn=[2,6],bounds=[x0,x1,z0],max_z=z1,radius=.32,arena=dict(center=[0,0],radius=-1),piers=[],boxes=boxes))
+save(s/"mobs.json",mobs);mirror("resources.json",resources);mirror("npcs.json",npcs)

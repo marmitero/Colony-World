@@ -73,11 +73,11 @@ func TestTownServicesReachableFromSpawn(t *testing.T) {
 	queue := []cell{{}}
 	seen := map[cell]bool{{}: true}
 	reached := map[string]bool{}
-	for i := 0; i < len(queue) && len(reached) < len(npcCatalog); i++ {
+	for i := 0; i < len(queue); i++ {
 		p := queue[i]
 		x, z := start.X+float64(p.x)*step, start.Z+float64(p.z)*step
 		for id, npc := range npcCatalog {
-			if distance(x, z, npc.X, npc.Z) < InteractionDistance-.2 {
+			if npc.Region == "" && distance(x, z, npc.X, npc.Z) < InteractionDistance-.2 {
 				reached[id] = true
 			}
 		}
@@ -93,8 +93,8 @@ func TestTownServicesReachableFromSpawn(t *testing.T) {
 			}
 		}
 	}
-	for id := range npcCatalog {
-		if !reached[id] {
+	for id, npc := range npcCatalog {
+		if npc.Region == "" && !reached[id] {
 			t.Errorf("NPC %s disconnected from Bravamar spawn", id)
 		}
 	}

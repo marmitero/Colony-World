@@ -4,6 +4,9 @@ const TRACKS={
 	"bravamar":preload("res://world/audio/bravamar.ogg"),
 	"bosque":preload("res://world/audio/bosque.ogg"),
 	"prado":preload("res://world/audio/bravamar.ogg"),
+	"corredor":preload("res://world/audio/bosque.ogg"),
+	"baixio":preload("res://world/audio/ferrugem.ogg"),
+	"forjaponte":preload("res://world/audio/bravamar.ogg"),
 	"ferrugem":preload("res://world/audio/ferrugem.ogg")
 }
 const EFFECTS={

@@ -109,3 +109,7 @@ Health e hello anunciam `phase=P1.9`. A posição usa `zone=arena` no círculo d
 ### P1.10 — Prado das Cercas
 
 Health e hello anunciam `phase=P1.10`. Snapshots usam `map=prado` e `zone=safe` na região a oeste do Bosque. O fluxo de movimento, coleta e combate permanece no protocolo v1.
+
+### P1.11 — Forjaponte
+
+Health e hello informam `phase=P1.11`. Os IDs de região novos são `corredor`, `baixio` e `forjaponte`. O diálogo usa `forge_deliver` com Caio para a entrega de trigo. O diário expõe `forge_objective` quando a missão regional está ativa ou concluída.

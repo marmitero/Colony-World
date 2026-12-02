@@ -7,6 +7,15 @@ import (
 )
 
 func TestPradoFromBravamarSpawn(t *testing.T) {
+	testRouteFromBravamar(t, "prado", func(x, z float64) bool { return x < -148 && math.Abs(z+3) < 1 })
+}
+
+func TestForjaponteFromBravamarSpawnAndBack(t *testing.T) {
+	testRouteFromBravamar(t, "forjaponte", func(x, z float64) bool { return x < -365 && math.Abs(z+39) < 1 })
+}
+
+func testRouteFromBravamar(t *testing.T, destination string, reaches func(x, z float64) bool) {
+	t.Helper()
 	s := New()
 	now := time.Now()
 	s.now = func() time.Time { return now }
@@ -23,7 +32,7 @@ func TestPradoFromBravamarSpawn(t *testing.T) {
 	for cursor := 0; cursor < len(queue); cursor++ {
 		here := queue[cursor]
 		x, z := initial.X+float64(here.x)*stride, initial.Z+float64(here.z)*stride
-		if x < -148 && math.Abs(z+3) < 1 {
+		if s.Region(x, z) == destination && reaches(x, z) {
 			goal = here
 			found = true
 			break
@@ -33,7 +42,7 @@ func TestPradoFromBravamarSpawn(t *testing.T) {
 			if _, seen := parent[next]; seen {
 				continue
 			}
-			if x+float64(d.x)*stride > 5 || z+float64(d.z)*stride < -26 || z+float64(d.z)*stride > 22 {
+			if x+float64(d.x)*stride > 5 || z+float64(d.z)*stride < -70 || z+float64(d.z)*stride > 22 {
 				continue
 			}
 			clear := true
@@ -52,28 +61,81 @@ func TestPradoFromBravamarSpawn(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("Prado is not reachable on foot from Bravamar")
+		t.Fatalf("%s is not reachable on foot from Bravamar", destination)
 	}
 	var route []cell
 	for v := goal; v != origin; v = parent[v] {
 		route = append(route, v)
 	}
 	pos := initial
-	seenBosque := false
-	for i := len(route) - 1; i >= 0; i-- {
-		to, from := route[i], parent[route[i]]
+	regions := map[string]bool{}
+	walk := func(from, to cell) {
 		now = now.Add(100 * time.Millisecond)
 		next, err := s.Move(initial.CharacterID, Input{DX: float64(to.x - from.x), DZ: float64(to.z - from.z)})
-		if err != nil || next.Instance != "" || math.Abs(distance(pos.X, pos.Z, next.X, next.Z)-stride) > .001 {
+		if err != nil || next.Zone != "safe" || next.Instance != "" || math.Abs(distance(pos.X, pos.Z, next.X, next.Z)-stride) > .001 {
 			t.Fatalf("walking interrupted at %+v -> %+v: %v", pos, next, err)
 		}
-		if next.Map == "bosque" {
-			seenBosque = true
-		}
+		regions[next.Map] = true
 		pos = next
 	}
-	if !seenBosque || pos.Map != "prado" || pos.Zone != "safe" {
-		t.Fatalf("unexpected route destination: %+v", pos)
+	for i := len(route) - 1; i >= 0; i-- {
+		walk(parent[route[i]], route[i])
 	}
-	t.Logf("Bravamar spawn -> Bosque -> Prado: %d walk steps, arrival %.2f, %.2f", len(route), pos.X, pos.Z)
+	if pos.Map != destination || !regions["bosque"] || !regions["prado"] || (destination == "forjaponte" && (!regions["corredor"] || !regions["baixio"])) {
+		t.Fatalf("unexpected traversal: %+v through %v", pos, regions)
+	}
+	if destination == "forjaponte" {
+		saved := NewCombat(s)
+		saved.players[initial.CharacterID] = &encounter{hp: 50, maxHP: 100}
+		restored := NewCombat(New())
+		if err := restored.Restore(NewGather(restored.movement), saved.Checkpoint(NewGather(s))); err != nil || restored.movement.State(initial.CharacterID) != pos {
+			t.Fatal("checkpoint did not preserve continuous position", err)
+		}
+	}
+	for _, point := range route {
+		walk(point, parent[point])
+	}
+	if pos.Map != "bravamar" || distance(pos.X, pos.Z, initial.X, initial.Z) > .001 {
+		t.Fatal("return path failed", pos)
+	}
+	t.Logf("Bravamar → %s → Bravamar: %d continuous walking steps", destination, 2*len(route))
+}
+
+func TestForjaponteServicesAndReturn(t *testing.T) {
+	s := New()
+	const id = "visitor"
+	if s.NearAnyNPC(id, "forja_corretor") || s.NearRecipeNPC(id, "tovan") {
+		t.Fatal("remote service accessible from Bravamar spawn")
+	}
+	for _, npcID := range []string{"forja_corretor", "forja_mestra", "forja_cartografo", "forja_curandeira", "forja_guarda", "corredor_capataz", "baixio_guarda"} {
+		n, _ := NPCByID(npcID)
+		approachFound := false
+		for i := 0; i < 24; i++ {
+			angle := float64(i) * math.Pi / 12
+			x, z := n.X+1.5*math.Cos(angle), n.Z+1.5*math.Sin(angle)
+			if !s.Walkable(x, z) {
+				continue
+			}
+			v := s.initial(id)
+			v.X, v.Z = x, z
+			s.classify(&v.Position)
+			s.states[id] = v
+			if s.NearAnyNPC(id, npcID) {
+				if npcID == "forja_mestra" && !s.NearRecipeNPC(id, "tovan") {
+					t.Fatal("alternate forge not available")
+				}
+				approachFound = true
+				break
+			}
+		}
+		if !approachFound {
+			t.Fatal("NPC no approach", npcID)
+		}
+	}
+	if p := s.respawn(id, true); p.Map != "forjaponte" || !s.Walkable(p.X, p.Z) {
+		t.Fatal("discovered respawn", p)
+	}
+	if p := s.respawn(id, false); p.Map != "bravamar" {
+		t.Fatal("undiscovered respawn", p)
+	}
 }

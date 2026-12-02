@@ -22,17 +22,33 @@ var rustData []byte
 //go:embed prado_collision.json
 var pradoData []byte
 
+//go:embed corredor_collision.json
+var corredorData []byte
+
+//go:embed baixio_collision.json
+var baixioData []byte
+
+//go:embed forjaponte_collision.json
+var forjaponteData []byte
+
+type NorthwestRegion struct {
+	ID     string     `json:"id"`
+	Origin [2]float64 `json:"origin"`
+	Bounds [4]float64 `json:"bounds"`
+}
+
 //go:embed regions.json
 var regionData []byte
 
 type Regions struct {
-	PradoOffset    [2]float64 `json:"prado_offset"`
-	PradoBoundaryX float64    `json:"prado_boundary_x"`
-	ForestOffset   [2]float64 `json:"forest_offset"`
-	RustOffset     [2]float64 `json:"rust_offset"`
-	RustBoundaryX  float64    `json:"rust_boundary_x"`
-	FuturePVX      float64    `json:"future_pvp_x"`
-	BoundaryX      float64    `json:"boundary_x"`
+	Northwest      []NorthwestRegion `json:"northwest"`
+	PradoOffset    [2]float64        `json:"prado_offset"`
+	PradoBoundaryX float64           `json:"prado_boundary_x"`
+	ForestOffset   [2]float64        `json:"forest_offset"`
+	RustOffset     [2]float64        `json:"rust_offset"`
+	RustBoundaryX  float64           `json:"rust_boundary_x"`
+	FuturePVX      float64           `json:"future_pvp_x"`
+	BoundaryX      float64           `json:"boundary_x"`
 }
 
 type Box struct {
@@ -94,6 +110,7 @@ type Service struct {
 	forest             Geometry
 	rust               Geometry
 	regions            Regions
+	northwest          map[string]Geometry
 	states             map[string]entry
 	residenceBuildings map[string][]auth.Building
 	now                func() time.Time
@@ -122,7 +139,15 @@ func New() *Service {
 	if e := json.Unmarshal(regionData, &regions); e != nil {
 		panic(e)
 	}
-	return &Service{geom: g, prado: prado, forest: forest, rust: rust, regions: regions, states: map[string]entry{}, residenceBuildings: map[string][]auth.Building{}, now: time.Now}
+	northwest := map[string]Geometry{}
+	for id, data := range map[string][]byte{"corredor": corredorData, "baixio": baixioData, "forjaponte": forjaponteData} {
+		var geometry Geometry
+		if err := json.Unmarshal(data, &geometry); err != nil {
+			panic(err)
+		}
+		northwest[id] = geometry
+	}
+	return &Service{northwest: northwest, geom: g, prado: prado, forest: forest, rust: rust, regions: regions, states: map[string]entry{}, residenceBuildings: map[string][]auth.Building{}, now: time.Now}
 }
 func (s *Service) initial(id string) entry {
 	return entry{Position: Position{Map: "bravamar", X: s.geom.Spawn[0], Z: s.geom.Spawn[1], Zone: "safe", CharacterID: id}, last: s.now()}
@@ -282,6 +307,12 @@ func (g Geometry) Walkable(x, z float64) bool {
 
 // Region is descriptive only; movement never changes coordinates on crossing.
 func (s *Service) Region(x, z float64) string {
+	for _, region := range s.regions.Northwest {
+		b := region.Bounds
+		if x >= b[0] && x < b[1] && z >= b[2] && z <= b[3] {
+			return region.ID
+		}
+	}
 	if x < s.regions.PradoBoundaryX {
 		return "prado"
 	}
@@ -294,7 +325,15 @@ func (s *Service) Region(x, z float64) string {
 	return "bravamar"
 }
 func (s *Service) Walkable(x, z float64) bool {
-	switch s.Region(x, z) {
+	id := s.Region(x, z)
+	if geometry, ok := s.northwest[id]; ok {
+		for _, region := range s.regions.Northwest {
+			if region.ID == id {
+				return geometry.Walkable(x-region.Origin[0], z-region.Origin[1])
+			}
+		}
+	}
+	switch id {
 	case "prado":
 		return s.prado.Walkable(x-s.regions.PradoOffset[0], z-s.regions.PradoOffset[1])
 	case "bosque":
@@ -307,9 +346,22 @@ func (s *Service) Walkable(x, z float64) bool {
 
 // Defeat recovery is not regional travel.
 func (s *Service) Respawn(id string) Position {
+	return s.respawn(id, false)
+}
+func (s *Service) respawn(id string, discovered bool) Position {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := s.initial(id)
+	if previous, ok := s.states[id]; ok && discovered && (previous.Map == "forjaponte" || previous.Map == "baixio") {
+		for _, region := range s.regions.Northwest {
+			if region.ID == "forjaponte" {
+				g := s.northwest[region.ID]
+				v.X, v.Z = region.Origin[0]+g.Spawn[0], region.Origin[1]+g.Spawn[1]
+				s.classify(&v.Position)
+				break
+			}
+		}
+	}
 	s.states[id] = v
 	return v.Position
 }

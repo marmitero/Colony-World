@@ -322,7 +322,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	stop_button.pressed.connect(func():village.player.cancel_auto_attack())
 	context_box.add_child(stop_button)
 	stop_button.hide()
-	respawn_button=hud_button("Renascer","Retornar a Bravamar")
+	respawn_button=hud_button("Renascer","Retornar ao ponto seguro da região")
 	respawn_button.pressed.connect(func():village.player.action("/v1/world/respawn",{}))
 	context_box.add_child(respawn_button)
 	respawn_button.hide()
@@ -498,7 +498,11 @@ func update_status()->void:
 		previous_region=village.map_id
 		if is_instance_valid(world_audio):world_audio.set_region("bosque" if previous_region=="residence" else previous_region)
 		show_region_banner()
-	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id!="bravamar" else "Zona segura"
+	for district in village.region_geometry.get("northwest",[]):
+		if village.map_id==district["id"]:
+			region_title.text=String(district["title"]).to_upper()
+			break
+	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id not in ["bravamar","forjaponte"] else "Zona segura"
 	if village.player.zone=="arena":
 		zone_label.text="Arena PvP"
 	zone_label.add_theme_color_override("font_color",Color("#ffb294") if village.player.zone=="arena" else Color("#a8d89b"))
@@ -789,13 +793,14 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			choices.add_child(offer)
 		if active_npc=="nilo":
 			choices.add_child(app.label("PREPARO · receitas T1 e T2",14,Color("#ead2a3")))
-		if active_npc=="oren":
+		if active_npc in ["oren","forja_corretor"]:
 			var market_button:Button=app.button("Mercado · ordens e retiradas")
 			market_button.pressed.connect(func():close_dialog();open_market())
 			choices.add_child(market_button)
-			var contract_button:Button=app.button("Contratos · encomendas e serviços")
-			contract_button.pressed.connect(func():close_dialog();contracts_panel.open())
-			choices.add_child(contract_button)
+			if active_npc=="oren":
+				var contract_button:Button=app.button("Contratos · encomendas e serviços")
+				contract_button.pressed.connect(func():close_dialog();contracts_panel.open())
+				choices.add_child(contract_button)
 		if active_npc=="sela":
 			var property_button:Button=app.button("Residências · escritura e acesso")
 			property_button.pressed.connect(func():close_dialog();open_residence())
@@ -809,7 +814,7 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 				var title:Label=app.label("%s · T%d"%[station["name"],station["tier"]],14,Color("#f2dfa0"))
 				choices.add_child(title)
 		for recipe in recipes:
-			if recipe["npc"]!=active_npc:continue
+			if recipe["npc"]!=active_npc and not (active_npc=="forja_mestra" and recipe["npc"]=="tovan"):continue
 			var button:Button=app.button(recipe["name"],true)
 			button.custom_minimum_size.y=52 if active_npc=="nilo" else 42
 			button.add_theme_font_size_override("font_size",12)
@@ -819,7 +824,7 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			if craft_button==null:
 				craft_button=button
 				craft_recipe=recipe
-		if active_npc in ["dara","tovan"]:
+		if active_npc in ["dara","tovan","forja_mestra"]:
 			refine_cancel=app.button("Cancelar lote")
 			refine_cancel.pressed.connect(func():village.player.action("/v1/world/refine_stop",{}))
 			choices.add_child(refine_cancel)
@@ -844,6 +849,10 @@ Procure: "+", ".join(lines)
 	if quest["progress"]["land_deed_unlocked"]:journal_text.text+="
 
 Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · Terrenos para consultar o registro."
+
+	var forge_objective:=String(quest.get("forge_objective",""))
+	if not forge_objective.is_empty():
+		journal_text.text+="\n\nEstrada da Ferraria\n"+forge_objective
 
 func close_dialog()->void:
 	if quest_busy:return
@@ -2191,7 +2200,7 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	market_panel.hide()
 
 func open_market()->void:
-	if village.nearest_npc()!="oren" or village.player.dead or not village.player.online:return
+	if village.nearest_npc() not in ["oren","forja_corretor"] or village.player.dead or not village.player.online:return
 	if village.dialog_open:return
 	village.release_mouse()
 	village.player.cancel_auto_attack()

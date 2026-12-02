@@ -5,6 +5,7 @@ var geo:Dictionary
 var forest_geo:Dictionary
 var rust_geo:Dictionary
 var prado_geo:Dictionary
+var northwest_geo:Dictionary={}
 var regions:Dictionary
 var token:String
 var character:Dictionary
@@ -75,6 +76,9 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	prado_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/prado_collision.json"))
 	rust_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/rust_collision.json"))
 	regions=JSON.parse_string(FileAccess.get_file_as_string("res://world/regions.json"))
+	for district in regions.get("northwest",[]):
+		var id:String=district["id"]
+		northwest_geo[id]=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+id+"_collision.json"))
 	collision_layer=2
 	collision_mask=1
 	motion_mode=CharacterBody3D.MOTION_MODE_FLOATING
@@ -126,6 +130,12 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 
 func walkable(p:Vector2)->bool:
 	if world.instance_id!="":return world.residence_walkable(p)
+	var id:String=world.region_at(p.x,p.y)
+	if northwest_geo.has(id):
+		for district in regions.get("northwest",[]):
+			if district["id"]==id:
+				var origin:Array=district["origin"]
+				return local_walkable(p-Vector2(origin[0],origin[1]),northwest_geo[id])
 	if p.x<float(regions["prado_boundary_x"]):
 		var o:Array=regions["prado_offset"]
 		return local_walkable(p-Vector2(o[0],o[1]),prado_geo)
@@ -558,7 +568,7 @@ func auto_step()->Vector2:
 	var destination:=Vector2(mob["x"],mob["z"])
 	var pos:=Vector2(position.x,position.z)
 	var gap:=destination-authority
-	if int(mob["hp"])<=0 or world.region_at(float(mob["x"]))!=world.map_id or gap.length()>22:
+	if int(mob["hp"])<=0 or world.region_at(float(mob["x"]),float(mob["z"]))!=world.map_id or gap.length()>22:
 		cancel_auto_attack()
 		return Vector2.ZERO
 	var in_range:=gap.length()<=2.05 and pos.distance_to(destination)<=2.1 and route_clear(authority,destination)

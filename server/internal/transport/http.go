@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.10"
+const Phase = "P1.11"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -119,9 +119,8 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			authError(w, e)
 			return
 		}
-		oren, _ := world.NPCByID("oren")
 		reject := func() { write(w, 409, map[string]any{"error": "market_unavailable", "market": s.MarketView(c.ID)}) }
-		if !movement.NearNPC(c.ID, oren) || combat.State(c).Combat.Dead {
+		if !movement.NearAnyNPC(c.ID, "oren", "forja_corretor") || combat.State(c).Combat.Dead {
 			write(w, 409, map[string]string{"error": "market_unavailable"})
 			return
 		}
@@ -803,8 +802,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			authError(w, auth.ErrRecipe)
 			return
 		}
-		npc, ok := world.NPCByID(recipe.NPC)
-		if !ok || !movement.NearNPC(c.ID, npc) || combat.State(c).Combat.Dead {
+		if !movement.NearRecipeNPC(c.ID, recipe.NPC) || combat.State(c).Combat.Dead {
 			authError(w, auth.ErrRecipe)
 			return
 		}
@@ -894,6 +892,8 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		write(w, 200, q)
 	})
 	mux.HandleFunc("POST /v1/world/interact", func(w http.ResponseWriter, r *http.Request) {
+		worldMu.Lock()
+		defer worldMu.Unlock()
 		c, e := s.Selected(bearer(r))
 		if e != nil {
 			authError(w, e)
@@ -911,7 +911,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			write(w, 404, map[string]string{"error": "npc_missing"})
 			return
 		}
-		if !movement.NearNPC(c.ID, n) {
+		if !movement.NearNPC(c.ID, n) || (n.Region != "" && combat.State(c).Combat.Dead) {
 			write(w, 409, map[string]string{"error": "npc_too_far"})
 			return
 		}

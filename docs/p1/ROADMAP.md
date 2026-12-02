@@ -15,13 +15,13 @@ P0.1–P0.15 integralmente aprovadas em 29/11/2026. P1 autorizada pelo usuário 
 | P1.8 ⏳ entregue para aceite | Encomendas verificáveis entre jogadores, pagamento reservado, prazo, aceitação, entrega atômica, cancelamento, abandono e custódia; trabalho NPC avançado P2 |
 | P1.9 ✅ concluída e aprovada (02/12/2026) | Arena PvP livre em Bravamar, proteção bilateral na borda, entrada e saída livres, cura e renascimento seguro sem perdas. [Entrega](P1.9.md) |
 | P1.10 ⏳ entregue para aceite | Prado das Cercas Z2, fazenda abandonada, recursos, criaturas e travessia contínua. [Entrega](P1.10.md) |
-| P1.11 · escopo proposto | Corredor seguro Prado → dois trechos azuis → Forjaponte C2, com NPCs, missões e estações comerciais. [Plano de implementação](../ROADMAP_MUNDO_ABERTO.md#escopo-mínimo-e-checkpoints-da-p111) |
+| P1.11 ⏳ entregue para aceite | Travessia contínua pelo Corredor e Baixio até Forjaponte, NPCs, mercado compartilhado, refino e missão. [Entrega](P1.11.md) |
 | P1.12 | Tutorial econômico integrado, receitas T1/T2 faltantes, consumo recorrente e especialização |
 | P1.13 | Simulação de economia, inventário de assets, auditoria, regressão e demonstração P1 |
 
 O número de entregas pode ser refinado antes de começar a etapa correspondente, mantendo escopo. O piloto deve permitir especialização civil sem combate obrigatório após mercado e cadeias disponíveis; não afirmar que isso já ocorre integralmente em P1.2. Persistência Go local preservada nesta entrada; requisito PostgreSQL/servidor público continua alvo de produção e deverá ser tratado antes de escala.
 
-**Backlog de polimento visual:** revisão geral futura da mochila/inventário e demais interfaces; não é requisito pendente da P1.7 nem bloqueia o avanço após aprovação. P1.8 aguarda aceite. A P1.10 aguarda aceite. A próxima etapa do roadmap é P1.11.
+**Backlog de polimento visual:** revisão geral futura da mochila/inventário e demais interfaces; não é requisito pendente da P1.7 nem bloqueia o avanço após aprovação. P1.8 aguarda aceite. A P1.10 aguarda aceite. A P1.11 aguarda aceite. A próxima etapa planejada é P1.12.
 
 **Launcher visual V3.1.** Etapa concluída e aprovada em 01/12/2026 após confirmação de funcionamento no Windows pelo usuário. [Documentação do launcher](../../tools/launcher/README.md).
 

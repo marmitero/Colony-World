@@ -201,5 +201,9 @@ Entre no círculo central de Bravamar, selecione outro jogador com Tab ou clique
 
 Nova região segura contra PvP a oeste do Bosque do Orvalho, com nível recomendado 5–9. A travessia é contínua e leva a uma fazenda abandonada, pontos de coleta e grupos de criaturas. [Entrega e roteiro de validação](docs/p1/P1.10.md).
 
+## P1.11 — Forjaponte
+
+A estrada oeste do Prado segue pelo Corredor e pelo Baixio da Ferraria até Forjaponte. A cidade tem mercado compartilhado, refino de metais e uma missão que registra o retorno seguro. [Entrega e testes](docs/p1/P1.11.md).
+
 ## Launcher automático e visual V3.2
 Baixe o [instalador V3.2](tools/launcher/Instalar-Launcher-V3.bat) e execute na pasta já extraída do Colony World. Abra `launcher.bat` para usar o portal gráfico de Bravamar; `jogar.bat` permanece como alternativa de terminal. O atualizador preserva Godot, build, artes originais, AppData e a instalação original; mantém duas versões em .cw-launcher. [Documentação e diagnóstico](tools/launcher/README.md). A V3.2 prepara o Godot e o servidor antes de habilitar **JOGAR**. A V3.1 foi aprovada no Windows em 01/12/2026. A abertura rápida da V3.2 aguarda aceite.

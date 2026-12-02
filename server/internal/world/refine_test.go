@@ -64,3 +64,36 @@ func TestRefineChannel(t *testing.T) {
 		t.Fatal("duplicate")
 	}
 }
+
+func TestRefineCopperAtForjaponte(t *testing.T) {
+	m := New()
+	r := NewRefiner(m)
+	now := time.Now()
+	r.now = func() time.Time { return now }
+	ch := auth.Character{ID: "forge-worker", Level: 1, Inventory: []auth.ItemStack{{ItemID: "copper_ore", Quantity: 3}, {ItemID: "charcoal", Quantity: 1}}}
+	npc, _ := NPCByID("forja_mestra")
+	pos := m.initial(ch.ID)
+	pos.X, pos.Z = npc.X+1.5, npc.Z
+	m.classify(&pos.Position)
+	m.states[ch.ID] = pos
+	recipe, _ := auth.RecipeByID("copper_ingot_t1")
+	cv := CombatView{HP: 200}
+	if err := r.Start(ch, cv, "forge", recipe); err != nil {
+		t.Fatal(err)
+	}
+	awards := 0
+	award := func(id string) (auth.Character, error) {
+		if id != recipe.ID {
+			t.Fatal(id)
+		}
+		awards++
+		return ch, nil
+	}
+	for i := 0; i < 20; i++ {
+		now = now.Add(time.Second)
+		r.Step(ch, cv, "forge", false, award)
+	}
+	if v := r.View(ch.ID, "forge"); awards != 1 || v.Item != "copper_ingot" || v.Quantity != 2 {
+		t.Fatal(awards, v)
+	}
+}

@@ -49,8 +49,7 @@ func (r *Refiner) clearExpired() {
 	}
 }
 func (r *Refiner) valid(c auth.Character, cv CombatView, recipe auth.Recipe) bool {
-	n, ok := NPCByID(recipe.NPC)
-	return ok && !cv.Dead && r.movement.NearNPC(c.ID, n) && c.CanCraft(recipe, r.now())
+	return !cv.Dead && r.movement.NearRecipeNPC(c.ID, recipe.NPC) && c.CanCraft(recipe, r.now())
 }
 func (r *Refiner) Start(c auth.Character, cv CombatView, token string, recipe auth.Recipe) error {
 	r.clearExpired()
