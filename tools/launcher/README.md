@@ -19,6 +19,10 @@ O modo local também prepara a versão disponível. Se essa versão for anterior
 
 A suíte Go passou. Em PowerShell com executáveis de teste, foram validados preparação inicial, reaproveitamento, início do cliente sem build ou importação, cache ausente, falha de importação e nova tentativa. A confirmação de tempo e abertura no Windows fica para o aceite.
 
+## Travamento na importação do Godot
+
+Quando o Godot encerra com `0xC0000005` no Windows, o launcher repete a importação uma vez usando o modo de execução anterior à V3.2. As duas chamadas executam dentro da pasta do cliente. O cache só é marcado como pronto depois que a importação retorna sucesso. Se o travamento persistir, os arquivos `build/godot-import.*.out.log` e `build/godot-import.*.err.log` registram a primeira tentativa, e os correspondentes `*.retry.*.log` registram a segunda.
+
 ## Correção V3.1 — falha de compilação silenciosa
 
 A janela agora mantém o objeto .NET Process e seus streams até concluir a operação, em vez de depender de Start-Process -PassThru. Compilação bem-sucedida exige código zero e executável presente. O arquivo `build/launcher-diagnostic.log` registra comando, PID, caminho de stdout/stderr, código de saída e falhas, mesmo quando o filho não escreveu nada. Falhas apresentam uma janela com o diagnóstico. Reexecute o mesmo instalador para aplicar V3.1; não é preciso apagar cache ou recompilar se V3 já estiver compilada.

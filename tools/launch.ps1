@@ -38,11 +38,11 @@ function Get-Health {
         return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P1.9" -and $h.protocol_version -eq 1)
     } catch { return $false }
 }
-function Invoke-NativeLogged($program, [string[]]$arguments, $stdout, $stderr) {
+function Invoke-NativeLogged($program, [string[]]$arguments, $stdout, $stderr, $workingDirectory = (Get-Location).ProviderPath) {
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = $program
     $info.Arguments = $arguments -join ' '
-    $info.WorkingDirectory = (Get-Location).ProviderPath
+    $info.WorkingDirectory = $workingDirectory
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.RedirectStandardOutput = $true
@@ -112,10 +112,27 @@ try {
         }
         $importOut = Join-Path $build "godot-import.$PID.out.log"
         $importErr = Join-Path $build "godot-import.$PID.err.log"
-        $code = Invoke-NativeLogged $godot @("--headless", "--editor", "--import", "--verbose", "--path", ('"{0}"' -f $client)) $importOut $importErr
-        if ($code -ne 0 -or -not (Test-Path -LiteralPath $imported -PathType Container)) {
-            if (Test-Path -LiteralPath $importErr) { Get-Content -LiteralPath $importErr -Tail 12 | Write-Host }
-            throw "Falha ao importar Godot (codigo $code). Logs: $importOut e $importErr"
+        $importArgs = @("--headless", "--editor", "--import", "--verbose", "--path", ('"{0}"' -f $client))
+        $code = Invoke-NativeLogged $godot $importArgs $importOut $importErr $client
+        if ($code -eq -1073741819 -and $env:OS -eq "Windows_NT") {
+            # Recover the Windows editor launch path used before V3.2, with separate file redirects.
+            $firstOut = $importOut
+            $firstErr = $importErr
+            $importOut = Join-Path $build "godot-import.$PID.retry.out.log"
+            $importErr = Join-Path $build "godot-import.$PID.retry.err.log"
+            Write-Host "Godot encerrou com 0xC0000005. Repetindo a importacao com o modo anterior. Logs iniciais: $firstOut e $firstErr"
+            $retry = Start-Process -FilePath $godot -WorkingDirectory $client -ArgumentList $importArgs -PassThru -Wait -WindowStyle Hidden -RedirectStandardOutput $importOut -RedirectStandardError $importErr
+            $code = $retry.ExitCode
+        }
+        if ($null -eq $code -or $code -ne 0 -or -not (Test-Path -LiteralPath $imported -PathType Container)) {
+            foreach ($log in @($importOut, $importErr)) {
+                if (Test-Path -LiteralPath $log -PathType Leaf) {
+                    Write-Host "Ultimas linhas de $log"
+                    Get-Content -LiteralPath $log -Tail 4 | Write-Host
+                }
+            }
+            $result = if ($code -eq -1073741819) { "0xC0000005: falha de acesso a memoria no Godot" } elseif ($null -eq $code) { "codigo de saida indisponivel" } else { "codigo $code" }
+            throw "Falha ao importar Godot ($result). Logs: $importOut e $importErr"
         }
         Set-Content -LiteralPath $stamp -Value $godotKey -Encoding UTF8
     }
