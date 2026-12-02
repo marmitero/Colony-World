@@ -1,15 +1,23 @@
-# Launcher visual V3.1 — Colony World
+# Launcher visual V3.2 — Colony World
 
-**Etapa concluída e aprovada em 01/12/2026.** O usuário confirmou o funcionamento do launcher V3.1 no Windows após a correção da falha de compilação silenciosa.
+**Aprovação da V3.1 em 01/12/2026.** O usuário confirmou o funcionamento do launcher V3.1 no Windows após a correção da falha de compilação silenciosa.
 
 ## Instalação única (Windows)
 
 1. Baixe [Instalar-Launcher-V3.bat](Instalar-Launcher-V3.bat) pelo botão **Download raw file** no GitHub.
-2. Coloque-o na pasta atual do Colony World, ao lado de `jogar.bat`, e execute uma vez com o jogo e launchers fechados. O instalador contém apenas os arquivos do launcher V3.1, sobrescreve os fontes/bootstrap antigos e não altera o runtime, Godot ou AppData.
+2. Coloque-o na pasta atual do Colony World, ao lado de `jogar.bat`, e execute uma vez com o jogo e launchers fechados. O instalador contém apenas os arquivos do launcher V3.2, sobrescreve os fontes/bootstrap antigos e não altera o runtime, Godot ou AppData.
 3. Abra `launcher.bat`. A janela consulta automaticamente a main; clique **JOGAR** quando estiver pronta. O `jogar.bat` continua sendo a alternativa por terminal.
 4. Go 1.24+ e Godot 4.7.2 continuam necessários. Não é necessário Git, conta, token ou administrador.
 
-O pacote ZIP antigo é da V2 e não instala a interface gráfica. A primeira instalação da V3 é manual; depois as atualizações do jogo continuam incrementais. A interface usa Windows PowerShell 5.1 e WinForms nativos, sem navegador, Electron ou dependências externas.
+O pacote ZIP antigo é da V2 e não instala a interface gráfica. A atualização do launcher para V3.2 é manual; depois as atualizações do jogo continuam incrementais. A interface usa Windows PowerShell 5.1 e WinForms nativos, sem navegador, Electron ou dependências externas.
+
+## Abertura rápida V3.2
+
+Ao abrir o launcher, a atualização verifica os arquivos, compila o servidor local e importa o projeto Godot antes de habilitar **JOGAR**. O botão inicia o servidor local quando necessário e abre o cliente com os artefatos preparados. Cada versão baixada preserva o executável e os arquivos de importação para a próxima sessão. Alterar o executável do Godot, instalar uma nova versão ou reparar o cache exige nova preparação.
+
+O modo local também prepara a versão disponível. Se essa versão for anterior à abertura rápida, a interface informa que a preparação ocorrerá ao clicar. Se a preparação tiver sido removida após habilitar **JOGAR**, use **Verificar** ou **Reparar**. Os logs de compilação e importação ficam em `build`.
+
+A suíte Go passou. Em PowerShell com executáveis de teste, foram validados preparação inicial, reaproveitamento, início do cliente sem build ou importação, cache ausente, falha de importação e nova tentativa. A confirmação de tempo e abertura no Windows fica para o aceite.
 
 ## Correção V3.1 — falha de compilação silenciosa
 
@@ -28,14 +36,14 @@ Foi incluído teste Windows de processos silenciosos com saídas 0/23 e de stdou
 - Não fecha operações no meio. A janela tem proteção contra duplicidade, e o atualizador mantém seu mutex original durante cada operação.
 
 ## Fluxo do atualizador
-1. Na primeira vez, compila o atualizador localmente; nas próximas usa o executável versão 3 em build.
+1. Na primeira vez, compila o atualizador localmente; nas próximas usa o executável versão 4 em build.
 2. Consulta a branch pública main de marmitero/Colony-World; fixa o SHA do commit e obtém sua árvore recursiva. Se a árvore for incompleta, mantém a versão local.
 3. Seleciona somente arquivos do runtime: client, server, shared, migrations e tools/launch.ps1. Não baixa os enormes assets originais, protótipos, docs ou históricos.
 4. Compara tamanho e hash de blob Git dos arquivos já disponíveis, reaproveita os idênticos da versão atual, anterior ou instalação original, e baixa os faltantes do commit fixado. Cada arquivo é verificado por tamanho e hash, caminhos são validados e versões preparadas em uma pasta temporária.
-5. Após verificar todos os arquivos, ativa a pasta de versão completa e inicia o launch.ps1 dela. O Godot importa o projeto da versão ativa; o servidor é compilado e iniciado como antes, e logs permanecem em build na instalação original.
+5. Após verificar os arquivos, ativa a pasta da versão. A interface gráfica chama o launch.ps1 para preparar os artefatos antes de iniciar o jogo. Os logs permanecem em build na instalação original.
 6. Ao atualizar, mantém a versão atual e anterior verificadas. Só remove o cache mais antigo criado pelo atualizador, nunca a pasta original, assets do usuário, Godot ou AppData. O mutex Windows impede dois launchers simultâneos.
 
-A main é o canal de desenvolvimento (não um canal de releases estáveis). A atualização é um snapshot fixo de commit, não mistura scripts e servidor de commits diferentes. Não modifica fontes da instalação original nem arquivos locais fora do cache. O bootstrap v3 é estável; se o atualizador em si for alterado futuramente, uma nova versão do pequeno pacote poderá ser instalada.
+A main é o canal de desenvolvimento (não um canal de releases estáveis). A atualização é um snapshot fixo de commit, não mistura scripts e servidor de commits diferentes. Não modifica fontes da instalação original nem arquivos locais fora do cache. O bootstrap v4 acompanha a interface V3.2; se o atualizador em si for alterado futuramente, uma nova versão do pequeno pacote poderá ser instalada.
 
 ## Sem conexão e reparo
 Se GitHub estiver indisponível, rate limited, ou um download falhar, preserva a versão ativa verificada; se nunca atualizou, usa a instalação original. Não rebaixa automaticamente para versão antiga se o cache ativo estiver perdido, pois o servidor antigo pode não compreender dados novos.

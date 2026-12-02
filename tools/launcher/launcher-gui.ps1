@@ -138,7 +138,7 @@ function Write-Diagnostic($message) {
     Add-Content -LiteralPath $script:diagnostic -Value $line -Encoding UTF8
     Write-Host $line
 }
-Write-Diagnostic 'Launcher visual V3.1 iniciado.'
+Write-Diagnostic 'Launcher visual V3.2 iniciado.'
 
 function Set-Buttons($busy) {
     $check.Enabled=(-not $busy); $repair.Enabled=(-not $busy)
@@ -181,7 +181,7 @@ function Fail($message) {
 }
 function Start-Update {
     try {
-        $argsList=@('-root',('"'+$root+'\."'),'-update-only')
+        $argsList=@('-root',('"'+$root+'\."'),'-prepare-game')
         if($script:mode -eq 'repair'){$argsList+='-repair'}
         if($script:mode -eq 'offline'){$argsList+='-offline'}
         Begin-Process $exe $argsList 'update'
@@ -211,9 +211,9 @@ $repair.Add_Click({Prepare 'repair'})
 $offline.Add_Click({Prepare 'offline'})
 $play.Add_Click({
     if(-not $script:ready -or $null -ne $script:proc){return}
-    Set-Buttons $true; $status.Text='Iniciando o jogo...'; $file.Text='Aguarde a importacao do Godot.'
+    Set-Buttons $true; $status.Text='Iniciando o jogo...'; $file.Text='Abrindo o cliente.'
     try {
-        Begin-Process $exe @('-root',('"'+$root+'\."'),'-offline') 'game'
+        Begin-Process $exe @('-root',('"'+$root+'\."'),'-play-prepared') 'game'
         $form.WindowState='Minimized'
     } catch { Fail $_.Exception.Message }
 })
@@ -230,6 +230,13 @@ $timer.Add_Tick({
                 $done=[int]$Matches[1]; $count=[int]$Matches[2]
                 if($count -gt 0){$totalBar.Style='Blocks';$totalBar.Value=[Math]::Min(100,[int](100*$done/$count));$total.Text="Total: $done / $count arquivos verificados"}
                 $fileBar.Style='Blocks'; $fileBar.Value=100
+            }
+            elseif($line -match '^CW_PREP (server|godot)$'){
+                $status.Text=if($Matches[1] -eq 'server'){'Preparando o servidor local...'}else{'Importando o cliente Godot...'}
+                $file.Text='Jogar sera habilitado ao terminar.'
+                $fileBar.Style='Marquee'
+                $totalBar.Style='Marquee'
+                $total.Text='Preparando a versao local'
             }
             elseif($line -match '^\[\d+/\d+\] Baixando (.+)$'){
                 $file.Text='Arquivo: '+$Matches[1]; $fileBar.Style='Marquee'
@@ -251,17 +258,18 @@ $timer.Add_Tick({
             if($code -ne 0){Fail "O jogo terminou com erro (codigo $code).";return}
             $status.Text='Jogo encerrado. Pronto para jogar.'; Set-Buttons $false;return
         }
-        if($code -ne 0){Fail "Nenhuma versao utilizavel (codigo $code). Tente reparar.";return}
+        if($code -ne 0){Fail "Falha ao preparar o jogo (codigo $code).";return}
         $all=@(Get-Content -LiteralPath $script:stdout -ErrorAction SilentlyContinue)
         $remoteLine=$all | Where-Object {$_ -match '^CW_REMOTE [0-9a-f]{8}$'} | Select-Object -Last 1
         if($remoteLine){$script:remote=$remoteLine.Substring(10)}
         Read-Version
         $fallback=($script:mode -eq 'offline' -or ($all -match '^Atualizacao indisponivel:').Count -gt 0)
-        $status.Text=if($fallback){'Modo local: atualizacao nao confirmada.'}else{'Atualizacao concluida. Pronto para jogar!'}
-        $file.Text=if($fallback){'Versao local disponivel. Confira os logs.'}else{'Arquivos preparados com sucesso.'}
-        $total.Text=if($fallback){'Total: consulta nao confirmada'}else{'Total: versao pronta'}
+        $legacy=$all -contains 'CW_PREP legacy'
+        $status.Text=if($legacy){'Versao anterior: preparacao ao clicar em Jogar.'}elseif($fallback){'Modo local pronto para jogar.'}else{'Pronto para jogar!'}
+        $file.Text=if($legacy){'Atualize para habilitar a abertura rapida.'}else{'Cliente e servidor preparados.'}
+        $total.Text=if($fallback){'GitHub: consulta nao confirmada'}else{'Total: versao pronta'}
         $fileBar.Style='Blocks';$totalBar.Style='Blocks'
-        $fileBar.Value=if($fallback){0}else{100};$totalBar.Value=$fileBar.Value
+        $fileBar.Value=100;$totalBar.Value=100
         $script:ready=$true;Set-Buttons $false
     } catch { if($null -eq $script:proc){Fail $_.Exception.Message} else { Write-Diagnostic ('Erro ao monitorar processo: '+$_.Exception.Message) } }
 })

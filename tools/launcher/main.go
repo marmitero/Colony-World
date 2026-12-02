@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
@@ -403,7 +404,12 @@ func run() error {
 	repair := flag.Bool("repair", false, "revalidar arquivos mesmo na mesma versao")
 	offline := flag.Bool("offline", false, "iniciar sem consultar GitHub")
 	updateOnly := flag.Bool("update-only", false, "atualizar sem iniciar jogo")
+	prepareGame := flag.Bool("prepare-game", false, "atualizar e preparar o cliente e o servidor")
+	playPrepared := flag.Bool("play-prepared", false, "iniciar a versao preparada sem consultar GitHub")
 	flag.Parse()
+	if (*prepareGame && *playPrepared) || (*updateOnly && (*prepareGame || *playPrepared)) || (*playPrepared && *repair) {
+		return errors.New("opcoes de preparacao e execucao incompativeis")
+	}
 	abs, e := filepath.Abs(*root)
 	if e != nil {
 		return e
@@ -414,7 +420,7 @@ func run() error {
 	}
 	defer unlock()
 	u := updater{root: abs, api: "https://api.github.com", raw: "https://raw.githubusercontent.com", http: productionClient(), out: os.Stdout}
-	active, e := u.prepare(*repair, *offline)
+	active, e := u.prepare(*repair, *offline || *playPrepared)
 	if e != nil {
 		return e
 	}
@@ -423,12 +429,34 @@ func run() error {
 	}
 	// The original installation keeps Godot, logs and build output. Account and
 	// character data remain in AppData; the game runs from the verified source.
-	cmd := exec.Command("powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", filepath.Join(active, "tools", "launch.ps1"))
+	script := filepath.Join(active, "tools", "launch.ps1")
+	args := []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script}
+	if *prepareGame || *playPrepared {
+		content, err := os.ReadFile(script)
+		if err != nil {
+			return err
+		}
+		if bytes.Contains(content, []byte("# CW_FAST_LAUNCH_V1")) {
+			if *prepareGame {
+				args = append(args, "-PrepareOnly")
+			} else {
+				args = append(args, "-Prepared")
+			}
+		} else if *prepareGame {
+			u.log("CW_PREP legacy")
+			return nil
+		}
+	}
+	cmd := exec.Command("powershell.exe", args...)
 	cmd.Dir = abs
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	cmd.Env = append(os.Environ(), "CW_INSTALL_ROOT="+abs)
+	immutable := "0"
+	if active != abs {
+		immutable = "1"
+	}
+	cmd.Env = append(os.Environ(), "CW_INSTALL_ROOT="+abs, "CW_RUNTIME_IMMUTABLE="+immutable)
 	return cmd.Run()
 }
 func main() {
