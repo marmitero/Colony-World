@@ -22,24 +22,27 @@ func sky() -> Sky:
 	result.sky_material=sky_material
 	return result
 
-func ground(distant:bool,road:bool)->ShaderMaterial:
-	var id:=Vector2i(int(distant),int(road))
+func ground(distant:bool,road:bool,boards:bool=false)->ShaderMaterial:
+	var id:=Vector3i(int(distant),int(road),int(boards))
 	if not ground_materials.has(id):
 		var mat:=ShaderMaterial.new()
 		mat.shader=Ground
 		mat.set_shader_parameter("detail",not low and not distant)
 		mat.set_shader_parameter("soil",.85 if road else .25)
+		mat.set_shader_parameter("boards",boards)
 		ground_materials[id]=mat
 	return ground_materials[id]
 
-func water(color:Color,sea:bool=false,distant:bool=false)->ShaderMaterial:
-	var id:=str(color)+str(sea)+str(distant)
+func water(color:Color,sea:bool=false,distant:bool=false,mode:String="",current:float=0.0)->ShaderMaterial:
+	var id:=str(color)+str(sea)+str(distant)+mode+str(current)
 	if not water_materials.has(id):
 		var mat:=ShaderMaterial.new()
 		mat.shader=Water
 		mat.set_shader_parameter("deep_color",color)
 		mat.set_shader_parameter("glow_color",color.lerp(Color("#81aeb0"),.48))
-		mat.set_shader_parameter("wave_height",.045 if sea else 0.0)
+		mat.set_shader_parameter("wave_height",.12 if mode=="sea" else .045 if sea else 0.0)
+		mat.set_shader_parameter("profile",1 if mode=="river" else 2 if mode=="sea" else 3 if mode=="pond" else 0)
+		mat.set_shader_parameter("flow_rate",current)
 		mat.set_shader_parameter("shoreline",sea)
 		mat.set_shader_parameter("fine_ripples",not low and not distant)
 		mat.set_meta("distant",distant)
@@ -126,6 +129,28 @@ func dress_cell(parent:Node3D,surfaces:Array,terrain:RefCounted,cell:Vector2i)->
 	var group:=MultiMeshInstance3D.new()
 	group.name="Grama"
 	group.multimesh=multimesh
+	group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(group)
+	limit_grass(group)
+
+func dress_bank(parent:Node3D,points:Array,sizes:Array,cell:Vector2i)->void:
+	if points.is_empty():return
+	if tuft_mesh==null:build_tuft()
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=hash(cell)+29
+	var plant:=MultiMesh.new()
+	plant.transform_format=MultiMesh.TRANSFORM_3D
+	plant.use_colors=true
+	plant.mesh=tuft_mesh
+	plant.instance_count=points.size()
+	for i in range(points.size()):
+		var size:float=sizes[i]
+		var basis:=Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3(.66,2.4,.66)*size)
+		plant.set_instance_transform(i,Transform3D(basis,points[i]))
+		plant.set_instance_color(i,Color("#647042").lerp(Color("#ae9b56"),rng.randf_range(.15,.75)))
+	var group:=MultiMeshInstance3D.new()
+	group.name="Juncos"
+	group.multimesh=plant
 	group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(group)
 	limit_grass(group)

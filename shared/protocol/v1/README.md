@@ -142,3 +142,7 @@ Health e hello anunciam `phase=P2.4`. Os mapas novos são `mata_sal`, `vigilia_a
 ## P2.4.1 — Polimento visual continental
 
 Health e hello anunciam `phase=P2.4.1`. As posições de rede e os saves continuam em X/Z. O cliente usa a altura da superfície visível para desenhar personagens, criaturas, câmera e cursor. O servidor continua autorizando travessia e combate no plano e usa as mesmas colisões de troncos das cenas do cliente. A fase sincroniza os catálogos de colisão sem migrar posições.
+
+## P2.4.2 — Hidrografia
+
+Health e hello anunciam `phase=P2.4.2`. Os catálogos de colisão passam a compartilhar perfis de rios, lagoas e costa entre cliente e servidor, com janelas de passagem nas pontes e no cais. As posições de rede e os saves continuam em X/Z. A correnteza e as ondas são efeitos visuais.

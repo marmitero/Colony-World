@@ -6,7 +6,7 @@ const LABEL_COLOR=Color("#f0dfb0")
 var world:Node3D
 var regions:Array[Dictionary]=[]
 var landmarks:Array[Dictionary]=[]
-var waters:Array[Rect2]=[]
+var waters:Array[PackedVector2Array]=[]
 var bounds:=Rect2()
 var miniature:=false
 var center:=Vector2.ZERO
@@ -16,6 +16,7 @@ var dragging:=false
 func setup(village:Node3D, mini:bool)->void:
 	world=village
 	miniature=mini
+	clip_contents=true
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape=Control.CURSOR_CROSS
 	var geo:Dictionary=village.region_geometry
@@ -33,10 +34,13 @@ func setup(village:Node3D, mini:bool)->void:
 		for section in district.get("extensions",[]):
 			add_region(name,section,tint)
 	for surface in village.layout["meshes"]:
-		if surface.get("water",false):
-			var a:Array=surface["vertices"][0]
-			var b:Array=surface["vertices"][2]
-			waters.append(Rect2(Vector2(a[0],a[2]),Vector2(b[0]-a[0],b[2]-a[2])))
+		if not surface.get("water",false):continue
+		var outline:PackedVector2Array=surface.get("water_outline",PackedVector2Array())
+		if outline.is_empty():
+			for v in surface["vertices"]:
+				outline.append(Vector2(v[0],v[2]))
+			outline=Geometry2D.convex_hull(outline)
+		if outline.size()>2:waters.append(outline)
 	for placement in village.layout["placements"]:
 		if placement["kind"]=="landmark" and placement.get("label","")!="":
 			landmarks.append({"at":Vector2(placement["x"],placement["z"]),"name":placement["label"]})
@@ -90,8 +94,9 @@ func _draw()->void:
 			if not names.has(region["name"]) or rect.get_area()>names[region["name"]].get_area():
 				names[region["name"]]=rect
 		for water in waters:
-			var projected:=Rect2(screen_of(water.position),water.size*map_scale())
-			if projected.intersects(view):draw_rect(projected,Color("#355d66"))
+			var polygon:=PackedVector2Array()
+			for point in water:polygon.append(screen_of(point))
+			draw_colored_polygon(polygon,Color("#355d66"))
 		if not miniature:
 			for name in names:
 				var rect:Rect2=names[name]

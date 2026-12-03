@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const Hydrology=preload("res://world/visual/hydrology.gd")
 const AvatarVisual=preload("res://avatar_visual.gd")
 var visual:Node3D
 var geo:Dictionary
@@ -197,6 +198,8 @@ func local_walkable(p:Vector2,g:Dictionary)->bool:
 			for pier in g["piers"]:
 				if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:on_pier=true
 			if not on_pier:return false
+	for water in g.get("waters",[]):
+		if Hydrology.blocks(water,p,r):return false
 	for box in g["box_cells"].get(collision_cell(p),[]):
 		var offset:Vector2=p-box[0]
 		var direction:Vector2=box[2]

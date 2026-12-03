@@ -149,6 +149,9 @@ func _ready()->void:
 		add_public_placement(placement)
 	for district in region_geometry.get("districts",[]):
 		var origin:Array=district["origin"]
+		var geometry:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+"_collision.json"))
+		for profile in geometry.get("waters",[]):
+			terrain.hydro.add_profile(profile,Vector2(origin[0],origin[1]))
 		var district_layout:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+".json"))
 		for mesh in district_layout["meshes"]:
 			for v in mesh["vertices"]:
@@ -190,17 +193,6 @@ func _ready()->void:
 	var first_public:=get_child_count()
 	for m in layout["meshes"]:
 		make_surface(m)
-	var water:=MeshInstance3D.new()
-	var plane:=PlaneMesh.new()
-	plane.size=Vector2(140,60)
-	plane.subdivide_width=60
-	plane.subdivide_depth=30
-	plane.material=palette.water(Color("#326979"),true)
-	water.name="MarDeBravamar"
-	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	water.mesh=plane
-	water.position=Vector3(0,-.24,52)
-	add_child(water)
 	for p in layout["placements"]:
 		var model:=place(p)
 		if p["kind"]=="boat":boats.append(model)
@@ -375,6 +367,10 @@ func add_public_surface(mesh:Dictionary)->void:
 	authored_surfaces.append(mesh)
 
 func prepare_surfaces()->void:
+	terrain.hydro.add_bravamar_coast()
+	authored_surfaces=authored_surfaces.filter(func(m:Dictionary)->bool:
+		var id:=String(m["id"])
+		return id!="baixio_riacho" and not id.begins_with("varzea_water_") and not id.begins_with("charco_water_") and not id.begins_with("porto_junco_water_") and not id.begins_with("costa_mares_water_"))
 	for mesh in authored_surfaces:
 		var id:=String(mesh["id"])
 		var ground_mesh:=id=="terrain" or id.ends_with("_floor") or id.begins_with("baixio_floor_norte_")
@@ -385,21 +381,35 @@ func prepare_surfaces()->void:
 	for mesh in authored_surfaces:
 		var id:=String(mesh["id"])
 		var ground_mesh:bool=mesh["ground"]
-		var water:bool=mesh.get("water",false) or id in ["baixio_riacho","forest_pond"]
+		var water:bool=mesh.get("water",false) or id=="forest_pond"
 		mesh["water"]=water
 		var road:=id.contains("trail") or id.contains("trilha") or id.contains("road")
 		mesh["road"]=road
-		var deck:=id.contains("_deck_") or id.begins_with("baixio_ponte") or id.begins_with("pier_") or id.begins_with("side_plank")
+		var bridge:=id.contains("_deck_") or id.begins_with("baixio_ponte")
+		var deck:=bridge or id.begins_with("pier_") or id.begins_with("side_plank")
+		if bridge:
+			var extent:=Rect2(Vector2(mesh["vertices"][0][0],mesh["vertices"][0][2]),Vector2.ZERO)
+			for v in mesh["vertices"]:extent=extent.expand(Vector2(v[0],v[2]))
+			mesh["boards"]=1 if extent.size.x>extent.size.y else 2
 		if not ground_mesh and not id.begins_with("gable_") and not id.begins_with("dock_post"):
 			if not water and not deck:terrain.conform(mesh)
 			terrain.index(mesh,terrain.planted if water else terrain.overlays)
-		if ground_mesh or water:
+		if ground_mesh:
 			layout["meshes"].append(distant_patch(mesh))
 			index_cell_surface(mesh)
 		elif mesh.get("stream",false) or road or id.begins_with("baixio_ponte"):
 			index_cell_surface(mesh)
 		else:
 			layout["meshes"].append(mesh)
+	for profile in terrain.hydro.profiles:
+		var water:=terrain.hydro.bake_mesh(profile)
+		terrain.index(water,terrain.planted)
+		layout["meshes"].append(water)
+	for reed in terrain.hydro.reeds():
+		var point:=Vector2(reed.x,reed.z)
+		var cell:=visual_cell(visual_cell_key(point))
+		cell["reeds"].append(Vector3(reed.x,terrain.ground(point),reed.z))
+		cell["reed_sizes"].append(reed.y)
 	authored_surfaces.clear()
 
 func add_public_placement(placement:Dictionary)->void:
@@ -415,7 +425,7 @@ func visual_cell_key(point:Vector2)->Vector2i:
 
 func visual_cell(key:Vector2i)->Dictionary:
 	if not visual_cells.has(key):
-		visual_cells[key]={"surfaces":[],"props":[]}
+		visual_cells[key]={"surfaces":[],"props":[],"reeds":[],"reed_sizes":[]}
 	return visual_cells[key]
 
 func index_cell_surface(surface:Dictionary)->void:
@@ -427,7 +437,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -479,6 +489,7 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 			public_root.add_child(root)
 			visual_cell_roots[key]=root
 			palette.dress_cell(root,visual_cells[key]["surfaces"],terrain,key)
+			palette.dress_bank(root,visual_cells[key]["reeds"],visual_cells[key]["reed_sizes"],key)
 		var cell:Dictionary=visual_cells[key]
 		var surfaces:Array=cell["surfaces"]
 		var props:Array=cell["props"]
@@ -566,6 +577,8 @@ func set_low_effects(value:bool)->void:
 	for cell in visual_cell_roots.values():
 		var grass:=cell.get_node_or_null("Grama") as MultiMeshInstance3D
 		if grass!=null:palette.limit_grass(grass)
+		var reeds:=cell.get_node_or_null("Juncos") as MultiMeshInstance3D
+		if reeds!=null:palette.limit_grass(reeds)
 	if is_instance_valid(air_motes):
 		air_motes.emitting=not value and instance_id==""
 		air_motes.visible=not value
@@ -575,8 +588,7 @@ func set_low_effects(value:bool)->void:
 	elif is_instance_valid(pilot_dust):
 		pilot_dust.show()
 
-# Regional floors and the Baixio creek are authored as rectangular grids. Retain a
-# two-triangle silhouette below each grid, independent of the detailed cells.
+# Keep the terrain silhouette visible beyond the active cells.
 func distant_patch(source:Dictionary)->Dictionary:
 	if source.get("raised",false) or source["id"]=="terrain":
 		var relief:=source.duplicate()
@@ -592,7 +604,7 @@ func distant_patch(source:Dictionary)->Dictionary:
 		var point:=Vector2(vertex[0],vertex[2])
 		low=low.min(point)
 		high=high.max(point)
-	var y:=float(source["vertices"][0][1])-.007 if source.get("water",false) else -.18
+	var y:=-.18
 	return {
 		"id":String(source["id"])+"_distant",
 		"vertices":[[low.x,y,low.y],[high.x,y,low.y],[high.x,y,high.y],[low.x,y,high.y]],
@@ -600,13 +612,13 @@ func distant_patch(source:Dictionary)->Dictionary:
 		"color":source["color"],
 		"variation":false,
 		"distant":true,
-		"water":source.get("water",false),
 	}
 
 func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base:=Color(data["color"])
+	var boards:int=data.get("boards",0)
 	for face in data["faces"]:
 		for idx in face:
 			var p:Array=data["vertices"][int(idx)]
@@ -624,12 +636,21 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 				tint=base.lerp(Color("#79975c"),smoothstep(-64.0,-48.0,v.x))
 			elif data["id"]=="forest_trail_0":
 				tint=base.lerp(Color("#c5aa7e"),smoothstep(-64.0,-48.0,v.x))
+			if data.has("water_uv"):
+				var uv:Array=data["water_uv"][idx]
+				st.set_uv(Vector2(uv[0],uv[1]))
+				st.set_uv2(Vector2(uv[2],uv[3]))
+			elif boards>0:
+				st.set_uv(Vector2(v.x,v.z) if boards==1 else Vector2(v.z,v.x))
+			elif v.y<-.025:
+				tint=tint.lerp(Color("#8b7250"),smoothstep(.015,.55,-v.y)*.85)
 			st.set_color(Color(tint.r*factor,tint.g*factor,tint.b*factor,1))
 			st.add_vertex(v)
 	st.generate_normals()
+	st.index()
 	var distant:bool=data.get("distant",false)
 	var is_water:bool=data.get("water",false)
-	var material:=palette.water(base.darkened(.16),false,distant) if is_water else palette.ground(distant,data.get("road",false))
+	var material:=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0)) if is_water else palette.ground(distant,data.get("road",false),boards>0)
 	var node:=MeshInstance3D.new()
 	node.name=data["id"]
 	var surface:=st.commit()
@@ -816,7 +837,7 @@ func ground_point_at_screen(screen:Vector2)->Variant:
 	var dir:=camera.project_ray_normal(screen)
 	if dir.y>=-.001:return null
 	var lo:=maxf(0.0,(ray.y-6.0)/-dir.y)
-	var hi:=ray.y/-dir.y
+	var hi:=(ray.y+11.5)/-dir.y
 	if hi<=0.0:return null
 	for i in range(13):
 		var distance:=(lo+hi)*.5

@@ -17,7 +17,7 @@ func run()->void:
 	var ok:bool=world.visual_cells.size()>1 and world.visual_cell_roots.is_empty()
 	var static_count:int=world.collision_count
 	var distant_ground:=world.public_root.get_node_or_null("baixio_floor_distant") as MeshInstance3D
-	var distant_creek:=world.public_root.get_node_or_null("baixio_riacho_distant") as MeshInstance3D
+	var distant_creek:=world.public_root.get_node_or_null("baixio_riacho") as MeshInstance3D
 	ok=ok and distant_ground!=null and distant_creek!=null
 	ok=ok and world.region_env.fog_enabled and world.region_env.fog_light_color==world.region_env.background_color
 	world.update_visual_cells(bridge,true)

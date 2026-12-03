@@ -66,8 +66,9 @@ type Geometry struct {
 		Center [2]float64 `json:"center"`
 		Radius float64    `json:"radius"`
 	} `json:"arena"`
-	Piers []Box `json:"piers"`
-	Boxes []Box `json:"boxes"`
+	Waters []WaterProfile `json:"waters,omitempty"`
+	Piers  []Box          `json:"piers"`
+	Boxes  []Box          `json:"boxes"`
 }
 type Position struct {
 	Instance    string  `json:"instance,omitempty"`
@@ -291,6 +292,11 @@ func (g Geometry) Walkable(x, z float64) bool {
 			}
 		}
 		if !onPier {
+			return false
+		}
+	}
+	for _, water := range g.Waters {
+		if water.blocks(x, z, r) {
 			return false
 		}
 	}

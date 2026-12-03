@@ -6,35 +6,78 @@ uniform vec4 glow_color : source_color = vec4(.28,.47,.47,1.0);
 uniform float wave_height = .045;
 uniform bool shoreline = false;
 uniform bool fine_ripples = true;
+uniform int profile = 0; // Legacy, river, sea, pond.
+uniform float flow_rate = 0.0;
 varying vec3 water_world;
+
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx)*.1031);
+	q += dot(q,q.yzx+33.33);
+	return fract((q.x+q.y)*q.z);
+}
+
+float noise_2d(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(vec2(0),vec2(1),fract(p));
+	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+}
 
 void vertex() {
 	water_world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	vec2 p = water_world.xz;
-	VERTEX.y += wave_height * (sin(dot(p,vec2(.71,.37))+TIME*1.25) + sin(dot(p,vec2(-.42,.96))-TIME*.94)*.55);
+	float coast_fade = profile==2 ? smoothstep(.5,5.0,UV2.x) : 1.0;
+	VERTEX.y += coast_fade * wave_height * (
+		sin(dot(p,vec2(.18,.61))+TIME*1.31) + .40*sin(dot(p,vec2(-.29,.41))+TIME*.92+.7*sin(p.x*.23)));
 }
 
 void fragment() {
 	vec2 p = water_world.xz;
-	float a = dot(p,vec2(1.16,.83)) + TIME*1.45 + .63*sin(p.y*.63-TIME*.69);
-	float b = dot(p,vec2(-.53,2.12)) - TIME*1.72 + .41*cos(p.x*.58+TIME*.81);
-	float ripple = sin(a)*.57 + sin(b)*.43;
-	if (fine_ripples) ripple += .18*sin(dot(p,vec2(3.6,-3.2)) + TIME*2.4 + sin(b));
-	vec3 wave_normal = mat3(VIEW_MATRIX) * vec3(.19*cos(a),0.0,.12*cos(b));
-	vec3 disturbed = normalize(NORMAL + wave_normal);
-	float fresnel = pow(1.0-clamp(dot(disturbed,VIEW),0.0,1.0),3.5);
-	float glint = smoothstep(.70,.98,ripple)*(.22+.25*fresnel);
-	vec3 tint = mix(deep_color.rgb,glow_color.rgb,.18+.15*ripple+.22*fresnel);
-	tint += vec3(.19,.25,.24)*glint;
-	if (shoreline) {
-		float bank = 26.5 + 1.8*sin(p.x*.12) + .9*sin(p.x*.26+1.2);
-		float foam_dist = p.y-bank;
-		float foam = (1.0-smoothstep(.0,.55,abs(foam_dist-.64-.42*sin(p.x*1.3+TIME*1.6))));
-		foam *= smoothstep(.32,.69,.5+.5*sin(a+b));
-		tint = mix(tint,vec3(.75,.87,.81),foam*.68);
+	float depth = profile==0 ? 1.3 : max(0.0,UV2.y);
+	float bank = profile==0 ? 5.0 : max(0.0,UV2.x);
+	vec2 detail_uv = profile==1 ? vec2(UV.x-TIME*flow_rate,UV.y) : p;
+	float a;
+	float b;
+	if (profile==1) {
+		a = dot(detail_uv,vec2(.85,2.9))+1.10*sin(detail_uv.x*.83)+1.1*noise_2d(detail_uv*.85);
+		b = dot(detail_uv,vec2(1.97,-4.3))+.71*sin(detail_uv.x*1.17+detail_uv.y)+1.4*noise_2d(detail_uv*1.13);
+	} else {
+		a = dot(p,vec2(.53,1.62))+TIME*1.43+.83*sin(p.x*.65)+1.25*noise_2d(p*.18);
+		b = dot(p,vec2(-.93,2.25))+TIME*1.92+.65*sin(p.y*.28)+.88*noise_2d(p*.27);
 	}
-	ALBEDO = tint;
-	NORMAL = disturbed;
-	ROUGHNESS = .46;
-	SPECULAR = .18;
+	float ripple = .60*sin(a)+.40*sin(b);
+	if (fine_ripples) ripple += .14*sin(dot(detail_uv,vec2(3.7,-5.8))+TIME*.22+b);
+	vec3 wave_normal = mat3(VIEW_MATRIX)*vec3(.075*cos(a),0,.092*cos(b));
+	vec3 disturbed = normalize(NORMAL+wave_normal);
+	float fresnel = pow(1.0-clamp(dot(disturbed,VIEW),0.0,1.0),3.0);
+	float surface_glint = smoothstep(.75,.99,ripple)*(.20+.18*fresnel);
+
+	// Use authored bathymetry to attenuate the submerged sediment texture.
+	float attenuation = exp(-depth * (profile==2 ? .73 : 1.24));
+	float sediment = noise_2d(p*2.5 + vec2(.057*sin(a),.057*cos(b)));
+	float stone = smoothstep(.61,.90,noise_2d(p*5.8)) * .18;
+	vec3 bed = mix(vec3(.103,.091,.053),vec3(.26,.22,.129),sediment)+stone*vec3(.6,.55,.40);
+	vec3 water = mix(deep_color.rgb,glow_color.rgb,.18+.12*ripple+.32*fresnel);
+	vec3 tint = mix(water,bed,attenuation*(.90-.47*fresnel));
+	float caustic = smoothstep(.67,.98,sin(a+b)*.51+.54*sin(1.53*b-a));
+	tint += vec3(.12,.145,.096)*caustic*attenuation*.52;
+	tint += vec3(.18,.23,.23)*surface_glint;
+
+	float foam = 0.0;
+	if (profile==2) {
+		float swell = sin(bank*1.58+TIME*1.31+p.x*.07);
+		float wet_band = 1.0-smoothstep(.3,3.2,bank);
+		foam = wet_band*smoothstep(.46,.91,swell+.42*noise_2d(p*.65+TIME*.15));
+	} else if (profile==1) {
+		float flecks = noise_2d(detail_uv*vec2(2.2,5.2));
+		float channel_centre = smoothstep(.13,.95,bank);
+		foam = smoothstep(.65,.91,flecks) * smoothstep(.55,.96,ripple) * (.27+.19*channel_centre);
+		foam += (1.0-smoothstep(.08,.42,bank)) * smoothstep(.5,.84,flecks)*.31;
+	} else if (shoreline) {
+		float edge = 26.5+1.8*sin(p.x*.12)+.9*sin(p.x*.26+1.2);
+		foam=(1.0-smoothstep(.1,.62,abs(p.y-edge-.57)))*smoothstep(.48,.96,ripple);
+	}
+	ALBEDO=mix(tint,vec3(.63,.74,.69),foam*.68);
+	NORMAL=disturbed;
+	ROUGHNESS=mix(.31,.66,foam);
+	SPECULAR=.22;
 }

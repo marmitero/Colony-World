@@ -22,6 +22,8 @@ const HILLS:Array[Vector4]=[
 	Vector4(1374,316,53,5.0), Vector4(1380,496,52,4.4), Vector4(1480,425,22,2.4),
 ]
 
+const Hydro=preload("res://world/visual/hydrology.gd")
+var hydro:=Hydro.new()
 var surfaces:Dictionary={}
 var overlays:Dictionary={}
 var planted:Dictionary={}
@@ -51,11 +53,58 @@ static func has_relief(values:Array)->bool:
 	return false
 
 func prepare_ground(data:Dictionary)->bool:
-	if not has_relief(data["vertices"]):return false
-	for vertex in data["vertices"]:
-		vertex[1]=sculpt(Vector2(vertex[0],vertex[2]))
+	var vertices:Array=data["vertices"]
+	var extent:=Rect2(Vector2(vertices[0][0],vertices[0][2]),Vector2.ZERO)
+	for v in vertices:extent=extent.expand(Vector2(v[0],v[2]))
+	var nearby:Array=[]
+	for channel in hydro.profiles:
+		if extent.intersects(channel["terrain_band"]):nearby.append(channel)
+	var raised:=has_relief(vertices)
+	if not raised and nearby.is_empty():return false
+	if not nearby.is_empty():
+		var verts:Array=[]
+		var faces:Array=[]
+		var vertex_ids:Dictionary={}
+		var rims:Array[Rect2]=[]
+		for channel in nearby:
+			for rim in channel["rims"]:
+				if extent.intersects(rim):rims.append(rim)
+		for f in data["faces"]:
+			var a:Array=vertices[f[0]]
+			var b:Array=vertices[f[1]]
+			var c:Array=vertices[f[2]]
+			append_bank(Vector2(a[0],a[2]),Vector2(b[0],b[2]),Vector2(c[0],c[2]),nearby,rims,verts,faces,vertex_ids)
+		data["vertices"]=verts
+		data["faces"]=faces
+	else:
+		for vertex in vertices:
+			vertex[1]=sculpt(Vector2(vertex[0],vertex[2]))
 	index(data,surfaces,true)
 	return true
+
+func append_bank(a:Vector2,b:Vector2,c:Vector2,nearby:Array,rims:Array[Rect2],vertices:Array,faces:Array,vertex_ids:Dictionary)->void:
+	var box:=Rect2(a,Vector2.ZERO).expand(b).expand(c).grow(.01)
+	var adjacent:=false
+	for rim in rims:
+		if box.intersects(rim):
+			adjacent=true
+			break
+	if adjacent and maxf(a.distance_squared_to(b),maxf(b.distance_squared_to(c),c.distance_squared_to(a)))>4.0:
+		var ab:=(a+b)*.5
+		var bc:=(b+c)*.5
+		var ca:=(c+a)*.5
+		append_bank(a,ab,ca,nearby,rims,vertices,faces,vertex_ids)
+		append_bank(ab,b,bc,nearby,rims,vertices,faces,vertex_ids)
+		append_bank(ca,bc,c,nearby,rims,vertices,faces,vertex_ids)
+		append_bank(ab,bc,ca,nearby,rims,vertices,faces,vertex_ids)
+		return
+	var face:Array[int]=[]
+	for point in [a,b,c]:
+		if not vertex_ids.has(point):
+			vertex_ids[point]=vertices.size()
+			vertices.append([point.x,hydro.carve(point,sculpt(point),nearby),point.y])
+		face.append(vertex_ids[point])
+	faces.append(face)
 
 func index(data:Dictionary,destination:Dictionary,raised_only:bool=false)->void:
 	var vertices:Array=data["vertices"]
@@ -88,10 +137,10 @@ static func triangle_height(xz:Vector2,face:PackedVector3Array)->float:
 	return face[0].y+u*(face[1].y-face[0].y)+v*(face[2].y-face[0].y)
 
 func ground(xz:Vector2)->float:
-	var height:=0.0
+	var height:=-INF
 	for face in surfaces.get(key(xz),[]):
 		height=maxf(height,triangle_height(xz,face))
-	return height
+	return height if is_finite(height) else 0.0
 
 func feet(xz:Vector2)->float:
 	var height:=ground(xz)
@@ -107,7 +156,16 @@ func decorated(xz:Vector2)->bool:
 	return true
 
 func conform(data:Dictionary)->void:
-	if not has_relief(data["vertices"]):return
+	if not has_relief(data["vertices"]):
+		var seed:Array=data["vertices"][0]
+		var bounds:=Rect2(Vector2(seed[0],seed[2]),Vector2.ZERO)
+		for point in data["vertices"]:bounds=bounds.expand(Vector2(point[0],point[2]))
+		var adjacent:=false
+		for channel in hydro.profiles:
+			if bounds.intersects(channel["terrain_band"]):
+				adjacent=true
+				break
+		if not adjacent:return
 	var original:Array=data["vertices"]
 	var cut:Array=[]
 	var faces:Array=[]

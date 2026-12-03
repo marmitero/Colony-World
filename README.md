@@ -237,6 +237,10 @@ Rota segura do sudoeste e otimização da navegação por clique validadas e apr
 Rota segura do sudeste validada e aprovada pelo usuário em 03/12/2026. [Documentação da P2.4](docs/p2/P2.4.md).
 
 
+## P2.4.2 — Rios, margens e litoral
+
+[Prévia, critérios de validação e medições da hidrografia](docs/p2/HIDROGRAFIA.md). Os rios ganham leito e fluxo próprios. Na costa existente, o mar ganha ondas e espuma junto à margem. A expansão naval segue como etapa futura.
+
 ## P2.4.1 — Polimento visual continental
 
 [Relevo, água animada, vegetação, céu, perfis gráficos e medições do Baixio](docs/p2/POLIMENTO_CONTINENTAL.md). A P3 fica para depois do aceite visual. [Roadmap de otimização após a expansão naval](docs/ROADMAP_OTIMIZACAO.md).

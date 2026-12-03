@@ -71,7 +71,7 @@ func run()->void:
 	var picked:Variant=world.ground_point_at_screen(screen)
 	ok=expect(picked is Vector2 and picked.distance_to(hillside)<.02,"clicking must target the slope rather than sea level (%s)"%[picked]) and ok
 	world.update_visual_cells(Vector2(-318,-25),true)
-	var water:MeshInstance3D=world.public_root.get_node("baixio_riacho_distant")
+	var water:MeshInstance3D=world.public_root.get_node("baixio_riacho")
 	ok=expect(water.mesh.surface_get_material(0) is ShaderMaterial and world.region_env.sky!=null,"sky and water materials missing") and ok
 	ok=expect(not world.palette.foliage_materials.is_empty() and world.palette.tuft_mesh!=null,"wind materials missing") and ok
 	var h:=world.ground_at(Vector2(-318,-25))
