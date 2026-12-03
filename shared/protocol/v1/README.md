@@ -156,3 +156,5 @@ Health e hello anunciam `phase=P3.1`. `POST /v1/world/naval` recebe `op` e, para
 Health e hello anunciam `phase=P3.2`. O estado naval recebe licença, cais próximo, disponibilidade de atracação e o último cais do barco. `POST /v1/world/naval` aceita `op=outfit` no estaleiro continental com licença válida. Embarque na expedição valida as missões e o nível também para passageiros. Cais e carta partilham `voyage.json` no cliente e no servidor.
 
 A revisão costeira anuncia `phase=P3.2.1`. A faixa caminhável da enseada usa o contorno compartilhado em `regions.json`, aplicado à posição e à colisão em ambos os lados.
+
+A revisão `phase=P3.2.2` compartilha `shore_access.json` em Go e Godot para validar a areia costeira. O movimento terrestre e a navegação consultam o contorno seco. Rios e lagoas mantêm seus perfis compartilhados de colisão.

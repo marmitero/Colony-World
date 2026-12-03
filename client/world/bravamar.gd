@@ -14,6 +14,7 @@ var peer_nodes:Dictionary={}
 var pvp_targets:Dictionary={}
 const Shoreline=preload("res://world/visual/shoreline.gd")
 var shoreline:=Shoreline.new()
+var shore_access:=preload("res://world/visual/shore_access.gd").new()
 const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
 var naval:Dictionary={}
 var coastal_regions:Array[Dictionary]=[]
@@ -118,7 +119,10 @@ func _ready()->void:
 	for placement in city_placements:
 		add_public_placement(placement)
 	var forest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest.json"))
+	var forest_collision:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
+	for profile in forest_collision.get("waters",[]):terrain.hydro.add_profile(profile,forest_offset,"forest")
 	for m in forest["meshes"]:
+		if m["id"] in ["pond","pond_bank"]:continue
 		m["id"]="forest_"+m["id"]
 		for v in m["vertices"]:
 			v[0]=maxf(float(v[0]),float(region_geometry["prado_boundary_x"])-forest_offset.x)+forest_offset.x
@@ -323,7 +327,9 @@ func _ready()->void:
 	public_root.name="PublicWorld"
 	add_child(public_root)
 	shoreline.attach(public_root,palette.low)
-	for beach in shoreline.apron_meshes():make_surface(beach,public_root)
+	for beach in shoreline.apron_meshes():
+		terrain.index(beach,terrain.beaches,false,shoreline.level)
+		make_surface(beach,public_root)
 	for node in public_children:
 		node.reparent(public_root)
 	for dock in voyage["piers"]:
@@ -1168,6 +1174,15 @@ func within_region_bounds(bounds:Array,x:float,z:float)->bool:
 	return x>=float(bounds[0]) and x<float(bounds[1]) and z>=float(bounds[2]) and z<=float(bounds[3])
 
 func region_at(x:float,z:float)->String:
+	var inland:=inland_region_at(x,z)
+	var point:=Vector2(x,z)
+	if is_instance_valid(player) and player.has_method("walkable_in_region") and not player.geo.is_empty():
+		var shore:=shore_access.area(point)
+		if shore!="" and not player.walkable_in_region(point,inland) and player.walkable_in_region(point,shore,true):
+			return shore
+	return inland
+
+func inland_region_at(x:float,z:float)->String:
 	for district in region_geometry.get("districts",[]):
 		if within_region_bounds(district["bounds"],x,z):return district["id"]
 		for bounds in district.get("extensions",[]):

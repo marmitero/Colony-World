@@ -63,7 +63,7 @@ func TestSouthwestWaterAndHarborServices(t *testing.T) {
 	w := New()
 	for _, pair := range [][2][2]float64{
 		{{-189, 224}, {-204, 224}}, {{-270, 616}, {-277, 616}}, {{-375, 1014}, {-375, 1022}},
-		{{-622, 1049}, {-622, 1060}},
+		{{-622, 1060}, {-622, 1080}},
 	} {
 		walk, blocked := pair[0], pair[1]
 		if !w.Walkable(walk[0], walk[1]) || w.Walkable(blocked[0], blocked[1]) {

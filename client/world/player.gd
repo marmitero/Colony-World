@@ -151,22 +151,28 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 
 func walkable(p:Vector2)->bool:
 	if world.instance_id!="":return world.residence_walkable(p)
-	var id:String=world.region_at(p.x,p.y)
+	var inland:String=world.inland_region_at(p.x,p.y)
+	if walkable_in_region(p,inland):return true
+	var shore:String=world.shore_access.area(p)
+	return shore!="" and walkable_in_region(p,shore,true)
+
+func walkable_in_region(p:Vector2,id:String,shore:bool=false)->bool:
 	if districts_geo.has(id):
 		for district in regions.get("districts",[]):
 			if district["id"]==id:
-				var origin:Array=district["origin"]
-				return local_walkable(p-Vector2(origin[0],origin[1]),districts_geo[id])
-	if p.x<float(regions["prado_boundary_x"]):
-		var o:Array=regions["prado_offset"]
-		return local_walkable(p-Vector2(o[0],o[1]),prado_geo)
-	if p.x<float(regions["boundary_x"]):
-		var o:Array=regions["forest_offset"]
-		return local_walkable(p-Vector2(o[0],o[1]),forest_geo)
-	if p.x>=float(regions["rust_boundary_x"]):
-		var o:Array=regions["rust_offset"]
-		return local_walkable(p-Vector2(o[0],o[1]),rust_geo)
-	return local_walkable(p,geo)
+				var o:Array=district["origin"]
+				return local_walkable(p-Vector2(o[0],o[1]),districts_geo[id],shore)
+	match id:
+		"prado":
+			var o:Array=regions["prado_offset"]
+			return local_walkable(p-Vector2(o[0],o[1]),prado_geo,shore)
+		"bosque":
+			var o:Array=regions["forest_offset"]
+			return local_walkable(p-Vector2(o[0],o[1]),forest_geo,shore)
+		"ferrugem":
+			var o:Array=regions["rust_offset"]
+			return local_walkable(p-Vector2(o[0],o[1]),rust_geo,shore)
+	return local_walkable(p,geo,shore)
 
 func collision_cell(point:Vector2)->Vector2i:
 	return Vector2i((point/COLLISION_CELL_METERS).floor())
@@ -194,15 +200,16 @@ func index_collision_boxes(geometry:Dictionary)->void:
 		for point in geometry["boundary"]:outline.append(Vector2(point[0],point[1]))
 		geometry["footprint"]=outline
 
-func local_walkable(p:Vector2,g:Dictionary)->bool:
+func local_walkable(p:Vector2,g:Dictionary,shore:bool=false)->bool:
+	if shore:return clear_surface(p,g,true)
 	var r:=float(g["radius"])
 	var b:Array=g["bounds"]
 	if p.x<float(b[0]) or p.x>float(b[1]) or p.y<float(b[2]):return false
 	if g.has("max_z"):
 		if p.y>float(g["max_z"]):return false
 	else:
-		var shore:=26.5+1.8*sin(p.x*.12)+.9*sin(p.x*.26+1.2)
-		if p.y>shore-r:
+		var high_tide:=26.5+1.8*sin(p.x*.12)+.9*sin(p.x*.26+1.2)
+		if p.y>high_tide-r:
 			var on_pier:=false
 			for pier in g["piers"]:
 				if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:on_pier=true
@@ -221,8 +228,12 @@ func local_walkable(p:Vector2,g:Dictionary)->bool:
 					inside=true
 					break
 		if not inside:return false
+	return clear_surface(p,g,false)
+
+func clear_surface(p:Vector2,g:Dictionary,shore:bool)->bool:
+	var r:=float(g["radius"])
 	for water in g.get("waters",[]):
-		if Hydrology.blocks(water,p,r):return false
+		if (not shore or water["mode"]!="sea") and Hydrology.blocks(water,p,r):return false
 	for box in g["box_cells"].get(collision_cell(p),[]):
 		var offset:Vector2=p-box[0]
 		var direction:Vector2=box[2]

@@ -31,11 +31,11 @@ func TestMovementAndBoundaries(t *testing.T) {
 	for i := 0; i < 80; i++ {
 		now = now.Add(100 * time.Millisecond)
 		p, e = s.Move("fixture", Input{DZ: 1, Run: true})
-		if e != nil || !s.geom.Walkable(p.X, p.Z) {
+		if e != nil || !s.Walkable(p.X, p.Z) {
 			t.Fatal(p, e)
 		}
 	}
-	if p.Z > 29 {
+	if p.Z < 26.9 || p.Z > 27.35 || s.Walkable(0, 28) {
 		t.Fatal("shore not respected", p)
 	}
 	for _, b := range s.geom.Boxes {
@@ -92,7 +92,7 @@ func TestSolidCollisionStopsMovement(t *testing.T) {
 		now = now.Add(100 * time.Millisecond)
 		var e error
 		p, e = s.Move("fixture", Input{DZ: -1, Run: true})
-		if e != nil || !s.geom.Walkable(p.X, p.Z) {
+		if e != nil || !s.Walkable(p.X, p.Z) {
 			t.Fatal(p, e)
 		}
 	}

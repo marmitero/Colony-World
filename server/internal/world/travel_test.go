@@ -44,7 +44,7 @@ func TestContinuousWorld(t *testing.T) {
 	if s.State("b").Map != "bravamar" {
 		t.Fatal("map leak")
 	}
-	if s.Walkable(-117.5, 19) || s.Walkable(-70, 46) || s.Walkable(-403, -3) {
+	if s.Walkable(-117.5, 19) || s.Walkable(-9, 67) || s.Walkable(-403, -3) {
 		t.Fatal("forest bounds")
 	}
 	for i := 0; i < 40; i++ {
@@ -108,7 +108,7 @@ func TestEasternRoute(t *testing.T) {
 	if e != nil || p.Zone != "pvp_future" {
 		t.Fatal(p, e)
 	}
-	if s.Walkable(545, 32) || s.Walkable(250, -204) {
+	if s.Walkable(560, 72) || s.Walkable(250, -226) {
 		t.Fatal("east boundary")
 	}
 }

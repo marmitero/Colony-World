@@ -253,7 +253,7 @@ func (s *Service) sail(v *entry, dx, dz, dt float64) {
 		speed *= .55
 	}
 	x, z := b.X+dx*dt*speed/n, b.Z+dz*dt*speed/n
-	if (b.Expedition && !s.voyageWater(x, z)) || (!b.Expedition && !s.boatWater(x, z)) {
+	if publicShore.area(x, z) != "" || (b.Expedition && !s.voyageWater(x, z)) || (!b.Expedition && !s.boatWater(x, z)) {
 		return
 	}
 	b.Condition = math.Max(0, b.Condition-distance(b.X, b.Z, x, z)*mapWear(b.Expedition))

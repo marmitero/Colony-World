@@ -33,3 +33,17 @@ A margem leste é caminhável e liga o campo aberto da Várzea ao lado norte do 
 Para conferir no jogo, siga pela parte leste da Várzea até a margem sul e procure o banco marcado como **Enseada dos Salgueiros**. Contorne a água pela trilha e continue até o Charco. Abra **M** para conferir o contorno e testar o caminho por clique.
 
 Os testes passaram para caminhada pelo servidor, rota por clique, acesso ao Charco, bloqueio em água e contorno da piscina no minimapa. A cena foi conferida no Godot 4.7.2 Compatibility. Para regenerar o trecho após editar seu traçado, execute `python tools/p1/build_varzea_cove.py` e depois `python tools/p1/build_shoreline.py`.
+
+## P3.2.2 — Margens caminháveis
+
+As praias do continente, a Enseada dos Salgueiros e o Farol da Vigília usam o mesmo contorno de terra seca para desenhar o litoral e permitir a caminhada. As faixas de areia junto ao mar agora dão acesso à linha d’água. O chão acompanha a inclinação da praia. Quando a faixa fica entre dois mapas, ela pertence à região contígua.
+
+Os perfis dos rios e lagoas foram suavizados no Bosque do Orvalho, no Baixio, na Várzea e no Charco. As fozes da Várzea se alargam e curvam perto do mar. O lago do Bosque usa o contorno da própria água para validar os passos. As travessias por pontes, cais e barcos estão cobertas pelos testes. A atualização recupera para terra seca próxima as posições salvas atingidas pela mudança das margens de água doce.
+
+![Porto de Bravamar, lago do Bosque do Orvalho, foz da Várzea e Farol da Vigília exibidos no Godot](margens-caminhaveis.jpg)
+
+Verifique a caminhada e o clique na areia junto ao mar. Alguns pontos de validação são a faixa de areia ao lado do cais de Bravamar, a praia ao norte do Baixio, a foz da Várzea e a costa do Farol da Vigília. A água continua barrando o passo. Os testes automatizados verificam trechos de 17 regiões, além do mar, da piscina natural, de rios e de lagoas.
+
+Em uma execução comparativa no Baixio com Godot Compatibility, 960 × 540 e Mesa llvmpipe, a mediana passou de 40,0 para 40,4 ms e o p95 de 66,5 para 72,4 ms. A validação com GPU integrada no Windows fica pendente.
+
+Para reconstruir os contornos após alterar uma região, execute `python tools/p1/build_hydrology.py` e depois `python tools/p1/build_shoreline.py`. Os arquivos gerados passam pela auditoria de paridade entre cliente e servidor.

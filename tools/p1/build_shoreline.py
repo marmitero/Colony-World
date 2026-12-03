@@ -14,7 +14,7 @@ from shapely import constrained_delaunay_triangles, get_parts, union_all
 from shapely.geometry import MultiPoint, Point, Polygon
 from shapely.ops import orient
 
-from build_recanto import CLIENT, read, save
+from build_recanto import CLIENT, mirror, read, save
 
 LEVEL = -.58
 PIXEL = 1.45
@@ -29,7 +29,7 @@ def coast_profile(profile, ox, oz):
 
 def vary_shoreline(polygon):
     edge = polygon.exterior
-    count = max(8, math.ceil(edge.length/4.4))
+    count = max(8, math.ceil(edge.length/2.7))
     points = []
     for i in range(count):
         distance = i*edge.length/count
@@ -38,12 +38,12 @@ def vary_shoreline(polygon):
         b = edge.interpolate((distance+3) % edge.length)
         dx, dz = b.x-a.x, b.y-a.y
         length = math.hypot(dx,dz)
-        curve = 2.8*math.sin(distance*.115) + 1.2*math.sin(distance*.29+.9) + 2.2*math.cos(distance*.037)
+        curve = 2.9*math.sin(distance*.086) + .78*math.sin(distance*.23+.9) + 2.4*math.cos(distance*.035)
         points.append((point.x+dz*curve/max(length,.01), point.y-dx*curve/max(length,.01)))
     return Polygon(points, [h.coords for h in polygon.interiors]).buffer(0)
 
 
-def continental_floor(regions):
+def continental_floor(regions, owners):
     areas = {
         "bravamar": (0, 0),
         "forest": regions["forest_offset"],
@@ -69,11 +69,13 @@ def continental_floor(regions):
             profiles = read(CLIENT, name + "_collision")["waters"]
             wet = coast_profile(next(p for p in profiles if p["mode"] == "sea"), ox, oz)
             footprint = footprint.difference(wet)
+        region_id = "bosque" if name=="forest" else "ferrugem" if name=="rust" else name
+        owners.append((region_id,footprint))
         raw.append(footprint)
     base = union_all(raw, grid_size=.01)
     # Close hairline gaps at district joins. The small outward margin rounds
     # convex corners without cutting into any existing playable floor.
-    rounding = base.buffer(21, quad_segs=7).buffer(-12, quad_segs=7)
+    rounding = base.buffer(24, quad_segs=9).buffer(-15, quad_segs=9)
     rippled = [vary_shoreline(orient(p)) for p in get_parts(rounding) if p.area > 40]
     coast = union_all(rippled).union(base.buffer(2.0, quad_segs=4))
     # Preserve the enclosed water between the two walkable banks. The
@@ -89,7 +91,7 @@ def continental_floor(regions):
     # Reserve the old channel alongside the Bravamar deck.
     for wet in preserved:
         coast = coast.difference(wet)
-    return [orient(p) for p in get_parts(coast.simplify(.33, preserve_topology=True)) if p.area > 40]
+    return [orient(p) for p in get_parts(coast.simplify(.23, preserve_topology=True)) if p.area > 40]
 
 
 def island_floor():
@@ -106,15 +108,12 @@ def island_floor():
 
 def freshwater_channels(regions):
     channels = []
-    for district in regions["districts"]:
+    for district in [*regions["districts"],dict(id="forest",origin=regions["forest_offset"])]:
         ox, oz = district["origin"]
         for water in read(CLIENT,district["id"]+"_collision").get("waters", []):
             if water["mode"] not in ("river", "pond"):
                 continue
             sections = water["sections"]
-            if water["id"] == "varzea_curso":
-                start, end = sections[0], sections[-1]
-                sections = [[-14,*start[1:]], *sections, [414,*end[1:]]]
             sides = []
             for sign in (-1, 1):
                 edge = []
@@ -128,8 +127,8 @@ def freshwater_channels(regions):
 
 def bake_apron(coasts, channels):
     chunks = {}
-    steps = [(-25, -.13), (-9, -.095), (-3.4, -.23), (0, LEVEL),
-             (3.8, -1.13), (11, -2.35), (23, -3.8)]
+    steps = [(-25, -.06), (-13, -.065), (-7, -.125), (-3.2, -.29), (0, LEVEL),
+             (3.5, -1.09), (11, -2.35), (23, -3.8)]
     for coast in coasts:
         buffers = [coast.buffer(d, quad_segs=4).segmentize(7.5) for d, _ in steps]
         for j, (_, outer_y) in enumerate(steps[1:], start=1):
@@ -150,6 +149,9 @@ def bake_apron(coasts, channels):
                             point = Point(x, z)
                             a, b = inner.distance(point), outer.distance(point)
                             h = inner_y + (outer_y-inner_y)*a/max(.0001,a+b)
+                            if h > -.42:
+                                t = min(1,channels.distance(point)/5)
+                                h = -.42 + (h+.42)*t*t*(3-2*t)
                             indices[key] = len(vertices)
                             vertices.append([key[0], round(h, 4), key[1]])
                         face.append(indices[key])
@@ -183,17 +185,54 @@ def bake_distance(coasts):
     return [left, top, width, height]
 
 
+def bake_access(coasts, owners, outlines, holes):
+    # Only the coastal band needs assignments. Classification inside existing
+    # playable land remains authoritative. The polygon rejects water subcell.
+    left, top = -1268, -700
+    cell = 2.0
+    cols, rows = 1720, 960
+
+    def paint(entries):
+        image = Image.new("L", (cols, rows))
+        draw = ImageDraw.Draw(image)
+        def pixels(coords):
+            return [((x-left)/cell-.5,(z-top)/cell-.5) for x,z in coords]
+        for color, area in entries:
+            for poly in get_parts(area):
+                if poly.geom_type!="Polygon":
+                    continue
+                draw.polygon(pixels(poly.exterior.coords), fill=color)
+                for hole in poly.interiors:
+                    draw.polygon(pixels(hole.coords),fill=0)
+        return np.asarray(image)
+
+    labels = paint((i+1,p) for i,(_,p) in enumerate(owners))
+    land = paint((1,p) for p in coasts)>0
+    near = distance_transform_edt(land)<=13
+    seam = distance_transform_edt(~land)<=2
+    nearest = distance_transform_edt(labels==0,return_distances=False,return_indices=True)
+    selected = np.where(near & seam,labels[tuple(nearest)],0).astype(np.uint8)
+    mirror("shore_access",dict(origin=[left,top],cell=cell,width=cols,height=rows,
+                               ids=[i for i,_ in owners],rings=outlines+holes,
+                               deflate=base64.b64encode(zlib.compress(selected.tobytes(),9)).decode()))
+
+
 def main():
     regions = read(CLIENT,"regions")
-    mainland = continental_floor(regions)
-    coasts = mainland + [island_floor()]
+    owners = []
+    mainland = continental_floor(regions, owners)
+    island = island_floor()
+    owners.append(("farol_vigilia",island))
+    coasts = mainland + [island]
     outlines = [
         [[round(x, 2), round(z, 2)] for x, z in poly.exterior.coords[:-1]]
         for poly in coasts
     ]
+    holes = [[[round(x,2),round(z,2)] for x,z in h.coords[:-1]] for p in coasts for h in p.interiors if Polygon(h).area>1]
+    bake_access(coasts,owners,outlines,holes)
     save(CLIENT, "shoreline", dict(level=LEVEL, extent=bake_distance(coasts),
                                     distance=DISTANCE, outlines=outlines,
-                                    lagoons=[[[round(x,2),round(z,2)] for x,z in h.coords[:-1]] for p in coasts for h in p.interiors if Polygon(h).area>1],
+                                    lagoons=holes,
                                     apron=bake_apron(mainland,freshwater_channels(regions))))
 
 

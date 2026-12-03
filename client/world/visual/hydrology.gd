@@ -38,14 +38,18 @@ func add_profile(source:Dictionary,origin:Vector2,terrain_group:String="")->void
 	var envelope:=Rect2()
 	var wet_envelope:=Rect2()
 	var rims:Array[Rect2]=[]
-	var previous:=Rect2()
+	var rim:=Rect2()
+	var start_station:=float(source["sections"][0][0])
 	for i in range(source["sections"].size()):
 		var sample:Array=source["sections"][i]
 		var width:=5.0 if source["mode"]=="sea" else float(sample[2])+4.0
 		var terrain_band:=Rect2(xy(source,Vector2(sample[0],float(sample[1])-width))+origin,Vector2.ZERO)
 		terrain_band=terrain_band.expand(xy(source,Vector2(sample[0],float(sample[1])+width))+origin)
-		if i>0:rims.append(previous.merge(terrain_band).grow(1.25))
-		previous=terrain_band
+		rim=terrain_band if i==0 else rim.merge(terrain_band)
+		if float(sample[0])-start_station>=8.0 or i==source["sections"].size()-1:
+			rims.append(rim.grow(1.25))
+			rim=terrain_band
+			start_station=float(sample[0])
 		envelope=terrain_band if i==0 else envelope.merge(terrain_band)
 		if source["mode"]=="sea":
 			var offshore:=xy(source,Vector2(sample[0],float(sample[1])+float(sample[2])))+origin
@@ -72,31 +76,21 @@ func carve(world:Vector2,height:float,nearby:Array)->float:
 		if sea and p.y>shape.x+shape.y:continue
 		if not sea and shape.y<.05:continue
 		var distance:=shape.x-p.y if sea else absf(p.y-shape.x)-shape.y
-		if distance>3.25:continue
+		if distance>(3.25 if sea else 4.6):continue
 		var elevation:=float(channel["level"])
 		if distance<0:
 			var depth_progress:=smoothstep(0.0,6.8 if sea else shape.y,-distance)
 			result=minf(result,elevation-shape.z*depth_progress)
 		else:
 			var strength:=1.0 if sea else smoothstep(0.0,2.2,shape.y)
-			var bank_width:=3.25
+			var bank_width:=3.25 if sea else 4.6
 			for crossing in channel.get("crossings",[]):
 				if p.x>=float(crossing[0])-1.4 and p.x<=float(crossing[1])+1.4:
-					bank_width=lerpf(.98,3.25,smoothstep(0.0,1.4,maxf(float(crossing[0])-p.x,p.x-float(crossing[1]))))
+					bank_width=lerpf(.98,bank_width,smoothstep(0.0,1.4,maxf(float(crossing[0])-p.x,p.x-float(crossing[1]))))
 			result=minf(result,lerpf(height,lerpf(elevation,height,smoothstep(0.0,bank_width,distance)),strength))
 	return result
 
 func bake_mesh(channel:Dictionary)->Dictionary:
-	if channel["id"]=="varzea_curso":
-		channel=channel.duplicate()
-		var reaches:Array=channel["sections"].duplicate()
-		var source:Array=reaches.front().duplicate()
-		source[0]=-14
-		reaches.push_front(source)
-		var mouth:Array=reaches.back().duplicate()
-		mouth[0]=414
-		reaches.append(mouth)
-		channel["sections"]=reaches
 	var origin:Vector2=channel["origin"]
 	var sea:bool=channel["mode"]=="sea"
 	var sections:Array=channel["sections"]

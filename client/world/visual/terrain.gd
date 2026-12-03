@@ -25,6 +25,7 @@ const HILLS:Array[Vector4]=[
 const Hydro=preload("res://world/visual/hydrology.gd")
 var hydro:=Hydro.new()
 var surfaces:Dictionary={}
+var beaches:Dictionary={}
 var overlays:Dictionary={}
 var planted:Dictionary={}
 
@@ -108,7 +109,7 @@ func append_bank(a:Vector2,b:Vector2,c:Vector2,nearby:Array,rims:Array[Rect2],ve
 		face.append(vertex_ids[point])
 	faces.append(face)
 
-func index(data:Dictionary,destination:Dictionary,raised_only:bool=false)->void:
+func index(data:Dictionary,destination:Dictionary,raised_only:bool=false,min_y:float=-INF)->void:
 	var vertices:Array=data["vertices"]
 	for face in data["faces"]:
 		var points:=PackedVector3Array()
@@ -118,6 +119,7 @@ func index(data:Dictionary,destination:Dictionary,raised_only:bool=false)->void:
 		if raised_only and points[0].y==0.0 and points[1].y==0.0 and points[2].y==0.0:continue
 		var low:=points[0].min(points[1]).min(points[2])
 		var high:=points[0].max(points[1]).max(points[2])
+		if high.y<min_y:continue
 		var first:=key(Vector2(low.x,low.z))
 		var last:=key(Vector2(high.x,high.z))
 		for x in range(first.x,last.x+1):
@@ -139,15 +141,20 @@ static func triangle_height(xz:Vector2,face:PackedVector3Array)->float:
 	return face[0].y+u*(face[1].y-face[0].y)+v*(face[2].y-face[0].y)
 
 func ground(xz:Vector2)->float:
-	var height:=-INF
-	for face in surfaces.get(key(xz),[]):
-		height=maxf(height,triangle_height(xz,face))
+	var height:=sample_height(xz,surfaces.get(key(xz),[]))
 	return height if is_finite(height) else 0.0
 
 func feet(xz:Vector2)->float:
-	var height:=ground(xz)
-	for face in overlays.get(key(xz),[]):
-		height=maxf(height,triangle_height(xz,face))
+	var cell:=key(xz)
+	var natural:=sample_height(xz,surfaces.get(cell,[]))
+	var beach:=sample_height(xz,beaches.get(cell,[]))
+	var height:=maxf(natural,beach)
+	if not is_finite(height):height=0.0
+	return maxf(height,sample_height(xz,overlays.get(cell,[])))
+
+func sample_height(xz:Vector2,faces:Array)->float:
+	var height:=-INF
+	for face in faces:height=maxf(height,triangle_height(xz,face))
 	return height
 
 func decorated(xz:Vector2)->bool:

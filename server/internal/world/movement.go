@@ -318,8 +318,13 @@ func (g Geometry) Walkable(x, z float64) bool {
 			return false
 		}
 	}
+	return g.clearSurface(x, z, false)
+}
+
+func (g Geometry) clearSurface(x, z float64, shore bool) bool {
+	r := g.Radius
 	for _, water := range g.Waters {
-		if water.blocks(x, z, r) {
+		if (!shore || water.Mode != "sea") && water.blocks(x, z, r) {
 			return false
 		}
 	}
@@ -343,7 +348,7 @@ func withinRegionBounds(b [4]float64, x, z float64) bool {
 }
 
 // Region is descriptive only; movement never changes coordinates on crossing.
-func (s *Service) Region(x, z float64) string {
+func (s *Service) inlandRegion(x, z float64) string {
 	for _, region := range s.regions.Districts {
 		if withinRegionBounds(region.Bounds, x, z) {
 			return region.ID
@@ -372,24 +377,67 @@ func (s *Service) Region(x, z float64) string {
 	}
 	return "bravamar"
 }
-func (s *Service) Walkable(x, z float64) bool {
-	id := s.Region(x, z)
+func (s *Service) regionSurface(id string) (Geometry, [2]float64) {
 	if geometry, ok := s.districts[id]; ok {
 		for _, region := range s.regions.Districts {
 			if region.ID == id {
-				return geometry.Walkable(x-region.Origin[0], z-region.Origin[1])
+				return geometry, region.Origin
 			}
 		}
 	}
 	switch id {
 	case "prado":
-		return s.prado.Walkable(x-s.regions.PradoOffset[0], z-s.regions.PradoOffset[1])
+		return s.prado, s.regions.PradoOffset
 	case "bosque":
-		return s.forest.Walkable(x-s.regions.ForestOffset[0], z-s.regions.ForestOffset[1])
+		return s.forest, s.regions.ForestOffset
 	case "ferrugem":
-		return s.rust.Walkable(x-s.regions.RustOffset[0], z-s.regions.RustOffset[1])
+		return s.rust, s.regions.RustOffset
 	}
-	return s.geom.Walkable(x, z)
+	return s.geom, [2]float64{}
+}
+
+func (s *Service) coastalRegion(x, z float64) string {
+	id := publicShore.area(x, z)
+	if id == "" {
+		return ""
+	}
+	geometry, origin := s.regionSurface(id)
+	if geometry.clearSurface(x-origin[0], z-origin[1], true) {
+		return id
+	}
+	return ""
+}
+
+func (s *Service) Region(x, z float64) string {
+	id := s.inlandRegion(x, z)
+	if publicShore.area(x, z) == "" {
+		return id
+	}
+	geometry, origin := s.regionSurface(id)
+	if geometry.Walkable(x-origin[0], z-origin[1]) {
+		return id
+	}
+	if shore := s.coastalRegion(x, z); shore != "" {
+		return shore
+	}
+	return id
+}
+
+func (s *Service) Walkable(x, z float64) bool {
+	g, origin := s.regionSurface(s.inlandRegion(x, z))
+	return g.Walkable(x-origin[0], z-origin[1]) || s.coastalRegion(x, z) != ""
+}
+
+// A saved position at a formerly square pond or river bank can be moved a
+// short distance inland during restore after its water outline is revised.
+func (s *Service) onFreshwater(p Position) bool {
+	g, origin := s.regionSurface(p.Map)
+	for _, water := range g.Waters {
+		if water.Mode != "sea" && water.blocks(p.X-origin[0], p.Z-origin[1], g.Radius) {
+			return true
+		}
+	}
+	return false
 }
 
 // Defeat recovery is not regional travel.

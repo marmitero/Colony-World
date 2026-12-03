@@ -163,7 +163,7 @@ func TestBaixioExpandedBanksAndCrossings(t *testing.T) {
 			t.Fatalf("creek walkable outside the bridges at z=%.2f", z)
 		}
 	}
-	for _, z := range []float64{-463.1, 37.1} {
+	for _, z := range []float64{-487, 56} {
 		if s.Region(-330, z) == "baixio" || s.Walkable(-330, z) {
 			t.Fatalf("outer edge open at z=%.2f", z)
 		}
@@ -182,7 +182,7 @@ func TestBaixioNorthernExpansion(t *testing.T) {
 			t.Fatalf("expanded bank blocked at x=%.2f", x)
 		}
 	}
-	for _, p := range [][2]float64{{-491, -320}, {-89, -320}, {-410, -120}, {-300, -464}} {
+	for _, p := range [][2]float64{{-515, -320}, {-66, -320}, {-410, -120}, {-300, -487}} {
 		if s.Region(p[0], p[1]) == "baixio" || s.Walkable(p[0], p[1]) {
 			t.Fatalf("point outside silhouette is walkable: %v", p)
 		}

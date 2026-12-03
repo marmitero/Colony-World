@@ -106,7 +106,7 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 			return errors.New("invalid saved coordinates")
 		}
 		if !c.movement.Walkable(p.Position.X, p.Position.Z) {
-			if d.ArchitectureRevision >= 3 || !c.movement.relocateAfterResize(&p.Position) {
+			if (d.ArchitectureRevision >= 3 && !c.movement.onFreshwater(p.Position)) || !c.movement.relocateAfterResize(&p.Position) {
 				return errors.New("invalid saved player position")
 			}
 		}
