@@ -1,4 +1,11 @@
 extends Node3D
+const OutdoorTerrain=preload("res://world/visual/terrain.gd")
+const OutdoorPalette=preload("res://world/visual/palette.gd")
+var terrain:=OutdoorTerrain.new()
+var palette:=OutdoorPalette.new()
+var authored_surfaces:Array=[]
+var air_motes:CPUParticles3D
+
 const GameFonts=preload("res://ui/game_fonts.gd")
 ## P0.5 Bravamar, movement and collision; combat and NPC interaction pending.
 const Player=preload("res://world/player.gd")
@@ -99,6 +106,8 @@ func _ready()->void:
 	layout=JSON.parse_string(FileAccess.get_file_as_string("res://world/bravamar.json"))
 	var city_placements:Array=layout["placements"]
 	layout["placements"]=[]
+	authored_surfaces=layout["meshes"]
+	layout["meshes"]=[]
 	for placement in city_placements:
 		add_public_placement(placement)
 	var forest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest.json"))
@@ -150,29 +159,32 @@ func _ready()->void:
 			placement["x"]+=origin[0]
 			placement["z"]+=origin[1]
 			add_public_placement(placement)
+	prepare_surfaces()
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
 	region_env=env
-	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("#acbcc2")
+	env.background_mode=Environment.BG_SKY
+	env.sky=palette.sky()
+	env.background_color=Color("#abc7c7")
 	env.fog_light_color=env.background_color
 	env.fog_mode=Environment.FOG_MODE_DEPTH
-	env.fog_density=1.0
+	env.fog_density=.92
+	env.fog_sky_affect=0.0
 	env.fog_depth_begin=48.0
 	env.fog_depth_end=105.0
 	env.fog_depth_curve=1.3
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#e0e6df")
-	env.ambient_light_energy=.8
+	env.ambient_light_color=Color("#c9dbed")
+	env.ambient_light_energy=.70
 	var world:=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
 	var sun:=DirectionalLight3D.new()
 	region_sun=sun
-	sun.rotation_degrees=Vector3(-52,-38,0)
-	sun.light_color=Color("#ffe0b8")
-	sun.light_energy=1.15
+	sun.rotation_degrees=Vector3(-43,-34,0)
+	sun.light_color=Color("#ffe4bf")
+	sun.light_energy=.96
 	sun.shadow_enabled=true
 	add_child(sun)
 	var first_public:=get_child_count()
@@ -183,11 +195,9 @@ func _ready()->void:
 	plane.size=Vector2(140,60)
 	plane.subdivide_width=60
 	plane.subdivide_depth=30
-	var wm:=ShaderMaterial.new()
-	wm.shader=preload("res://water.gdshader")
-	wm.set_shader_parameter("deep_color",Color("#477a8b"))
-	wm.set_shader_parameter("glow_color",Color("#8eb2ac"))
-	plane.material=wm
+	plane.material=palette.water(Color("#326979"),true)
+	water.name="MarDeBravamar"
+	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.mesh=plane
 	water.position=Vector3(0,-.24,52)
 	add_child(water)
@@ -294,7 +304,7 @@ func _ready()->void:
 		var body:=StaticBody3D.new()
 		body.collision_layer=1
 		body.collision_mask=0
-		body.position=Vector3(box["x"],0,box["z"])
+		body.position=Vector3(box["x"],terrain.ground(Vector2(box["x"],box["z"])),box["z"])
 		body.rotation_degrees.y=box["rot"]
 		var shape:=CollisionShape3D.new()
 		var mesh:=BoxShape3D.new()
@@ -336,6 +346,7 @@ func _ready()->void:
 		player_marker=mark
 		focus=player.position
 		setup_pilot_dust()
+		setup_air_motes()
 		if instance_id=="":
 			update_visual_cells(Vector2(focus.x,focus.z),true)
 	camera=Camera3D.new()
@@ -357,15 +368,39 @@ func _ready()->void:
 	target_ring.hide()
 	print("CW_P05_WORLD_READY placements=",instances," npc=",anchors.size()," exits=",layout["exits"].size())
 
+func ground_at(point:Vector2)->float:
+	return terrain.feet(point) if instance_id=="" else 0.0
+
 func add_public_surface(mesh:Dictionary)->void:
-	var id:=String(mesh["id"])
-	if id.ends_with("_floor") or id.begins_with("baixio_floor_norte_") or id=="baixio_riacho" or mesh.get("water",false):
-		layout["meshes"].append(distant_patch(mesh))
-		index_cell_surface(mesh)
-	elif mesh.get("stream",false) or id.begins_with("baixio_trilha_norte") or id.begins_with("recanto_trail_") or id.begins_with("encosta_trail_") or id.begins_with("muralha_trail_"):
-		index_cell_surface(mesh)
-	else:
-		layout["meshes"].append(mesh)
+	authored_surfaces.append(mesh)
+
+func prepare_surfaces()->void:
+	for mesh in authored_surfaces:
+		var id:=String(mesh["id"])
+		var ground_mesh:=id=="terrain" or id.ends_with("_floor") or id.begins_with("baixio_floor_norte_")
+		mesh["ground"]=ground_mesh
+		if ground_mesh:
+			mesh["raised"]=terrain.prepare_ground(mesh)
+			mesh["grass"]=not id.begins_with("rust_") and not id.begins_with("muralha_") and not id.begins_with("porto_junco_") and not id.begins_with("vigilia_alta_") and not id.begins_with("forjaponte_")
+	for mesh in authored_surfaces:
+		var id:=String(mesh["id"])
+		var ground_mesh:bool=mesh["ground"]
+		var water:bool=mesh.get("water",false) or id in ["baixio_riacho","forest_pond"]
+		mesh["water"]=water
+		var road:=id.contains("trail") or id.contains("trilha") or id.contains("road")
+		mesh["road"]=road
+		var deck:=id.contains("_deck_") or id.begins_with("baixio_ponte") or id.begins_with("pier_") or id.begins_with("side_plank")
+		if not ground_mesh and not id.begins_with("gable_") and not id.begins_with("dock_post"):
+			if not water and not deck:terrain.conform(mesh)
+			terrain.index(mesh,terrain.planted if water else terrain.overlays)
+		if ground_mesh or water:
+			layout["meshes"].append(distant_patch(mesh))
+			index_cell_surface(mesh)
+		elif mesh.get("stream",false) or road or id.begins_with("baixio_ponte"):
+			index_cell_surface(mesh)
+		else:
+			layout["meshes"].append(mesh)
+	authored_surfaces.clear()
 
 func add_public_placement(placement:Dictionary)->void:
 	var kind:=String(placement["kind"])
@@ -392,7 +427,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -431,7 +466,10 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 			var cell:Dictionary=visual_cells[key]
 			var count:int=cell["surfaces"].size()+cell["props"].size()
 			if int(visual_cell_progress.get(key,0))<count:pending.append(key)
-	pending.sort_custom(func(a:Vector2i,b:Vector2i)->bool:return cell_distance_squared(point,a)<cell_distance_squared(point,b))
+	var center:=visual_cell_key(point)
+	pending.sort_custom(func(a:Vector2i,b:Vector2i)->bool:
+		if a==center or b==center:return a==center and b!=center
+		return cell_distance_squared(point,a)<cell_distance_squared(point,b))
 
 	var deadline:=Time.get_ticks_usec()+CELL_FRAME_BUDGET_US
 	for key in pending:
@@ -440,6 +478,7 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 			root.name="Cell_%d_%d"%[key.x,key.y]
 			public_root.add_child(root)
 			visual_cell_roots[key]=root
+			palette.dress_cell(root,visual_cells[key]["surfaces"],terrain,key)
 		var cell:Dictionary=visual_cells[key]
 		var surfaces:Array=cell["surfaces"]
 		var props:Array=cell["props"]
@@ -495,9 +534,41 @@ func setup_pilot_dust()->void:
 	pilot_dust.position.y=.08
 	player.add_child(pilot_dust)
 
+func setup_air_motes()->void:
+	air_motes=CPUParticles3D.new()
+	air_motes.emitting=false
+	air_motes.amount=15
+	air_motes.lifetime=4.2
+	air_motes.local_coords=false
+	air_motes.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	air_motes.emission_box_extents=Vector3(10,1.3,10)
+	air_motes.direction=Vector3(.65,.15,.45)
+	air_motes.spread=28.0
+	air_motes.gravity=Vector3.ZERO
+	air_motes.initial_velocity_min=.33
+	air_motes.initial_velocity_max=.83
+	air_motes.color=Color(.94,.85,.56,.44)
+	var quad:=QuadMesh.new()
+	quad.size=Vector2(.062,.062)
+	var material:=StandardMaterial3D.new()
+	material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+	quad.material=material
+	air_motes.mesh=quad
+	air_motes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(air_motes)
+
 func set_low_effects(value:bool)->void:
 	low_effects=value
 	region_sun.directional_shadow_max_distance=35.0 if value else 85.0
+	palette.set_low(value)
+	for cell in visual_cell_roots.values():
+		var grass:=cell.get_node_or_null("Grama") as MultiMeshInstance3D
+		if grass!=null:palette.limit_grass(grass)
+	if is_instance_valid(air_motes):
+		air_motes.emitting=not value and instance_id==""
+		air_motes.visible=not value
 	if is_instance_valid(pilot_dust) and value:
 		pilot_dust.emitting=false
 		pilot_dust.hide()
@@ -507,13 +578,21 @@ func set_low_effects(value:bool)->void:
 # Regional floors and the Baixio creek are authored as rectangular grids. Retain a
 # two-triangle silhouette below each grid, independent of the detailed cells.
 func distant_patch(source:Dictionary)->Dictionary:
+	if source.get("raised",false) or source["id"]=="terrain":
+		var relief:=source.duplicate()
+		var vertices:Array=[]
+		for v in source["vertices"]:vertices.append([v[0],v[1]-.09,v[2]])
+		relief["vertices"]=vertices
+		relief["id"]=String(source["id"])+"_distant"
+		relief["distant"]=true
+		return relief
 	var low:=Vector2(INF,INF)
 	var high:=Vector2(-INF,-INF)
 	for vertex in source["vertices"]:
 		var point:=Vector2(vertex[0],vertex[2])
 		low=low.min(point)
 		high=high.max(point)
-	var y:=.007 if source.get("water",false) else -.08 if source["id"]=="baixio_riacho" else -.18
+	var y:=float(source["vertices"][0][1])-.007 if source.get("water",false) else -.18
 	return {
 		"id":String(source["id"])+"_distant",
 		"vertices":[[low.x,y,low.y],[high.x,y,low.y],[high.x,y,high.y],[low.x,y,high.y]],
@@ -548,16 +627,15 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 			st.set_color(Color(tint.r*factor,tint.g*factor,tint.b*factor,1))
 			st.add_vertex(v)
 	st.generate_normals()
-	var m:=StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo=true
-	m.roughness=.95
-	m.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var distant:bool=data.get("distant",false)
+	var is_water:bool=data.get("water",false)
+	var material:=palette.water(base.darkened(.16),false,distant) if is_water else palette.ground(distant,data.get("road",false))
 	var node:=MeshInstance3D.new()
 	node.name=data["id"]
 	var surface:=st.commit()
-	surface.surface_set_material(0,m)
+	surface.surface_set_material(0,material)
 	node.mesh=surface
-	if data.get("distant",false) or data.get("water",false):node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(self if parent==null else parent).add_child(node)
 
 func placement_asset_path(p:Dictionary)->String:
@@ -583,6 +661,9 @@ func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 		node=scene.instantiate() as Node3D
 	(self if parent==null else parent).add_child(node)
 	node.position=Vector3(p["x"],p["y"],p["z"])
+	if (parent==null or parent!=residence_root) and p["kind"]!="boat":
+		node.position.y+=terrain.ground(Vector2(node.position.x,node.position.z))
+	if p["asset"] in ["tree","pine"]:palette.dress_tree(node)
 	node.rotation_degrees.y=p["rotation"]
 	node.scale=Vector3.ONE*float(p["scale"])
 	if p.has("scale_xyz"):
@@ -661,6 +742,7 @@ func update_camera()->void:
 	if not hit.is_empty():
 		var distance:=maxf(.15,pivot.distance_to(hit["position"])-.25)
 		desired_position=pivot-forward*distance
+	desired_position.y=maxf(desired_position.y,ground_at(Vector2(desired_position.x,desired_position.z))+.22)
 	camera.position=desired_position
 	camera.look_at(pivot)
 func set_focus(pos:Vector3,size_:float)->void:
@@ -670,6 +752,9 @@ func set_focus(pos:Vector3,size_:float)->void:
 func _process(delta:float)->void:
 	if not is_instance_valid(camera):return
 	finish_cell_asset_requests()
+	if is_instance_valid(air_motes) and is_instance_valid(player):
+		air_motes.position=player.position+Vector3(0,1.0,0)
+		air_motes.emitting=instance_id=="" and not low_effects and enabled and map_id not in ["bravamar","vigilia_alta","porto_junco","forjaponte"]
 	if is_instance_valid(pilot_dust):
 		pilot_dust.emitting=instance_id=="" and map_id=="baixio" and not low_effects and enabled and player.velocity.length_squared()>4.0
 	if instance_id!="":
@@ -706,6 +791,7 @@ func _process(delta:float)->void:
 			var m:Dictionary=mob_states[id]
 			node.position.x=lerpf(node.position.x,float(m["x"]),minf(delta*12,1))
 			node.position.z=lerpf(node.position.z,float(m["z"]),minf(delta*12,1))
+			node.position.y=ground_at(Vector2(node.position.x,node.position.z))
 			mob_markers[id].position=node.position+Vector3(0,1.6,0)
 			if m["hp"]<=0:
 				mob_markers[id].hide()
@@ -717,7 +803,7 @@ func _process(delta:float)->void:
 		var chosen:Node3D=combat_target_node(selected_mob)
 		target_ring.visible=is_instance_valid(chosen)
 		if target_ring.visible:
-			target_ring.position=Vector3(chosen.position.x,.08,chosen.position.z)
+			target_ring.position=chosen.position+Vector3(0,.08,0)
 	if is_instance_valid(player):
 		if refresh_labels:
 			for id in resource_states:
@@ -725,6 +811,21 @@ func _process(delta:float)->void:
 				resource_markers[id].visible=labels_enabled and player.position.distance_to(n.position)<15
 		focus=focus.lerp(player.position,minf(delta*9,1))
 		update_camera()
+func ground_point_at_screen(screen:Vector2)->Variant:
+	var ray:=camera.project_ray_origin(screen)
+	var dir:=camera.project_ray_normal(screen)
+	if dir.y>=-.001:return null
+	var lo:=maxf(0.0,(ray.y-6.0)/-dir.y)
+	var hi:=ray.y/-dir.y
+	if hi<=0.0:return null
+	for i in range(13):
+		var distance:=(lo+hi)*.5
+		var at:=ray+dir*distance
+		if at.y>ground_at(Vector2(at.x,at.z)):lo=distance
+		else:hi=distance
+	var point:=ray+dir*((lo+hi)*.5)
+	return Vector2(point.x,point.z)
+
 func _input(event:InputEvent)->void:
 	if not enabled or map_open or (dialog_open and not build_mode):return
 	if build_mode and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:return
@@ -756,14 +857,8 @@ func _input(event:InputEvent)->void:
 			if camera_mode==0:zoom=minf(35,zoom+2)
 			elif camera_mode==1:third_distance=minf(10,third_distance+.5)
 		elif event.button_index==MOUSE_BUTTON_LEFT and camera_mode==0 and is_instance_valid(player):
-			var ray:=camera.project_ray_origin(event.position)
-			var dir:=camera.project_ray_normal(event.position)
-			if absf(dir.y)>.001:
-				var t:=-ray.y/dir.y
-				var point:=ray+dir*t
-				var dest:=Vector2(point.x,point.z)
-				if t>0:
-					player.walk_to(dest)
+			var dest:Variant=ground_point_at_screen(event.position)
+			if dest is Vector2:player.walk_to(dest)
 		update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_G or event.keycode==KEY_T:
@@ -847,6 +942,7 @@ func apply_combat(data:Dictionary)->void:
 				mark.show()
 				node.position.x=m["x"]
 				node.position.z=m["z"]
+				node.position.y=ground_at(Vector2(node.position.x,node.position.z))
 		if old.is_empty() or int(m["event"])!=int(mob_events.get(id,-1)):
 			mob_events[id]=m["event"]
 			var action:String=m["state"]
@@ -1034,6 +1130,7 @@ func apply_peers(peers:Array)->void:
 			pvp_targets["player:"+id]=data
 		if not peer_nodes.has(id):
 			var remote:=RemoteAvatar.new()
+			remote.ground_height=ground_at
 			add_child(remote)
 			remote.setup(data)
 			peer_nodes[id]=remote
@@ -1060,6 +1157,7 @@ func show_instance(id:String)->void:
 		peer_nodes.clear()
 	instance_id=id
 	region_env.fog_enabled=id==""
+	region_env.background_mode=Environment.BG_SKY if id=="" else Environment.BG_COLOR
 	if id!="" and not is_instance_valid(residence_root):build_residence()
 	if is_instance_valid(public_root):
 		public_root.visible=id==""

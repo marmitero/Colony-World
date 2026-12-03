@@ -1,0 +1,85 @@
+extends SceneTree
+
+const Village=preload("res://world/bravamar.gd")
+const Player=preload("res://world/player.gd")
+
+func _initialize()->void:
+	call_deferred("run")
+
+func expect(ok:bool,message:String)->bool:
+	if not ok:push_error("CW_VISUAL " + message)
+	return ok
+
+func run()->void:
+	var world:=Village.new()
+	root.add_child(world)
+	world.set_process(false)
+	var p:=Player.new()
+	world.add_child(p)
+	var hillside:=Vector2(-404,-224)
+	p.setup(world,{},{"x":hillside.x,"z":hillside.y},"")
+	p.set_physics_process(false)
+	world.player=p
+	world.update_visual_cells(hillside,true)
+	await physics_frame
+	var ok:=expect(world.ground_at(hillside)>1.0 and is_equal_approx(p.position.y,world.ground_at(hillside)),
+		"player spawn must touch raised ground")
+	var point:Vector2
+	var ground_mesh:MeshInstance3D
+	for cell in world.visual_cell_roots.values():
+		for node in cell.get_children():
+			if node is MeshInstance3D and str(node.name).begins_with("baixio_floor_norte_2"):
+				var verts:PackedVector3Array=node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				for i in range(0,verts.size(),3):
+					var pos:Vector3=(verts[i]+verts[i+1]+verts[i+2])/3.0
+					if pos.y<1.0:continue
+					point=Vector2(pos.x,pos.z)
+					if absf(pos.y-world.ground_at(point))<.03:
+						ground_mesh=node
+						break
+			if ground_mesh!=null:break
+		if ground_mesh!=null:break
+	ok=expect(ground_mesh!=null,"walk height must match a real rendered triangle") and ok
+	var walked:=0
+	var first_y:=p.position.y
+	p.test_direction=Vector2(1,0)
+	for step in range(120):
+		p.pending_steps.clear()
+		p.pending_ms=0.0
+		p.last_send_at=Time.get_ticks_msec()
+		p._physics_process(1.0/60.0)
+		var xz:=Vector2(p.position.x,p.position.z)
+		if absf(p.position.y-world.ground_at(xz))<.002:walked+=1
+	p.test_direction=Vector2.ZERO
+	ok=expect(walked==120 and absf(p.position.y-first_y)>.02,"walking must follow the slope") and ok
+	p.visual.position=Vector3(1.8,2.5,0)
+	p.ground_visual()
+	var display:Vector3=p.position+p.visual.position
+	ok=expect(absf(display.y-world.ground_at(Vector2(display.x,display.z)))<.002,
+		"prediction correction must keep the visible feet on the surface") and ok
+	world.apply_peers([{"character_id":"hy_test","x":hillside.x,"z":hillside.y,"motion":"walk"}])
+	var remote:Node3D=world.peer_nodes["hy_test"]
+	remote.apply({"x":hillside.x+2,"z":hillside.y+1,"motion":"walk"})
+	remote._process(.043)
+	ok=expect(absf(remote.position.y-world.ground_at(Vector2(remote.position.x,remote.position.z)))<.002,
+		"remote avatar must follow the same ground") and ok
+	world.set_camera_mode(0)
+	world.focus=Vector3(hillside.x,world.ground_at(hillside),hillside.y)
+	world.update_camera()
+	await process_frame
+	var screen:=world.camera.unproject_position(world.focus)
+	var picked:Variant=world.ground_point_at_screen(screen)
+	ok=expect(picked is Vector2 and picked.distance_to(hillside)<.02,"clicking must target the slope rather than sea level (%s)"%[picked]) and ok
+	world.update_visual_cells(Vector2(-318,-25),true)
+	var water:MeshInstance3D=world.public_root.get_node("baixio_riacho_distant")
+	ok=expect(water.mesh.surface_get_material(0) is ShaderMaterial and world.region_env.sky!=null,"sky and water materials missing") and ok
+	ok=expect(not world.palette.foliage_materials.is_empty() and world.palette.tuft_mesh!=null,"wind materials missing") and ok
+	var h:=world.ground_at(Vector2(-318,-25))
+	world.set_low_effects(true)
+	ok=expect(is_equal_approx(world.ground_at(Vector2(-318,-25)),h) and world.palette.low,"low preset changed ground") and ok
+	world.show_instance("visual_smoke")
+	ok=expect(world.ground_at(hillside)==0.0,"private housing must remain level") and ok
+	world.queue_free()
+	await process_frame
+	if ok:print("CW_OUTDOOR_VISUAL_OK")
+	quit(0 if ok else 1)

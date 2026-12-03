@@ -1,0 +1,40 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_disabled;
+
+uniform bool detail = true;
+uniform float soil : hint_range(0.0, 1.0) = 0.25;
+varying vec3 world_position;
+
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * .1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float patches(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+	return mix(mix(hash(i), hash(i + vec2(1,0)), f.x),
+		mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
+}
+
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 point = world_position.xz;
+	float large = patches(point * .115);
+	float small = patches(point * .61);
+	vec3 base = pow(COLOR.rgb, vec3(1.7)) * (.79 + large * .26 + small * .13);
+	vec3 moss = base * vec3(.99, 1.13, .80);
+	vec3 earth = base * vec3(1.18, .99, .78);
+	base = mix(moss, earth, smoothstep(.32, .82, large + .15 * small) * (0.65 + soil * .35));
+	if (detail) {
+		float close_fade = 1.0 - smoothstep(13.0, 44.0, length(VERTEX));
+		float grain = patches(point * 16.0) * .58 + patches(point * 4.2) * .42;
+		base *= mix(1.0, .84 + grain * .31, close_fade);
+	}
+	ALBEDO = base;
+	ROUGHNESS = .96;
+}

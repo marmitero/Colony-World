@@ -2,6 +2,8 @@
 
 **Revisão documental de 02/12/2026.** Este é um backlog independente. O trabalho ativo continua sendo a expansão mapa a mapa, com carregamento por células desde o piloto do Baixio da Ferraria. O polimento amplo entra depois que o carregamento e a travessia do piloto tiverem uma linha de base. Uma célula experimental com arte representativa pode então medir o custo real de materiais, vegetação, sombras e partículas antes de replicar o visual pelas regiões. A costa da ilha e a navegação pertencem às etapas próprias do mapa.
 
+A sequência visual foi antecipada para antes da P3. A [entrega continental](p2/POLIMENTO_CONTINENTAL.md) registra os resultados, o perfil leve e a medição do piloto. A P3.1 e a P3.2 seguem previstas para depois desse aceite. O [roadmap de otimização](ROADMAP_OTIMIZACAO.md) cobre a rodada posterior ao polimento e à expansão naval.
+
 ## Compatibilidade com o projeto
 
 O alvo de validação é Godot 4.7.2, Windows, renderizador Compatibilidade e o caminho ANGLE já usado em máquinas mais antigas. O cliente atual usa GDScript, monta as regiões a partir de JSON, usa um sol com sombras, luz ambiente de cor fixa e um shader próprio para a água costeira. O Go é autoridade sobre limites, movimento, combate e recursos. Uma alteração visual que mude a altura ou a passagem exige uma representação correspondente na geometria compartilhada. Grama, poeira e espuma decorativas ficam no cliente. [Configuração do cliente](../client/project.godot) · [Cena atual](../client/world/bravamar.gd) · [Água atual](../client/water.gdshader) · [Roadmap de mundo aberto](ROADMAP_MUNDO_ABERTO.md)
@@ -62,7 +64,7 @@ As compatibilidades abaixo são documentais. A seleção final de versão e os r
 - **Como usar.** Em um projeto isolado com Godot .NET e SDK, instalar o addon, compilar e editar um `RiverManager`. Ajustar subdivisões longitudinais e transversais, largura, suavidade e material. Testar a conversão da malha para recurso estático ou GLB e preservar UVs, normais e tangentes. Essa conversão é uma hipótese de integração a validar. Aplicar primeiro o shader atual do jogo ou uma variação simples que possa ser executada em Compatibilidade. [Configuração do addon](https://github.com/Tshmofen/waterways-net#documentation) · [Requisitos C# do Godot](https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/c_sharp_basics.html)
 - **Onde aplicar.** Um trecho do riacho do Baixio, com recorte de malha nos limites das células e fase de animação contínua entre elas. Manter margens e pontes coerentes com a travessia validada pelo Go. Refração e espuma transparente entram em testes separados de GPU. O cliente atual pode receber apenas a malha e o material. A adoção do plugin em tempo de execução dependeria de mudança explícita para Godot .NET e validação do launcher, exportação e shader. O mar e a navegação serão definidos no trabalho geográfico posterior.
 
-## Roadmap futuro
+## Plano visual de referência
 
 | Lote | Trabalho | Evidência para aceitar |
 |---|---|---|

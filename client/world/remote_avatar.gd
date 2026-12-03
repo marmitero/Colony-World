@@ -35,8 +35,11 @@ func setup(data:Dictionary)->void:
 	segment_start=destination
 	initialized=true
 	visual.rotation.y=heading
+var ground_height:Callable
+
 func apply(data:Dictionary)->void:
-	var next:=Vector3(data["x"],0,data["z"])
+	var point:=Vector2(data["x"],data["z"])
+	var next:=Vector3(point.x,ground_height.call(point) if ground_height.is_valid() else 0.0,point.y)
 	var now:=Time.get_ticks_msec()
 	if not initialized or next.distance_to(destination)>4.0:
 		position=next
@@ -85,6 +88,7 @@ func _process(delta:float)->void:
 	if not dead and segment_elapsed<segment_duration:
 		segment_elapsed=minf(segment_elapsed+delta,segment_duration)
 		position=segment_start.lerp(destination,segment_elapsed/segment_duration)
+		if ground_height.is_valid():position.y=ground_height.call(Vector2(position.x,position.z))
 		moving=position.distance_squared_to(destination)>.000001
 	visual.rotation.y=lerp_angle(visual.rotation.y,heading,minf(delta*15,1))
 	if dead or Time.get_ticks_msec()<action_until:return

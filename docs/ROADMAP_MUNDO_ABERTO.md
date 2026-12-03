@@ -30,7 +30,7 @@ Hoje, servidor e cliente classificam regiões majoritariamente por limiares do e
 3. **Antes do PvP continental:** validar zona dos dois jogadores, ataque na borda, perseguição, reconexão, consequências da derrota e retorno seguro. Usar arena como referência técnica. Limitar o primeiro lote vermelho a uma zona piloto. O lançamento de outras regiões vermelhas depende do aceite das regras de risco.
 4. **Antes do mar avançado:** implementar superfície navegável, embarque, desembarque, barco e passageiros persistidos por sessão, colisão de costa, limites de navegação e recuperação de falhas. Testar primeiro perto da costa. Só então liberar a rota oceânica com prova de nível, missões e embarcação.
 
-## Ordem proposta de implementação
+## Ordem de implementação
 
 A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P2, conciliar estes lotes com os demais sistemas já previstos no GDD, como guildas, raids e veículos. O mínimo de cada lote de mapa é a ficha completa de conteúdo definida no [atlas](ATLAS_MUNDO_ABERTO.md).
 
@@ -44,8 +44,10 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 | **[P2.2](p2/P2.2.md)** | Primeiro lote aprovado em 03/12/2026. Encosta das Brasas B05 e piloto da Muralha Rubra R01 validados em jogo. Bosque da Cinza R02 e Pedreira Contestada R03 permanecem no planejamento do noroeste. |
 | **[P2.3](p2/P2.3.md)** | Rota segura do sudoeste e navegação por clique em trajetos longos validadas e aprovadas em 03/12/2026. Brejo da Bandeira R04 e Restinga Partida R05 entram em lote posterior. |
 | **[P2.4](p2/P2.4.md)** | Rota segura do sudeste validada e aprovada em 03/12/2026. Inclui Mata do Sal B11, Vigília Alta C4 e Passagem dos Cedros B12. Regiões PvP R06–R11 permanecem para lotes posteriores. |
-| **P3.1** | Navegação costeira. Cais, barcos, permissões, carga, manutenção, reconexão e testes locais de embarque/desembarque. |
-| **P3.2 · última expansão geográfica** | Arquipélago avançado. Missões de habilitação naval, rota longa, Cidade da Ilha C5 e as nove zonas vermelhas I01–I09. Primeiro provar viagem e chegada na cidade. Depois abrir as regiões avançadas em lotes. |
+| **[Polimento visual continental](p2/POLIMENTO_CONTINENTAL.md)** | Entregue para validação. Relevo, água, materiais, vegetação, céu e perfis gráficos formam a referência para dimensionar a expansão naval. |
+| **P3.1 · futura** | Após o polimento visual. Navegação costeira. Cais, barcos, permissões, carga, manutenção, reconexão e testes locais de embarque/desembarque. |
+| **P3.2 · futura, última expansão geográfica** | Arquipélago avançado. Missões de habilitação naval, rota longa, Cidade da Ilha C5 e as nove zonas vermelhas I01–I09. Primeiro provar viagem e chegada na cidade. Depois abrir as regiões avançadas em lotes. |
+| **[Otimização após a P3](ROADMAP_OTIMIZACAO.md)** | Após o polimento e a expansão naval, medir o mundo completo e aplicar as melhorias priorizadas por dados. |
 
 ## Decisões a confirmar
 

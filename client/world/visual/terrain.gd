@@ -1,0 +1,135 @@
+extends RefCounted
+## Geography remains authoritative in X/Z. These low-slope hills deform the
+## existing terrain, and grounding samples the actual rendered triangles.
+
+const INDEX_METERS:=12.0
+const HILLS:Array[Vector4]=[
+	Vector4(-123,-27,15,1.2), Vector4(-77,17,15,1.1),
+	Vector4(-209,-28,22,1.5), Vector4(-206,15,16,1.1),
+	Vector4(-308,-63,13,1.1), Vector4(-299,-107,11,1.0),
+	Vector4(-330,-170,29,2.8), Vector4(-410,-238,49,4.3),
+	Vector4(-331,-226,49,3.4), Vector4(-254,-266,46,4.0), Vector4(-374,-355,65,4.6),
+	Vector4(168,-48,32,2.8), Vector4(245,-118,69,5.1),
+	Vector4(282,92,67,4.6), Vector4(381,10,32,2.5),
+	Vector4(481,-20,17,1.6), Vector4(516,20,18,2.1),
+	Vector4(-620,-130,63,4.5), Vector4(-576,66,60,4.2),
+	Vector4(-966,-95,52,4.1), Vector4(-1025,65,66,4.4),
+	Vector4(-153,169,38,2.3), Vector4(-255,293,47,2.8),
+	Vector4(-189,572,27,1.9), Vector4(-381,730,31,2.6),
+	Vector4(-705,873,50,3.5), Vector4(-824,931,22,2.4),
+	Vector4(712,16,29,2.7), Vector4(766,97,49,4.3), Vector4(789,234,53,4.1),
+	Vector4(870,217,35,2.6), Vector4(1287,382,32,3.1),
+	Vector4(1374,316,53,5.0), Vector4(1380,496,52,4.4), Vector4(1480,425,22,2.4),
+]
+
+var surfaces:Dictionary={}
+var overlays:Dictionary={}
+var planted:Dictionary={}
+
+static func key(point:Vector2)->Vector2i:
+	return Vector2i((point/INDEX_METERS).floor())
+
+static func sculpt(xz:Vector2)->float:
+	var height:=0.0
+	for hill in HILLS:
+		var d:=xz.distance_squared_to(Vector2(hill.x,hill.y))/(hill.z*hill.z)
+		if d<1.0:
+			var falloff:=1.0-d
+			height=maxf(height,hill.w*falloff*falloff)
+	return height
+
+static func has_relief(values:Array)->bool:
+	var lo:=Vector2(INF,INF)
+	var hi:=Vector2(-INF,-INF)
+	for value in values:
+		var p:=Vector2(value[0],value[2])
+		lo=lo.min(p)
+		hi=hi.max(p)
+	for hill in HILLS:
+		var center:=Vector2(hill.x,hill.y)
+		if center.distance_squared_to(center.clamp(lo,hi))<hill.z*hill.z:return true
+	return false
+
+func prepare_ground(data:Dictionary)->bool:
+	if not has_relief(data["vertices"]):return false
+	for vertex in data["vertices"]:
+		vertex[1]=sculpt(Vector2(vertex[0],vertex[2]))
+	index(data,surfaces,true)
+	return true
+
+func index(data:Dictionary,destination:Dictionary,raised_only:bool=false)->void:
+	var vertices:Array=data["vertices"]
+	for face in data["faces"]:
+		var points:=PackedVector3Array()
+		for i in face:
+			var p:Array=vertices[i]
+			points.append(Vector3(p[0],p[1],p[2]))
+		if raised_only and points[0].y==0.0 and points[1].y==0.0 and points[2].y==0.0:continue
+		var low:=points[0].min(points[1]).min(points[2])
+		var high:=points[0].max(points[1]).max(points[2])
+		var first:=key(Vector2(low.x,low.z))
+		var last:=key(Vector2(high.x,high.z))
+		for x in range(first.x,last.x+1):
+			for z in range(first.y,last.y+1):
+				var cell:=Vector2i(x,z)
+				if not destination.has(cell):destination[cell]=[]
+				destination[cell].append(points)
+
+static func triangle_height(xz:Vector2,face:PackedVector3Array)->float:
+	var a:=Vector2(face[0].x,face[0].z)
+	var ab:=Vector2(face[1].x,face[1].z)-a
+	var ac:=Vector2(face[2].x,face[2].z)-a
+	var denominator:=ab.cross(ac)
+	if absf(denominator)<.00001:return -INF
+	var ap:=xz-a
+	var u:=ap.cross(ac)/denominator
+	var v:=ab.cross(ap)/denominator
+	if u<-.0001 or v<-.0001 or u+v>1.0001:return -INF
+	return face[0].y+u*(face[1].y-face[0].y)+v*(face[2].y-face[0].y)
+
+func ground(xz:Vector2)->float:
+	var height:=0.0
+	for face in surfaces.get(key(xz),[]):
+		height=maxf(height,triangle_height(xz,face))
+	return height
+
+func feet(xz:Vector2)->float:
+	var height:=ground(xz)
+	for face in overlays.get(key(xz),[]):
+		height=maxf(height,triangle_height(xz,face))
+	return height
+
+func decorated(xz:Vector2)->bool:
+	var cell:=key(xz)
+	for index_ in [overlays,planted]:
+		for face in index_.get(cell,[]):
+			if triangle_height(xz,face)>-INF:return false
+	return true
+
+func conform(data:Dictionary)->void:
+	if not has_relief(data["vertices"]):return
+	var original:Array=data["vertices"]
+	var cut:Array=[]
+	var faces:Array=[]
+	for face in data["faces"]:
+		var p:Array=original[face[0]]
+		var q:Array=original[face[1]]
+		var r:Array=original[face[2]]
+		append_overlay(Vector3(p[0],p[1],p[2]),Vector3(q[0],q[1],q[2]),Vector3(r[0],r[1],r[2]),cut,faces)
+	data["vertices"]=cut
+	data["faces"]=faces
+
+func append_overlay(a:Vector3,b:Vector3,c:Vector3,vertices:Array,faces:Array)->void:
+	if maxf(a.distance_squared_to(b),maxf(b.distance_squared_to(c),c.distance_squared_to(a)))>16.0:
+		var ab:=(a+b)*.5
+		var bc:=(b+c)*.5
+		var ca:=(c+a)*.5
+		append_overlay(a,ab,ca,vertices,faces)
+		append_overlay(ab,b,bc,vertices,faces)
+		append_overlay(ca,bc,c,vertices,faces)
+		append_overlay(ab,bc,ca,vertices,faces)
+		return
+	var i:=vertices.size()
+	for point in [a,b,c]:
+		vertices.append([point.x,point.y+ground(Vector2(point.x,point.z)),point.z])
+	faces.append([i,i+1,i+2])

@@ -41,7 +41,7 @@ func run()->void:
 		var progress:=0.0
 		while progress<leg:
 			var point:=from.lerp(to,progress/leg)
-			world.focus=Vector3(point.x,0,point.y)
+			world.focus=Vector3(point.x,world.ground_at(point),point.y)
 			world.update_camera()
 			world.finish_cell_asset_requests()
 			world.update_visual_cells(point)

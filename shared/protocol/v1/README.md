@@ -138,3 +138,7 @@ Health e hello anunciam `phase=P2.3`. A rota usa `map=varzea`, `charco`, `porto_
 ## P2.4 — Rota sudeste
 
 Health e hello anunciam `phase=P2.4`. Os mapas novos são `mata_sal`, `vigilia_alta` e `passagem_cedros`, com `zone=safe`. O diário pode incluir `cedar_objective`. As ações da missão são `cedar_survey_accept` com Dario, `cedar_survey_observe` com Íris e `cedar_survey_report` com Rui. A ação `vigilia_register` com Lídia grava `progress.vigilia_discovered` e habilita o retorno à praça após derrota em um dos três novos mapas. O mercado, o lote `polished_quartz_t2` e a peça `quartz_floor` usam as operações atuais.
+
+## P2.4.1 — Polimento visual continental
+
+Health e hello anunciam `phase=P2.4.1`. As posições de rede e os saves continuam em X/Z. O cliente usa a altura da superfície visível para desenhar personagens, criaturas, câmera e cursor. O servidor continua autorizando travessia e combate no plano e usa as mesmas colisões de troncos das cenas do cliente. A fase sincroniza os catálogos de colisão sem migrar posições.

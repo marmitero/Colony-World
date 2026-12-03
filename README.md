@@ -235,3 +235,8 @@ Rota segura do sudoeste e otimização da navegação por clique validadas e apr
 ## P2.4 — Rota segura do sudeste
 
 Rota segura do sudeste validada e aprovada pelo usuário em 03/12/2026. [Documentação da P2.4](docs/p2/P2.4.md).
+
+
+## P2.4.1 — Polimento visual continental
+
+[Relevo, água animada, vegetação, céu, perfis gráficos e medições do Baixio](docs/p2/POLIMENTO_CONTINENTAL.md). A P3 fica para depois do aceite visual. [Roadmap de otimização após a expansão naval](docs/ROADMAP_OTIMIZACAO.md).

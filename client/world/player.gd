@@ -131,7 +131,7 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 		pickaxe_tool.scale=weapon.scale
 		hide_tools()
 		break
-	position=Vector3(state["x"],0,state["z"])
+	position=Vector3(state["x"],world.ground_at(Vector2(state["x"],state["z"])),state["z"])
 	authority=Vector2(position.x,position.z)
 	zone=state.get("zone","safe")
 	creative=state.get("creative",false)
@@ -265,8 +265,9 @@ func _physics_process(delta:float)->void:
 	var valid_step:=next-p
 	velocity=Vector3(valid_step.x,0,valid_step.y)/maxf(delta,.001)
 	move_and_slide()
-	position.y=0
+	position.y=world.ground_at(Vector2(position.x,position.z))
 	visual.position=visual.position.lerp(Vector3.ZERO,minf(delta*12.0,1.0))
+	ground_visual()
 	var actual:=Vector2(position.x-prev.x,position.z-prev.z)
 	if target is Vector2 and accepted_ms>.001:
 		var remaining:=Vector2(position.x,position.z).distance_to(walk_path[0])
@@ -314,6 +315,10 @@ func _physics_process(delta:float)->void:
 	var interval:=100 if active or zone in ["arena","pvp"] else 160 if not world.peer_nodes.is_empty() else 220
 	if not busy and (now-last_send_at>=interval or pending_ms>=MAX_PENDING_MS-.1):
 		send()
+
+func ground_visual()->void:
+	var displayed:=position+visual.position
+	visual.position.y=world.ground_at(Vector2(displayed.x,displayed.z))-position.y
 
 func record_input(ms:float)->float:
 	var allowed:=minf(ms,maxf(0,MAX_PENDING_MS-pending_ms-inflight_ms))
@@ -483,7 +488,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		pending_steps.clear()
 		pending_ms=0.0
 	var predicted:=authority if hard else replay_pending(authority)
-	position=Vector3(predicted.x,0,predicted.y)
+	position=Vector3(predicted.x,world.ground_at(predicted),predicted.y)
 	var correction:=previous_display-position
 	if hard or correction.length()>2.4:
 		if not hard:hard_corrections+=1
@@ -491,6 +496,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	else:
 		if correction.length()>.05:reconciliations+=1
 		visual.position=correction
+	ground_visual()
 	if changed_instance or action_path in ["/v1/world/dev/residence","/v1/world/respawn"]:
 		cancel_destination()
 		cancel_auto_attack()
