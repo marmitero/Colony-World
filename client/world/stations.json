@@ -40,5 +40,12 @@
     "npc": "porto_boticaria",
     "profession": "preparer",
     "tier": 1
+  },
+  {
+    "id": "lapidaria_vigilia",
+    "name": "Oficina de Lapidação",
+    "npc": "vigilia_lapidaria",
+    "profession": "collector",
+    "tier": 2
   }
 ]

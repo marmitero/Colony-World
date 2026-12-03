@@ -226,5 +226,26 @@
         "quantity": 2
       }
     ]
+  },
+  {
+    "id": "quartz_floor",
+    "name": "Piso de quartzo",
+    "tier": 2,
+    "level": 10,
+    "width": 2,
+    "depth": 2,
+    "asset": "quartz_floor",
+    "xp": 40,
+    "connection": "floor",
+    "inputs": [
+      {
+        "item_id": "polished_quartz",
+        "quantity": 2
+      },
+      {
+        "item_id": "cedar_log",
+        "quantity": 1
+      }
+    ]
   }
 ]

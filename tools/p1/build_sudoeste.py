@@ -77,6 +77,10 @@ REGIONS = {
     },
     "porto_junco": {
         "title": "Porto Junco · cidade costeira",
+        "spawn": (-370, 947),
+        "prop_attempts": 115,
+        "houses": [(-422, 927, "house3"), (-325, 932, "house4"), (-425, 975, "house2"),
+                   (-316, 976, "house3"), (-393, 899, "house4")],
         "sections": [
             (-410, -340, 841.5, 870), (-454, -308, 870, 908),
             (-475, -275, 908, 998), (-444, -294, 998, 1025), (-409, -332, 1025, 1041.5),
@@ -173,7 +177,7 @@ def near_path(x, z, path, clearance):
     return False
 
 
-def build_region(key, area, npcs, resources, mobs):
+def build_region(key, area, npcs, resources, mobs, resource_catalog=RESOURCES):
     sections = area["sections"]
     west = min(s[0] for s in sections)
     east = max(s[1] for s in sections)
@@ -184,6 +188,11 @@ def build_region(key, area, npcs, resources, mobs):
     for i, path in enumerate(area["roads"]):
         mesh.append(dict(trail(f"{key}_trail_{i}", path, 2.7 if i == 0 else 1.6,
                                road, .028+i*.002, west), stream=True))
+    for i, (bounds, color) in enumerate(area.get("patches", [])):
+        surface = grid(f"{key}_terrain_{i}", bounds, west, color)
+        for vertex in surface["vertices"]:
+            vertex[1] = .012
+        mesh.append(dict(surface, stream=True))
     water = area["water"]
     items, boxes = [], []
 
@@ -230,32 +239,28 @@ def build_region(key, area, npcs, resources, mobs):
 
     for name, asset, x, z, label, *solid in area["landmarks"]:
         place(f"{key}_{name}", asset, x, z, "landmark", label, scale=1.35, solid=solid[0] if solid else None)
-    if key == "porto_junco":
-        for i, (x, z, asset) in enumerate([
-            (-422, 927, "house3"), (-325, 932, "house4"), (-425, 975, "house2"),
-            (-316, 976, "house3"), (-393, 899, "house4"),
-        ]):
-            place(f"{key}_casa_{i}", asset, x, z, "building", scale=1.35, solid=(3.3, 3.3, 4))
+    for i, (x, z, asset) in enumerate(area.get("houses", [])):
+        place(f"{key}_casa_{i}", asset, x, z, "building", scale=1.35, solid=(3.3, 3.3, 4))
     for id, name, role, x, z, asset, dialog in area["npcs"]:
         place(id, asset, x, z, "npc", solid=(.325, .325, 1.75))
         npcs.append(dict(id=id, name=name, role=role, x=x, z=z, color="#edcc9a", region=key,
                          asset=asset, bio=role + ".", dialog=dialog))
     for item, points in area["resources"].items():
-        asset, source, label, tool, tier = RESOURCES[item]
+        asset, source, label, tool, tier = resource_catalog[item]
         for i, (x, z) in enumerate(points):
             id = f"{key}_{item}_{i:02d}"
             place(id, asset, x, z, "resource", label, source, .75, (.45, .45, 1))
             resources.append(dict(id=id, name=label, item=item, tool=tool, tier=tier, x=x, z=z,
                                   capacity=4, interval_ms=7000, respawn_ms=160000))
     for species, label, level, points in area["mobs"]:
-        source = "forest" if species in ("slime", "pig") else "rust"
+        source = "forest" if species in ("slime", "pig", "deer") else "rust"
         for i, (x, z) in enumerate(points):
             id = f"{key}_{species}_{i:02d}"
             place(id, species, x, z, "creature", label, source)
             items[-1]["level"] = level
             mobs.append(dict(id=id, species=species, name=label, level=level, x=x, z=z))
     rng = random.Random(key)
-    for i in range(300 if key != "porto_junco" else 115):
+    for i in range(area.get("prop_attempts", 300)):
         xa, xb, za, zb = rng.choice(sections)
         x, z = round(rng.uniform(xa+2, xb-2), 2), round(rng.uniform(za+2, zb-2), 2)
         if any(contains(b, x, z, 1.4) for b in water):
@@ -268,7 +273,8 @@ def build_region(key, area, npcs, resources, mobs):
         place(f"{key}_prop_{i:03d}", asset, x, z, source=source, scale=round(rng.uniform(.65, 1.2), 2))
 
     save(CLIENT, key, dict(meshes=mesh, placements=items))
-    spawn = [-370-west, 947] if key == "porto_junco" else [area["roads"][0][0][0]-west, area["roads"][0][0][1]]
+    spawn_x, spawn_z = area.get("spawn", area["roads"][0][0])
+    spawn = [spawn_x-west, spawn_z]
     mirror(key+"_collision", dict(version=1, spawn=spawn, bounds=[0, east-west, north], max_z=south,
                                   radius=.32, boxes=boxes, piers=[], arena=dict(center=[0, 0], radius=-1)))
     return dict(id=key, title=area["title"], origin=[west, 0], bounds=sections[0], extensions=sections[1:])

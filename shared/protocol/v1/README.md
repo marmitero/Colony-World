@@ -134,3 +134,7 @@ Health e hello anunciam `phase=P2.2`. A Encosta usa `map=encosta` e `zone=safe`.
 ## P2.3 — Rota sudoeste
 
 Health e hello anunciam `phase=P2.3`. A rota usa `map=varzea`, `charco`, `porto_junco` e `costa_mares`, todos com `zone=safe`. O diário pode incluir `coast_objective`. As ações da missão são `coast_supplies_accept` com Elias e `coast_supplies_show` com Lauro. A ação `porto_register` com Celina grava `progress.porto_discovered` e habilita o retorno ao porto após derrota no sudoeste. O mercado, a coleta de `tide_fish`, a compra e o preparo de `fish_broth` usam os respectivos endpoints existentes e as mesmas validações de alcance no servidor.
+
+## P2.4 — Rota sudeste
+
+Health e hello anunciam `phase=P2.4`. Os mapas novos são `mata_sal`, `vigilia_alta` e `passagem_cedros`, com `zone=safe`. O diário pode incluir `cedar_objective`. As ações da missão são `cedar_survey_accept` com Dario, `cedar_survey_observe` com Íris e `cedar_survey_report` com Rui. A ação `vigilia_register` com Lídia grava `progress.vigilia_discovered` e habilita o retorno à praça após derrota em um dos três novos mapas. O mercado, o lote `polished_quartz_t2` e a peça `quartz_floor` usam as operações atuais.

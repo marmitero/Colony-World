@@ -522,7 +522,7 @@ func update_status()->void:
 		if village.map_id==district["id"]:
 			region_title.text=String(district["title"]).to_upper()
 			break
-	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id not in ["bravamar","forjaponte","porto_junco"] else "Zona segura"
+	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id not in ["bravamar","forjaponte","porto_junco","vigilia_alta"] else "Zona segura"
 	if village.player.zone=="arena":
 		zone_label.text="Arena PvP"
 	elif village.player.zone=="pvp":
@@ -893,7 +893,7 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			choices.add_child(offer)
 		if active_npc=="nilo":
 			choices.add_child(app.label("PREPARO · receitas T1 e T2",14,Color("#ead2a3")))
-		if active_npc in ["oren","forja_corretor","porto_corretor"]:
+		if active_npc in ["oren","forja_corretor","porto_corretor","vigilia_corretor"]:
 			var market_button:Button=app.button("Mercado · ordens e retiradas")
 			market_button.pressed.connect(func():close_dialog();open_market())
 			choices.add_child(market_button)
@@ -924,7 +924,7 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			if craft_button==null:
 				craft_button=button
 				craft_recipe=recipe
-		if active_npc in ["dara","tovan","forja_mestra"]:
+		if active_npc in ["dara","tovan","forja_mestra","vigilia_lapidaria"]:
 			refine_cancel=app.button("Cancelar lote")
 			refine_cancel.pressed.connect(func():village.player.action("/v1/world/refine_stop",{}))
 			choices.add_child(refine_cancel)
@@ -962,6 +962,9 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 	var coast_objective:=String(quest.get("coast_objective",""))
 	if not coast_objective.is_empty():
 		journal_text.text+="\n\nProvisões do Junco\n"+coast_objective
+	var cedar_objective:=String(quest.get("cedar_objective",""))
+	if not cedar_objective.is_empty():
+		journal_text.text+="\n\nMarcos da Vigília\n"+cedar_objective
 	var economy_objective:=String(quest.get("economy_objective",""))
 	if not economy_objective.is_empty():
 		journal_text.text+="\n\nOfícios da Estrada\n"+economy_objective
@@ -970,7 +973,7 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 
 func close_dialog()->void:
 	if quest_busy:return
-	if active_npc in ["dara","tovan","forja_mestra"] and (village.refining.get("active","")!="" or village.player.request_action=="/v1/world/craft" or village.player.queued_path=="/v1/world/craft"):
+	if active_npc in ["dara","tovan","forja_mestra","vigilia_lapidaria"] and (village.refining.get("active","")!="" or village.player.request_action=="/v1/world/craft" or village.player.queued_path=="/v1/world/craft"):
 		village.player.action("/v1/world/refine_stop",{})
 	dialog_panel.hide()
 	active_npc=""
@@ -2317,7 +2320,7 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	market_panel.hide()
 
 func open_market()->void:
-	if village.nearest_npc() not in ["oren","forja_corretor","porto_corretor"] or village.player.dead or not village.player.online:return
+	if village.nearest_npc() not in ["oren","forja_corretor","porto_corretor","vigilia_corretor"] or village.player.dead or not village.player.online:return
 	if village.dialog_open:return
 	village.release_mouse()
 	village.player.cancel_auto_attack()

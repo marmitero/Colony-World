@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"colony.world/server/internal/auth"
 )
 
 func TestPradoFromBravamarSpawn(t *testing.T) {
@@ -132,10 +134,10 @@ func TestForjaponteServicesAndReturn(t *testing.T) {
 			t.Fatal("NPC no approach", npcID)
 		}
 	}
-	if p := s.respawn(id, true, false); p.Map != "forjaponte" || !s.Walkable(p.X, p.Z) {
+	if p := s.respawn(id, &auth.TutorialProgress{ForgeRoute: 4}); p.Map != "forjaponte" || !s.Walkable(p.X, p.Z) {
 		t.Fatal("discovered respawn", p)
 	}
-	if p := s.respawn(id, false, false); p.Map != "bravamar" {
+	if p := s.respawn(id, nil); p.Map != "bravamar" {
 		t.Fatal("undiscovered respawn", p)
 	}
 }

@@ -25,7 +25,7 @@ func setup(village:Node3D, mini:bool)->void:
 			["Desfiladeiro Ferrugem","rust_offset",Color("#8c6250")]]:
 		var origin:Array=geo[entry[1]]
 		add_region(entry[0],[origin[0]-47.5,origin[0]+47.5,origin[1]-44.5,origin[1]+44.5],entry[2])
-	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d"),"varzea":Color("#638c92"),"charco":Color("#506f83"),"porto_junco":Color("#708952"),"costa_mares":Color("#6895a3")}
+	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d"),"varzea":Color("#638c92"),"charco":Color("#506f83"),"porto_junco":Color("#708952"),"costa_mares":Color("#6895a3"),"mata_sal":Color("#598591"),"vigilia_alta":Color("#77905c"),"passagem_cedros":Color("#789ca9")}
 	for district in geo.get("districts",[]):
 		var name:=String(district["title"]).split(" · ")[0]
 		var tint:Color=Color("#ac5757") if district.get("pvp",false) else tints.get(district["id"],Color("#7a815b"))

@@ -10,7 +10,7 @@
 | Azul | Zona de caça e coleta sem PvP. Criaturas hostis continuam possíveis. |
 | Vermelho | Zona de caça e coleta com PvP ativo. A borda precisa ser reconhecível no terreno e no HUD. |
 
-O Porto de Bravamar é um distrito da cidade central. A segunda caixa verde escrita **Bravamar**, no sudeste, fica registrada como **C4 — Cidade Sudeste**, com nome provisório **Vigília Alta**. Confirmar se o rótulo repetido é um nome definitivo, outra cidade ou um distrito. A caixa verde do sudoeste é **C3 — Porto Junco**, nome usado na P2.3. A cidade da ilha fica como **C5 — Cidade da Ilha**, com nome provisório **Farol da Vigília**. Assim, o desenho tem cinco núcleos urbanos, incluindo Bravamar e Forjaponte, mais o distrito portuário.
+O Porto de Bravamar é um distrito da cidade central. A segunda caixa verde escrita **Bravamar**, no sudeste, é **C4 — Vigília Alta**, nome usado na P2.4. A caixa verde do sudoeste é **C3 — Porto Junco**, nome usado na P2.3. A cidade da ilha fica como **C5 — Cidade da Ilha**, com nome provisório **Farol da Vigília**. Assim, o desenho tem cinco núcleos urbanos, incluindo Bravamar e Forjaponte, mais o distrito portuário.
 
 Contagem de trabalho da imagem: **5 cidades, 12 zonas azuis e 20 vermelhas**, incluindo 9 vermelhas no arquipélago. Contato de canto entre blocos é tratado como intenção de proximidade. As rotas abaixo propõem como ligar esses blocos no terreno. Novos atalhos precisam preservar a progressão e o acesso marítimo.
 
@@ -28,7 +28,7 @@ flowchart TD
 
 - **Noroeste.** A Encosta leva à Muralha Rubra. O plano prevê duas estradas laterais do Baixio para Bosque da Cinza e Pedreira Contestada, após o aceite da Muralha. A rota civil de Bravamar até Forjaponte é inteiramente segura contra PvP.
 - **Sudoeste.** A rota da P2.3 liga Bosque do Orvalho → Várzea dos Salgueiros → Charco das Lanternas → Porto Junco → Costa das Marés. Brejo da Bandeira e Restinga Partida são a extensão futura.
-- **Leste.** Bravamar → Recanto do Cobre → Desfiladeiro Ferrugem → Mata do Sal → C4 → Passagem dos Cedros. O Desfiladeiro também abre a rota Planalto Rubro → Serra Sangrenta → Dunas de Vidro → Fenda Leste. A Passagem dos Cedros leva a Bosque Obsidiano → Fenda do Ouro.
+- **Leste.** Bravamar → Recanto do Cobre → Desfiladeiro Ferrugem → Mata do Sal → Vigília Alta → Passagem dos Cedros. As extensões futuras vão do Desfiladeiro ao Planalto Rubro, Serra Sangrenta, Dunas de Vidro e Fenda Leste, e dos Cedros ao Bosque Obsidiano e Fenda do Ouro.
 - **Mar.** Porto de Bravamar → corredor de navegação em mar aberto → cais da Cidade da Ilha. O desembarque fica em área verde. As saídas da cidade levam ao Ancoradouro da Névoa e às Ruínas da Vigia. São duas rotas avançadas que se conectam no alto da ilha e seguem para o leste.
 
 ### Cidades e serviços
@@ -38,7 +38,7 @@ flowchart TD
 | C1 Bravamar · início | Vila inicial, economia básica e arena. Porto como distrito | Tutorial, mercado, contratos, ofícios iniciais e capitã do porto para missões futuras |
 | C2 Forjaponte · acesso sugerido 8–12 | Centro metalúrgico e ponte comercial do noroeste | Mestra metalúrgica, cartógrafo, guarda, corretor e curandeira. Missões de entrega e reconhecimento |
 | C3 Porto Junco · cidade segura | Pesca, fitoterapia, alimentos e comércio | Intendente Celina, boticária Ione, corretor Baltasar, cozinheiro Lauro e estaleira Mélia |
-| C4 Cidade Sudeste · 30–38 | Polo de lapidação, abastecimento de fronteira e expedições | Lapidária, intendente, chefe de expedições, corretor e instrutora de sobrevivência |
+| C4 Vigília Alta · cidade segura | Lapidação, comércio e expedições | Lapidária Ester, intendente Lídia, chefe de expedições Rui, corretor Heitor e instrutora Tessa |
 | C5 Cidade da Ilha · 45–50 | Pouso seguro, reparo naval e preparação para expedições avançadas | Mestre de cais, cartógrafa naval, curandeiro, intendente e cadeia de missões da ilha |
 
 ### Regiões azuis
@@ -55,8 +55,8 @@ flowchart TD
 | B08 Costa das Marés | 20–28 | Cadeia costeira civil · caranguejos e salteadores · sal-gema, fibra e peixe · Farol das Marés e guia Délia |
 | B09 Recanto do Cobre | 5–9 | Segunda rota segura para coleta e combate leve · caranguejos e salteadores · cobre/argila · Mina Rasa, Barreiro e prospectora Iria |
 | B10 Desfiladeiro Ferrugem | 10–15 | Mineração pesada · criaturas atuais da mina · ferro/pedra/sal · mina e posto avançado |
-| B11 Mata do Sal | 17–26 | Patrulha e reflorestamento · felinos e criaturas salinas · resina/madeira/sal · antiga estação de carga e guarda |
-| B12 Passagem dos Cedros | 30–38 | Insumos avançados por rota segura · cervos e elementais · cedro/plantas frias · observatório e pesquisadora |
+| B11 Mata do Sal | 17–26 | Patrulha e reflorestamento · caranguejos e salteadores · resina, pinho e sal · estação de carga e guarda Dario |
+| B12 Passagem dos Cedros | 30–38 | Insumos por rota segura · cervos e sentinelas de quartzo · cedro, quartzo e ervas · observatório e pesquisadora Íris |
 
 ### Regiões vermelhas continentais
 

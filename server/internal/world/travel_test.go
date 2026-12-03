@@ -108,7 +108,7 @@ func TestEasternRoute(t *testing.T) {
 	if e != nil || p.Zone != "pvp_future" {
 		t.Fatal(p, e)
 	}
-	if s.Walkable(545, -3) || s.Walkable(250, -204) {
+	if s.Walkable(545, 32) || s.Walkable(250, -204) {
 		t.Fatal("east boundary")
 	}
 }

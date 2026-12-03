@@ -18,6 +18,9 @@ Medidas no plano horizontal, com 1 unidade do mundo igual a 1 metro. X é a larg
 | Costa das Marés | 400 m | 400 m | −875 a −475 | 747 a 1147 |
 | Recanto do Cobre | 400 m | 400 m | 47,5 a 447,5 | −203 a 197 |
 | Desfiladeiro Ferrugem | 95 m | 89 m | 447,5 a 542,5 | −47,5 a 41,5 |
+| Mata do Sal | 400 m | 400 m | 542,5 a 942,5 | −100 a 300 |
+| Vigília Alta | 200 m | 200 m | 942,5 a 1142,5 | 160 a 360 |
+| Passagem dos Cedros | 400 m | 400 m | 1142,5 a 1542,5 | 200 a 600 |
 
 Em Bravamar, o limite sul acompanha a costa e o máximo inclui a ponta caminhável do cais. Os extremos de X e Z descrevem um envelope. A arena de Bravamar é uma subárea circular com 11,6 m de diâmetro. Cada terreno residencial tem 32 × 32 m e fica em uma instância própria.
 
@@ -32,3 +35,5 @@ O Recanto tem contorno irregular e 0,1049 km² de chão dentro do envelope. [Map
 A Encosta e a Muralha têm cerca de 0,098 km² de chão cada dentro do envelope de 400 × 400 m. [Rota e limites do PvP](p2/P2.2.md).
 
 No sudoeste, os quatro contornos somam cerca de **0,359 km² de terreno e água**. Descontando a superfície aquática, sobram cerca de **0,316 km² de terra**, antes das colisões de árvores, edifícios e outros elementos. [Rota sudoeste](p2/P2.3.md).
+
+Os três contornos do sudeste somam cerca de **0,233 km² de terreno**, antes de descontar as colisões. [Rota do sudeste](p2/P2.4.md).

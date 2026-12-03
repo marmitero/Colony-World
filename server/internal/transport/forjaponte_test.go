@@ -12,7 +12,7 @@ import (
 )
 
 func TestMarketAcrossCities(t *testing.T) {
-	for city, broker := range map[string]string{"forjaponte": "forja_corretor", "porto_junco": "porto_corretor"} {
+	for city, broker := range map[string]string{"forjaponte": "forja_corretor", "porto_junco": "porto_corretor", "vigilia_alta": "vigilia_corretor"} {
 		t.Run(city, func(t *testing.T) { testMarketAcrossCities(t, city, broker) })
 	}
 }

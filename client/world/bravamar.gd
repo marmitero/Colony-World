@@ -239,7 +239,12 @@ func _ready()->void:
 	add_marker("← Bravamar",Vector3(53,2.6,-3),Color("#f4e3a7"),25)
 	add_marker("Desfiladeiro Ferrugem → Nv. 10–15",Vector3(rust_offset.x-49,2.6,-3),Color("#e9c3a0"),28)
 	add_marker("← Recanto do Cobre",Vector3(rust_offset.x-42,2.6,-3),Color("#f4e3a7"),25)
-	add_marker("Setor de fronteira · PvP futuro",Vector3(region_geometry["future_pvp_x"],2.8,-3),Color("#e4b883"),25)
+	add_marker("Mata do Sal → Nv. 17–26",Vector3(533,2.7,-3),Color("#e4dfaa"),27)
+	add_marker("← Desfiladeiro Ferrugem",Vector3(552,2.6,-3),Color("#e4dfaa"),25)
+	add_marker("Vigília Alta → Zona segura",Vector3(931,2.6,247),Color("#e4dfaa"),28)
+	add_marker("← Mata do Sal",Vector3(953,2.6,247),Color("#e4dfaa"),25)
+	add_marker("Passagem dos Cedros → Nv. 30–38",Vector3(1132,2.6,260),Color("#e4dfaa"),27)
+	add_marker("← Vigília Alta",Vector3(1152,2.6,260),Color("#e4dfaa"),25)
 	add_marker("ARENA · PvP livre",Vector3(0,2.8,-1),Color("#ffb697"),34)
 	add_marker("← Prado das Cercas · Nv. 5–9",Vector3(-138,2.6,-3),Color("#efd898"),25)
 	add_marker("Bosque do Orvalho →",Vector3(-148,2.6,-3),Color("#d4e8b4"),24)
@@ -1302,6 +1307,13 @@ func make_connected_piece(wrapper:Node3D,b:Dictionary,ghost:bool)->void:
 			wrapper.add_child(body)
 		return
 	if building_connection(b)=="floor":
+		if b["recipe"]=="quartz_floor":
+			piece_box(wrapper,Vector3(0,.022,0),Vector3(2,.044,2),tint if ghost else Color("#65686a"))
+			for x in [-.5,.5]:
+				for z in [-.5,.5]:
+					var color:=tint if ghost else Color("#d2cfc5") if x==z else Color("#bcbbb5")
+					piece_box(wrapper,Vector3(x,.047,z),Vector3(.97,.054,.97),color)
+			return
 		for i in range(5):
 			var color:=tint if ghost else Color("#a77c4d") if i%2==0 else Color("#b58a59")
 			piece_box(wrapper,Vector3(-.8+i*.4,.035,0),Vector3(.4,.07,2),color)

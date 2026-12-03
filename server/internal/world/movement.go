@@ -358,21 +358,28 @@ func (s *Service) Walkable(x, z float64) bool {
 
 // Defeat recovery is not regional travel.
 func (s *Service) Respawn(id string) Position {
-	return s.respawn(id, false, false)
+	return s.respawn(id, nil)
 }
-func (s *Service) respawn(id string, forgeDiscovered, portoDiscovered bool) Position {
+func (s *Service) respawn(id string, tutorial *auth.TutorialProgress) Position {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := s.initial(id)
+	if tutorial == nil {
+		tutorial = &auth.TutorialProgress{}
+	}
 	destination := ""
 	switch s.states[id].Map {
 	case "forjaponte", "baixio", "encosta", "muralha":
-		if forgeDiscovered {
+		if tutorial.ForgeRoute >= 4 {
 			destination = "forjaponte"
 		}
 	case "varzea", "charco", "porto_junco", "costa_mares":
-		if portoDiscovered {
+		if tutorial.PortoDiscovered {
 			destination = "porto_junco"
+		}
+	case "mata_sal", "vigilia_alta", "passagem_cedros":
+		if tutorial.VigiliaDiscovered {
+			destination = "vigilia_alta"
 		}
 	}
 	for _, region := range s.regions.Districts {

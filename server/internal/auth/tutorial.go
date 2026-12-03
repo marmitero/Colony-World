@@ -9,19 +9,22 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
-	PortoDiscovered  bool     `json:"porto_discovered,omitempty"`
-	CoastSupplies    int      `json:"coast_supplies,omitempty"`
-	AshRoute         int      `json:"ash_route,omitempty"`
-	RecantoSurvey    int      `json:"recanto_survey,omitempty"`
-	EconomyFocus     string   `json:"economy_focus,omitempty"`
-	EconomyStep      int      `json:"economy_step,omitempty"`
-	ForgeRoute       int      `json:"forge_route,omitempty"`
-	Phase            string   `json:"phase"`
-	ResumePhase      string   `json:"resume_phase,omitempty"`
-	Visits           []string `json:"visits"`
-	LandDeedUnlocked bool     `json:"land_deed_unlocked"`
+	VigiliaDiscovered bool     `json:"vigilia_discovered,omitempty"`
+	CedarSurvey       int      `json:"cedar_survey,omitempty"`
+	PortoDiscovered   bool     `json:"porto_discovered,omitempty"`
+	CoastSupplies     int      `json:"coast_supplies,omitempty"`
+	AshRoute          int      `json:"ash_route,omitempty"`
+	RecantoSurvey     int      `json:"recanto_survey,omitempty"`
+	EconomyFocus      string   `json:"economy_focus,omitempty"`
+	EconomyStep       int      `json:"economy_step,omitempty"`
+	ForgeRoute        int      `json:"forge_route,omitempty"`
+	Phase             string   `json:"phase"`
+	ResumePhase       string   `json:"resume_phase,omitempty"`
+	Visits            []string `json:"visits"`
+	LandDeedUnlocked  bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	CedarObjective   string           `json:"cedar_objective,omitempty"`
 	CoastObjective   string           `json:"coast_objective,omitempty"`
 	AshObjective     string           `json:"ash_objective,omitempty"`
 	RecantoObjective string           `json:"recanto_objective,omitempty"`
@@ -141,6 +144,14 @@ func view(p TutorialProgress) QuestView {
 	case coastSuppliesDone:
 		q.CoastObjective = "Lauro registrou as provisões e apresentou a Cozinha do Cais."
 	}
+	switch p.CedarSurvey {
+	case cedarSurveyActive:
+		q.CedarObjective = "Siga a estrada de Vigília Alta até o Observatório dos Cedros e procure Íris."
+	case cedarSurveyObserved:
+		q.CedarObjective = "Leve o relato de Íris a Rui, no Posto de Expedições de Vigília Alta."
+	case cedarSurveyDone:
+		q.CedarObjective = "Rui arquivou o relato da pesquisadora."
+	}
 	return q
 }
 func (s *Service) Tutorial(token string) (QuestView, error) {
@@ -195,6 +206,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "varzea_barqueiro" || npc == "porto_intendente" || npc == "porto_cozinheiro" {
 		if err := interactCoast(c, &p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "mata_guarda" || npc == "vigilia_intendente" || npc == "cedros_pesquisadora" || npc == "vigilia_expedicao" {
+		if err := interactSoutheast(&p, &d, npc, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if action == "talk" {

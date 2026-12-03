@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"colony.world/server/internal/auth"
 )
 
 func TestSouthwestWalkToTheCoastAndBack(t *testing.T) {
@@ -89,7 +91,7 @@ func TestSouthwestWaterAndHarborServices(t *testing.T) {
 		p.X, p.Z = -700, 990
 		w.classify(&p.Position)
 		w.states[id] = p
-		at := w.respawn(id, true, discovered)
+		at := w.respawn(id, &auth.TutorialProgress{ForgeRoute: 4, PortoDiscovered: discovered})
 		want := "bravamar"
 		if discovered {
 			want = "porto_junco"
