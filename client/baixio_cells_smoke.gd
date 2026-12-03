@@ -16,6 +16,10 @@ func run()->void:
 	var bank_cell:=world.visual_cell_key(far_bank)
 	var ok:bool=world.visual_cells.size()>1 and world.visual_cell_roots.is_empty()
 	var static_count:int=world.collision_count
+	var distant_ground:=world.public_root.get_node_or_null("baixio_floor_distant") as MeshInstance3D
+	var distant_creek:=world.public_root.get_node_or_null("baixio_riacho_distant") as MeshInstance3D
+	ok=ok and distant_ground!=null and distant_creek!=null
+	ok=ok and world.region_env.fog_enabled and world.region_env.fog_light_color==world.region_env.background_color
 	world.update_visual_cells(bridge,true)
 	ok=ok and world.visual_cell_roots.has(bridge_cell) and not world.visual_cell_roots.has(bank_cell)
 	world.update_visual_cells(far_bank,true)
@@ -28,7 +32,11 @@ func run()->void:
 	ok=ok and world.visual_cell_roots.has(north_cell) and not world.visual_cell_roots.has(bridge_cell)
 	ok=ok and world.visual_cell_roots.size()<world.visual_cells.size()
 	world.update_visual_cells(Vector2.ZERO)
-	ok=ok and world.visual_cell_roots.is_empty()
+	ok=ok and world.visual_cell_roots.is_empty() and is_instance_valid(distant_ground) and is_instance_valid(distant_creek)
+	world.show_instance("test_horizon")
+	ok=ok and not world.region_env.fog_enabled and not world.public_root.visible
+	world.show_instance("")
+	ok=ok and world.region_env.fog_enabled and world.public_root.visible
 	for frame in range(240):
 		world.finish_cell_asset_requests()
 		world.update_visual_cells(bridge)

@@ -140,10 +140,16 @@ func _ready()->void:
 			for v in mesh["vertices"]:
 				v[0]+=origin[0]
 				v[2]+=origin[1]
-			if district["id"]=="baixio" and (String(mesh["id"]).begins_with("baixio_floor") or mesh["id"]=="baixio_riacho" or String(mesh["id"]).begins_with("baixio_trilha_norte")):
-				index_cell_surface(mesh)
-			else:
-				layout["meshes"].append(mesh)
+			var mesh_id:=String(mesh["id"])
+			if district["id"]=="baixio":
+				if mesh_id.begins_with("baixio_floor") or mesh_id=="baixio_riacho":
+					layout["meshes"].append(distant_patch(mesh))
+					index_cell_surface(mesh)
+					continue
+				if mesh_id.begins_with("baixio_trilha_norte"):
+					index_cell_surface(mesh)
+					continue
+			layout["meshes"].append(mesh)
 		for placement in district_layout["placements"]:
 			placement["x"]+=origin[0]
 			placement["z"]+=origin[1]
@@ -157,7 +163,13 @@ func _ready()->void:
 	var env:=Environment.new()
 	region_env=env
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("#b8cbd1")
+	env.background_color=Color("#acbcc2")
+	env.fog_light_color=env.background_color
+	env.fog_mode=Environment.FOG_MODE_DEPTH
+	env.fog_density=1.0
+	env.fog_depth_begin=48.0
+	env.fog_depth_end=105.0
+	env.fog_depth_curve=1.3
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#e0e6df")
 	env.ambient_light_energy=.8
@@ -457,6 +469,25 @@ func set_low_effects(value:bool)->void:
 	elif is_instance_valid(pilot_dust):
 		pilot_dust.show()
 
+# The Baixio floor and creek are authored as rectangular grids. Retain a
+# two-triangle silhouette below each grid, independent of the detailed cells.
+func distant_patch(source:Dictionary)->Dictionary:
+	var low:=Vector2(INF,INF)
+	var high:=Vector2(-INF,-INF)
+	for vertex in source["vertices"]:
+		var point:=Vector2(vertex[0],vertex[2])
+		low=low.min(point)
+		high=high.max(point)
+	var y:=-.08 if source["id"]=="baixio_riacho" else -.18
+	return {
+		"id":String(source["id"])+"_distant",
+		"vertices":[[low.x,y,low.y],[high.x,y,low.y],[high.x,y,high.y],[low.x,y,high.y]],
+		"faces":[[0,1,2],[0,2,3]],
+		"color":source["color"],
+		"variation":false,
+		"distant":true,
+	}
+
 func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -490,6 +521,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var surface:=st.commit()
 	surface.surface_set_material(0,m)
 	node.mesh=surface
+	if data.get("distant",false):node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(self if parent==null else parent).add_child(node)
 
 func placement_asset_path(p:Dictionary)->String:
@@ -962,6 +994,7 @@ func show_instance(id:String)->void:
 		for peer in peer_nodes.values():peer.queue_free()
 		peer_nodes.clear()
 	instance_id=id
+	region_env.fog_enabled=id==""
 	if id!="" and not is_instance_valid(residence_root):build_residence()
 	if is_instance_valid(public_root):
 		public_root.visible=id==""

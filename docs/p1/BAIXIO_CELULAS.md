@@ -19,3 +19,7 @@ No Windows, percorrer Corredor → Baixio → Forjaponte e voltar, incluindo as 
 **Entregue para validação.** O núcleo de 50 × 136 m continua com as coordenadas antigas. O setor norte amplia os extremos a 400 × 500 m. A silhueta tem um acesso estreito e patamares largos, com cerca de 0,130 km² de terreno. Os IDs do núcleo, os pontos de interação e o acesso a Forjaponte e ao Corredor foram preservados. As duas trilhas novas partem da margem do lado do Corredor e se dividem depois do marco Trilhas do Baixio. A rota oeste passa pela Pedreira Alta e a leste pelo Posto dos Mineiros. As duas avançam em direção ao Marco da Nascente, com recursos de pedra e grupos de salteadores.
 
 A classificação de região e os limites de movimento usam os mesmos dados no Godot e no Go. O terreno e as trilhas novas entram nas células existentes. A versão atual mantém a arte base e a validação de FPS no Windows segue pendente.
+
+## Transição do horizonte
+
+O chão e o riacho do Baixio mantêm uma malha simplificada de dois triângulos por trecho retangular abaixo da geometria detalhada. A malha fica visível enquanto as células estão fora de alcance ou aguardam montagem. O mundo aberto usa neblina de profundidade na mesma cor do céu para suavizar o limite distante. A residência continua com a visibilidade interna habitual. A solução funciona com o mesmo raio de carregamento e não inclui árvores, objetos ou colisores na malha distante.
