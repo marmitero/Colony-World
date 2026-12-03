@@ -234,4 +234,4 @@ Rota segura do sudoeste e otimização da navegação por clique validadas e apr
 
 ## P2.4 — Rota segura do sudeste
 
-[Travessia de Ferrugem a Vigília Alta e à Passagem dos Cedros, missão e oficina de lapidação](docs/p2/P2.4.md).
+Rota segura do sudeste validada e aprovada pelo usuário em 03/12/2026. [Documentação da P2.4](docs/p2/P2.4.md).
