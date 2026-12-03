@@ -1,5 +1,5 @@
 extends Control
-const PROVISION_ITEMS=["wheat_stew","pumpkin_stew","herbal_tea","honey_tonic","travel_bread","honey_infusion"]
+const PROVISION_ITEMS=["fish_broth","wheat_stew","pumpkin_stew","herbal_tea","honey_tonic","travel_bread","honey_infusion"]
 const ContractsPanel=preload("res://ui/contracts_panel.gd")
 var contracts_panel:PanelContainer
 const GameFonts=preload("res://ui/game_fonts.gd")
@@ -522,7 +522,7 @@ func update_status()->void:
 		if village.map_id==district["id"]:
 			region_title.text=String(district["title"]).to_upper()
 			break
-	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id not in ["bravamar","forjaponte"] else "Zona segura"
+	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id not in ["bravamar","forjaponte","porto_junco"] else "Zona segura"
 	if village.player.zone=="arena":
 		zone_label.text="Arena PvP"
 	elif village.player.zone=="pvp":
@@ -885,7 +885,7 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			choices.add_child(button)
 		for id in item_order:
 			var item:Dictionary=item_catalog[id]
-			if item["vendor"]!=active_npc:continue
+			if item["vendor"]!=active_npc and not (active_npc=="porto_boticaria" and item["vendor"]=="nilo"):continue
 			var offer:Button=app.button("Comprar "+item["name"]+" · "+str(int(item["price"]))+" G")
 			offer.icon=item_icon(id)
 			offer.expand_icon=true
@@ -893,7 +893,7 @@ func quest_response(result:int,code:int,_headers:PackedStringArray,body:PackedBy
 			choices.add_child(offer)
 		if active_npc=="nilo":
 			choices.add_child(app.label("PREPARO · receitas T1 e T2",14,Color("#ead2a3")))
-		if active_npc in ["oren","forja_corretor"]:
+		if active_npc in ["oren","forja_corretor","porto_corretor"]:
 			var market_button:Button=app.button("Mercado · ordens e retiradas")
 			market_button.pressed.connect(func():close_dialog();open_market())
 			choices.add_child(market_button)
@@ -959,6 +959,9 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 	var ash_objective:=String(quest.get("ash_objective",""))
 	if not ash_objective.is_empty():
 		journal_text.text+="\n\nRonda das Brasas\n"+ash_objective
+	var coast_objective:=String(quest.get("coast_objective",""))
+	if not coast_objective.is_empty():
+		journal_text.text+="\n\nProvisões do Junco\n"+coast_objective
 	var economy_objective:=String(quest.get("economy_objective",""))
 	if not economy_objective.is_empty():
 		journal_text.text+="\n\nOfícios da Estrada\n"+economy_objective
@@ -1427,7 +1430,7 @@ func start_gather(continuous:bool)->void:
 		return
 	var id:String=village.nearest_resource()
 	if id=="":
-		notify_hud("Aproxime-se de uma árvore, jazida ou planta.")
+		notify_hud("Aproxime-se de um ponto de coleta.")
 		return
 	var r:Dictionary=village.resource_states[id]
 	if int(r["charges"])<=0 or r.get("reserved",false):
@@ -2192,7 +2195,7 @@ func refresh_buffs(data:Dictionary)->void:
 	for buff in data.get("buffs",[]):
 		var id:String=buff["item"]
 		var seconds:=ceili(float(buff["remaining_ms"])/1000.0)
-		var tag:Dictionary={"wheat_stew":"ATQ +10%","pumpkin_stew":"ATQ +18%","herbal_tea":"EN +25%","honey_tonic":"EN +50%","travel_bread":"ATQ +7%","honey_infusion":"EN +35%"}
+		var tag:Dictionary={"fish_broth":"ATQ +7%","wheat_stew":"ATQ +10%","pumpkin_stew":"ATQ +18%","herbal_tea":"EN +25%","honey_tonic":"EN +50%","travel_bread":"ATQ +7%","honey_infusion":"EN +35%"}
 		texts.append("%s %ds"%[tag.get(id,id),seconds])
 		tips.append(str(item_catalog.get(id,{}).get("name",id))+" · "+str(seconds)+"s")
 	buff_label.text=" · ".join(texts)
@@ -2314,7 +2317,7 @@ func build_market_ui(style:StyleBoxFlat)->void:
 	market_panel.hide()
 
 func open_market()->void:
-	if village.nearest_npc() not in ["oren","forja_corretor"] or village.player.dead or not village.player.online:return
+	if village.nearest_npc() not in ["oren","forja_corretor","porto_corretor"] or village.player.dead or not village.player.online:return
 	if village.dialog_open:return
 	village.release_mouse()
 	village.player.cancel_auto_attack()

@@ -32,11 +32,12 @@ def main():
         counts[kind] += 1
         sizes[kind] += len(content)
 
+    region_manifest = ROOT / "client/world/regions.json"
+    districts = json.loads(region_manifest.read_text(encoding="utf-8"))["districts"]
     mirror_files = {
         "auth": ("buildings", "items", "recipes", "stations"),
-        "world": ("baixio_collision", "collision", "corredor_collision", "encosta_collision", "forest_collision",
-                  "forjaponte_collision", "muralha_collision", "npcs", "prado_collision", "recanto_collision", "regions", "resources",
-                  "rust_collision"),
+        "world": ("collision", "forest_collision", "prado_collision", "rust_collision",
+                  "npcs", "regions", "resources", *(d["id"] + "_collision" for d in districts)),
     }
     mirrors = []
     for folder, names in mirror_files.items():

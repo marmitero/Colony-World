@@ -1,6 +1,10 @@
 extends Node
 ## Runtime audio: two music channels with smooth regional crossfade, ambient loop and bounded SFX.
 const TRACKS={
+	"varzea":preload("res://world/audio/bosque.ogg"),
+	"charco":preload("res://world/audio/ferrugem.ogg"),
+	"porto_junco":preload("res://world/audio/bravamar.ogg"),
+	"costa_mares":preload("res://world/audio/bosque.ogg"),
 	"bravamar":preload("res://world/audio/bravamar.ogg"),
 	"bosque":preload("res://world/audio/bosque.ogg"),
 	"prado":preload("res://world/audio/bravamar.ogg"),

@@ -2,7 +2,7 @@ package world
 
 import (
 	"colony.world/server/internal/auth"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"math"
@@ -22,23 +22,8 @@ var rustData []byte
 //go:embed prado_collision.json
 var pradoData []byte
 
-//go:embed corredor_collision.json
-var corredorData []byte
-
-//go:embed baixio_collision.json
-var baixioData []byte
-
-//go:embed recanto_collision.json
-var recantoData []byte
-
-//go:embed encosta_collision.json
-var encostaData []byte
-
-//go:embed muralha_collision.json
-var muralhaData []byte
-
-//go:embed forjaponte_collision.json
-var forjaponteData []byte
+//go:embed *_collision.json
+var districtCollisions embed.FS
 
 type District struct {
 	PvP        bool         `json:"pvp,omitempty"`
@@ -151,12 +136,16 @@ func New() *Service {
 		panic(e)
 	}
 	districts := map[string]Geometry{}
-	for id, data := range map[string][]byte{"corredor": corredorData, "baixio": baixioData, "forjaponte": forjaponteData, "recanto": recantoData, "encosta": encostaData, "muralha": muralhaData} {
+	for _, region := range regions.Districts {
+		data, err := districtCollisions.ReadFile(region.ID + "_collision.json")
+		if err != nil {
+			panic(err)
+		}
 		var geometry Geometry
 		if err := json.Unmarshal(data, &geometry); err != nil {
 			panic(err)
 		}
-		districts[id] = geometry
+		districts[region.ID] = geometry
 	}
 	return &Service{districts: districts, geom: g, prado: prado, forest: forest, rust: rust, regions: regions, states: map[string]entry{}, residenceBuildings: map[string][]auth.Building{}, now: time.Now}
 }
@@ -369,20 +358,29 @@ func (s *Service) Walkable(x, z float64) bool {
 
 // Defeat recovery is not regional travel.
 func (s *Service) Respawn(id string) Position {
-	return s.respawn(id, false)
+	return s.respawn(id, false, false)
 }
-func (s *Service) respawn(id string, discovered bool) Position {
+func (s *Service) respawn(id string, forgeDiscovered, portoDiscovered bool) Position {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := s.initial(id)
-	if previous, ok := s.states[id]; ok && discovered && (previous.Map == "forjaponte" || previous.Map == "baixio" || previous.Map == "encosta" || previous.Map == "muralha") {
-		for _, region := range s.regions.Districts {
-			if region.ID == "forjaponte" {
-				g := s.districts[region.ID]
-				v.X, v.Z = region.Origin[0]+g.Spawn[0], region.Origin[1]+g.Spawn[1]
-				s.classify(&v.Position)
-				break
-			}
+	destination := ""
+	switch s.states[id].Map {
+	case "forjaponte", "baixio", "encosta", "muralha":
+		if forgeDiscovered {
+			destination = "forjaponte"
+		}
+	case "varzea", "charco", "porto_junco", "costa_mares":
+		if portoDiscovered {
+			destination = "porto_junco"
+		}
+	}
+	for _, region := range s.regions.Districts {
+		if region.ID == destination {
+			g := s.districts[region.ID]
+			v.X, v.Z = region.Origin[0]+g.Spawn[0], region.Origin[1]+g.Spawn[1]
+			s.classify(&v.Position)
+			break
 		}
 	}
 	s.states[id] = v

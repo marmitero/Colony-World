@@ -11,7 +11,14 @@ import (
 	"colony.world/server/internal/world"
 )
 
-func TestMarketAcrossBravamarAndForjaponte(t *testing.T) {
+func TestMarketAcrossCities(t *testing.T) {
+	for city, broker := range map[string]string{"forjaponte": "forja_corretor", "porto_junco": "porto_corretor"} {
+		t.Run(city, func(t *testing.T) { testMarketAcrossCities(t, city, broker) })
+	}
+}
+
+func testMarketAcrossCities(t *testing.T, sellerCity, broker string) {
+	t.Helper()
 	s, err := auth.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -42,10 +49,10 @@ func TestMarketAcrossBravamarAndForjaponte(t *testing.T) {
 	}
 	seller, aid := create("PonteVendedora")
 	buyer, bid := create("VilaComprador")
-	n, _ := world.NPCByID("forja_corretor")
+	n, _ := world.NPCByID(broker)
 	o, _ := world.NPCByID("oren")
 	fixture := map[string]any{"version": 1, "players": map[string]any{
-		aid: map[string]any{"position": world.Position{CharacterID: aid, Map: "forjaponte", Zone: "safe", X: n.X + 1.5, Z: n.Z}, "hp": 200, "max_hp": 200},
+		aid: map[string]any{"position": world.Position{CharacterID: aid, Map: sellerCity, Zone: "safe", X: n.X + 1.5, Z: n.Z}, "hp": 200, "max_hp": 200},
 		bid: map[string]any{"position": world.Position{CharacterID: bid, Map: "bravamar", Zone: "safe", X: o.X + 1, Z: o.Z}, "hp": 200, "max_hp": 200},
 	}}
 	raw, _ := json.Marshal(fixture)
@@ -74,7 +81,7 @@ func TestMarketAcrossBravamarAndForjaponte(t *testing.T) {
 	}
 	book = market(buyer, `{"op":"inspect"}`)
 	if len(book.Orders) != 1 || book.Orders[0].Mine {
-		t.Fatal("Bravamar did not see the Forjaponte order", book)
+		t.Fatal("Bravamar did not see the regional order", book)
 	}
 	order := book.Orders[0]
 	payload, _ := json.Marshal(auth.MarketInput{Op: "take", Item: order.Item, OrderID: order.ID, Price: order.Price, Quantity: 1})

@@ -208,6 +208,9 @@ func (s *Service) Equip(token, id, item, slot string) (Character, error) {
 func (s *Service) Buy(token, id, npc, item string) (Character, error) {
 	return s.mutateProgress(token, id, func(c *Character, _ *Progression) error {
 		i, ok := ItemByID(item)
+		if npc == "porto_boticaria" && i.Vendor == "nilo" {
+			npc = "nilo"
+		}
 		if !ok || i.Vendor != npc || i.Price <= 0 || c.Gold < i.Price {
 			return ErrInventory
 		}

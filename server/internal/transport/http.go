@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P2.2"
+const Phase = "P2.3"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -119,7 +119,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			return
 		}
 		reject := func() { write(w, 409, map[string]any{"error": "market_unavailable", "market": s.MarketView(c.ID)}) }
-		if !movement.NearAnyNPC(c.ID, "oren", "forja_corretor") || combat.State(c).Combat.Dead {
+		if !movement.NearAnyNPC(c.ID, "oren", "forja_corretor", "porto_corretor") || combat.State(c).Combat.Dead {
 			write(w, 409, map[string]string{"error": "market_unavailable"})
 			return
 		}

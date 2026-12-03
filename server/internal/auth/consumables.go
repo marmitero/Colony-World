@@ -18,6 +18,7 @@ type BuffRecipe struct {
 }
 
 var buffRecipes = map[string]BuffRecipe{
+	"fish_broth":     {"meal", 120 * time.Second, 1.07, 1},
 	"travel_bread":   {"meal", 120 * time.Second, 1.07, 1},
 	"honey_infusion": {"drink", 210 * time.Second, 1, 1.35},
 	"wheat_stew":     {"meal", 180 * time.Second, 1.10, 1},

@@ -9,6 +9,8 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	PortoDiscovered  bool     `json:"porto_discovered,omitempty"`
+	CoastSupplies    int      `json:"coast_supplies,omitempty"`
 	AshRoute         int      `json:"ash_route,omitempty"`
 	RecantoSurvey    int      `json:"recanto_survey,omitempty"`
 	EconomyFocus     string   `json:"economy_focus,omitempty"`
@@ -20,6 +22,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	CoastObjective   string           `json:"coast_objective,omitempty"`
 	AshObjective     string           `json:"ash_objective,omitempty"`
 	RecantoObjective string           `json:"recanto_objective,omitempty"`
 	EconomyObjective string           `json:"economy_objective,omitempty"`
@@ -132,6 +135,12 @@ func view(p TutorialProgress) QuestView {
 	case ashRouteDone:
 		q.AshObjective = "Narael registrou a ronda na fronteira."
 	}
+	switch p.CoastSupplies {
+	case coastSuppliesActive:
+		q.CoastObjective = "Mostre a Lauro, em Porto Junco, dois peixes das marés e duas ervas do orvalho."
+	case coastSuppliesDone:
+		q.CoastObjective = "Lauro registrou as provisões e apresentou a Cozinha do Cais."
+	}
 	return q
 }
 func (s *Service) Tutorial(token string) (QuestView, error) {
@@ -182,6 +191,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "encosta_inspetora" || npc == "encosta_vigia" {
 		if err := interactAshRoute(&p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "varzea_barqueiro" || npc == "porto_intendente" || npc == "porto_cozinheiro" {
+		if err := interactCoast(c, &p, &d, npc, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if action == "talk" {

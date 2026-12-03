@@ -434,7 +434,8 @@ func (c *Combat) Respawn(ch auth.Character) (Snapshot, error) {
 	if e.hp > 0 || now.Sub(e.deadAt) < 3*time.Second {
 		return c.view(ch, c.movement.State(ch.ID), e), ErrCombat
 	}
-	p := c.movement.respawn(ch.ID, ch.Tutorial != nil && ch.Tutorial.ForgeRoute >= 4)
+	p := c.movement.respawn(ch.ID, ch.Tutorial != nil && ch.Tutorial.ForgeRoute >= 4,
+		ch.Tutorial != nil && ch.Tutorial.PortoDiscovered)
 	e.hp = float64(e.maxHP)
 	e.energy = float64(ch.MaxEnergy())
 	e.last = now

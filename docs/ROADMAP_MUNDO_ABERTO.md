@@ -42,7 +42,7 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 | **[P2.0](p2/P2.0.md)** | Carregamento contínuo por células, interesse de rede por proximidade, validação de fronteiras e verificação de cópias dos dados. Aprovada. |
 | **[P2.1](p2/P2.1.md)** | Recanto do Cobre B09, reposicionamento do Desfiladeiro Ferrugem B10, migração, minimapa, navegação por clique e login memorizado. Concluída e aprovada em 03/12/2026. |
 | **[P2.2](p2/P2.2.md)** | Primeiro lote aprovado em 03/12/2026. Encosta das Brasas B05 e piloto da Muralha Rubra R01 validados em jogo. Bosque da Cinza R02 e Pedreira Contestada R03 permanecem no planejamento do noroeste. |
-| **P2.3** | Sudoeste seguro. Várzea B06, Charco B07, Cidade Sudoeste C3 e Costa B08. Abrir R04–R05 em lote posterior após garantir a rota civil. |
+| **[P2.3](p2/P2.3.md)** | Rota segura implementada. Várzea B06, Charco B07, Porto Junco C3 e Costa B08 aguardam validação em jogo. Brejo da Bandeira R04 e Restinga Partida R05 entram em lote posterior. |
 | **P2.4** | Sudeste seguro. Mata do Sal B11, Cidade Sudeste C4 e Passagem dos Cedros B12. Abrir R06–R11 por trechos após validação da fronteira e da economia. |
 | **P3.1** | Navegação costeira. Cais, barcos, permissões, carga, manutenção, reconexão e testes locais de embarque/desembarque. |
 | **P3.2 · última expansão geográfica** | Arquipélago avançado. Missões de habilitação naval, rota longa, Cidade da Ilha C5 e as nove zonas vermelhas I01–I09. Primeiro provar viagem e chegada na cidade. Depois abrir as regiões avançadas em lotes. |

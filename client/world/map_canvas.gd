@@ -6,6 +6,7 @@ const LABEL_COLOR=Color("#f0dfb0")
 var world:Node3D
 var regions:Array[Dictionary]=[]
 var landmarks:Array[Dictionary]=[]
+var waters:Array[Rect2]=[]
 var bounds:=Rect2()
 var miniature:=false
 var center:=Vector2.ZERO
@@ -24,13 +25,18 @@ func setup(village:Node3D, mini:bool)->void:
 			["Desfiladeiro Ferrugem","rust_offset",Color("#8c6250")]]:
 		var origin:Array=geo[entry[1]]
 		add_region(entry[0],[origin[0]-47.5,origin[0]+47.5,origin[1]-44.5,origin[1]+44.5],entry[2])
-	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d")}
+	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d"),"varzea":Color("#638c92"),"charco":Color("#506f83"),"porto_junco":Color("#708952"),"costa_mares":Color("#6895a3")}
 	for district in geo.get("districts",[]):
 		var name:=String(district["title"]).split(" · ")[0]
 		var tint:Color=Color("#ac5757") if district.get("pvp",false) else tints.get(district["id"],Color("#7a815b"))
 		add_region(name,district["bounds"],tint)
 		for section in district.get("extensions",[]):
 			add_region(name,section,tint)
+	for surface in village.layout["meshes"]:
+		if surface.get("water",false):
+			var a:Array=surface["vertices"][0]
+			var b:Array=surface["vertices"][2]
+			waters.append(Rect2(Vector2(a[0],a[2]),Vector2(b[0]-a[0],b[2]-a[2])))
 	for placement in village.layout["placements"]:
 		if placement["kind"]=="landmark" and placement.get("label","")!="":
 			landmarks.append({"at":Vector2(placement["x"],placement["z"]),"name":placement["label"]})
@@ -83,6 +89,9 @@ func _draw()->void:
 			draw_rect(projected,region["tint"])
 			if not names.has(region["name"]) or rect.get_area()>names[region["name"]].get_area():
 				names[region["name"]]=rect
+		for water in waters:
+			var projected:=Rect2(screen_of(water.position),water.size*map_scale())
+			if projected.intersects(view):draw_rect(projected,Color("#355d66"))
 		if not miniature:
 			for name in names:
 				var rect:Rect2=names[name]

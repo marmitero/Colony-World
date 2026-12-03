@@ -402,5 +402,61 @@
     },
     "xp": 40,
     "cooldown_ms": 4000
+  },
+  {
+    "id": "fish_broth",
+    "name": "Caldo de peixe",
+    "profession": "preparer",
+    "level": 1,
+    "tier": 1,
+    "npc": "porto_cozinheiro",
+    "station": "cozinha_junco",
+    "duration_ms": 0,
+    "inputs": [
+      {
+        "item_id": "tide_fish",
+        "quantity": 1
+      },
+      {
+        "item_id": "water",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "fish_broth",
+      "quantity": 1
+    },
+    "xp": 12,
+    "cooldown_ms": 4000
+  },
+  {
+    "id": "herbal_tea_junco",
+    "name": "Chá de ervas",
+    "profession": "preparer",
+    "level": 1,
+    "tier": 1,
+    "npc": "porto_boticaria",
+    "station": "botica_junco",
+    "duration_ms": 0,
+    "inputs": [
+      {
+        "item_id": "dew_herb",
+        "quantity": 2
+      },
+      {
+        "item_id": "honey",
+        "quantity": 1
+      },
+      {
+        "item_id": "water",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "herbal_tea",
+      "quantity": 2
+    },
+    "xp": 20,
+    "cooldown_ms": 4000
   }
 ]

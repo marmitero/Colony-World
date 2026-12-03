@@ -26,5 +26,19 @@
     "npc": "forja_mestra",
     "profession": "collector",
     "tier": 2
+  },
+  {
+    "id": "cozinha_junco",
+    "name": "Cozinha do Cais",
+    "npc": "porto_cozinheiro",
+    "profession": "preparer",
+    "tier": 1
+  },
+  {
+    "id": "botica_junco",
+    "name": "Botica de Ione",
+    "npc": "porto_boticaria",
+    "profession": "preparer",
+    "tier": 1
   }
 ]

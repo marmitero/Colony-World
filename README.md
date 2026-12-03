@@ -226,4 +226,8 @@ Após a Estrada da Ferraria, Bruna apresenta as especializações de Preparo e o
 
 ## P2.2 — Encosta das Brasas e Muralha Rubra
 
-[Travessia a pé por Forjaponte, primeira fronteira PvP continental e roteiro de teste](docs/p2/P2.2.md).
+Piloto aprovado pelo usuário em 03/12/2026. [Travessia a pé por Forjaponte e primeira fronteira PvP continental](docs/p2/P2.2.md).
+
+## P2.3 — Rota segura do sudoeste
+
+[Do Bosque do Orvalho a Porto Junco e à Costa das Marés](docs/p2/P2.3.md).

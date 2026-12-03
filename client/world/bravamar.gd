@@ -252,6 +252,15 @@ func _ready()->void:
 	add_marker("Forjaponte →",Vector3(-407,2.6,-40),Color("#efd898"),25)
 	add_marker("← Muralha Rubra · PvP ativo",Vector3(-788,2.8,-40),Color("#ffad9e"),30)
 	add_marker("Encosta das Brasas · rota segura →",Vector3(-811,2.8,-40),Color("#efd898"),28)
+	add_marker("Várzea dos Salgueiros · siga ao sul",Vector3(-106,2.55,-3),Color("#e0e5c8"),28)
+	add_marker("Várzea dos Salgueiros · Nv. 8–14 · Sul",Vector3(-108.5,2.5,36),Color("#e0e5c8"),28)
+	add_marker("Bosque do Orvalho · Norte",Vector3(-108.5,2.5,49),Color("#e0e5c8"),25)
+	add_marker("Charco das Lanternas · Nv. 14–21 · Sul",Vector3(-215,2.5,432),Color("#e0e5c8"),28)
+	add_marker("Várzea dos Salgueiros · Norte",Vector3(-215,2.5,449),Color("#e0e5c8"),25)
+	add_marker("Porto Junco · Zona segura · Sul",Vector3(-375,2.5,832),Color("#e0e5c8"),28)
+	add_marker("Charco das Lanternas · Norte",Vector3(-375,2.5,851),Color("#e0e5c8"),25)
+	add_marker("← Costa das Marés · Nv. 20–28",Vector3(-466,2.5,947),Color("#e0e5c8"),28)
+	add_marker("Porto Junco →",Vector3(-487,2.5,947),Color("#e0e5c8"),25)
 	add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
 	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
 	var forest_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
@@ -345,10 +354,10 @@ func _ready()->void:
 
 func add_public_surface(mesh:Dictionary)->void:
 	var id:=String(mesh["id"])
-	if id.ends_with("_floor") or id.begins_with("baixio_floor_norte_") or id=="baixio_riacho":
+	if id.ends_with("_floor") or id.begins_with("baixio_floor_norte_") or id=="baixio_riacho" or mesh.get("water",false):
 		layout["meshes"].append(distant_patch(mesh))
 		index_cell_surface(mesh)
-	elif id.begins_with("baixio_trilha_norte") or id.begins_with("recanto_trail_") or id.begins_with("encosta_trail_") or id.begins_with("muralha_trail_"):
+	elif mesh.get("stream",false) or id.begins_with("baixio_trilha_norte") or id.begins_with("recanto_trail_") or id.begins_with("encosta_trail_") or id.begins_with("muralha_trail_"):
 		index_cell_surface(mesh)
 	else:
 		layout["meshes"].append(mesh)
@@ -378,7 +387,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -499,7 +508,7 @@ func distant_patch(source:Dictionary)->Dictionary:
 		var point:=Vector2(vertex[0],vertex[2])
 		low=low.min(point)
 		high=high.max(point)
-	var y:=-.08 if source["id"]=="baixio_riacho" else -.18
+	var y:=.007 if source.get("water",false) else -.08 if source["id"]=="baixio_riacho" else -.18
 	return {
 		"id":String(source["id"])+"_distant",
 		"vertices":[[low.x,y,low.y],[high.x,y,low.y],[high.x,y,high.y],[low.x,y,high.y]],
@@ -507,6 +516,7 @@ func distant_patch(source:Dictionary)->Dictionary:
 		"color":source["color"],
 		"variation":false,
 		"distant":true,
+		"water":source.get("water",false),
 	}
 
 func make_surface(data:Dictionary,parent:Node3D=null)->void:
@@ -542,7 +552,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var surface:=st.commit()
 	surface.surface_set_material(0,m)
 	node.mesh=surface
-	if data.get("distant",false):node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if data.get("distant",false) or data.get("water",false):node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(self if parent==null else parent).add_child(node)
 
 func placement_asset_path(p:Dictionary)->String:

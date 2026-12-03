@@ -130,3 +130,7 @@ A fase anunciada é `P2.1`. A região usa o identificador `recanto`. O diário p
 ## P2.2 — PvP continental piloto
 
 Health e hello anunciam `phase=P2.2`. A Encosta usa `map=encosta` e `zone=safe`. A Muralha usa `map=muralha` e `zone=pvp`. A lista `peers` inclui `pvp=true` e os campos de vida entre participantes na mesma área de PvP, inclusive na Arena, que mantém `arena=true`. O servidor valida o alcance, a colisão e a divisa ao processar `target=player:<character_id>`. O diário pode incluir `ash_objective`. A missão usa `encosta_route_accept` com Sabela e `encosta_route_report` com Narael.
+
+## P2.3 — Rota sudoeste
+
+Health e hello anunciam `phase=P2.3`. A rota usa `map=varzea`, `charco`, `porto_junco` e `costa_mares`, todos com `zone=safe`. O diário pode incluir `coast_objective`. As ações da missão são `coast_supplies_accept` com Elias e `coast_supplies_show` com Lauro. A ação `porto_register` com Celina grava `progress.porto_discovered` e habilita o retorno ao porto após derrota no sudoeste. O mercado, a coleta de `tide_fish`, a compra e o preparo de `fish_broth` usam os respectivos endpoints existentes e as mesmas validações de alcance no servidor.
