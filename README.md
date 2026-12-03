@@ -230,4 +230,4 @@ Piloto aprovado pelo usuário em 03/12/2026. [Travessia a pé por Forjaponte e p
 
 ## P2.3 — Rota segura do sudoeste
 
-[Do Bosque do Orvalho a Porto Junco e à Costa das Marés](docs/p2/P2.3.md).
+Rota segura do sudoeste e otimização da navegação por clique validadas e aprovadas pelo usuário em 03/12/2026. [Documentação da P2.3](docs/p2/P2.3.md).
