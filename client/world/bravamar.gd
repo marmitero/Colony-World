@@ -79,6 +79,7 @@ signal gather_requested(continuous:bool)
 signal attack_requested(kind:String)
 signal target_changed
 var dialog_open:=false
+var map_open:=false
 var build_mode:=false
 signal npc_requested(id:String)
 var instances:=0
@@ -604,7 +605,7 @@ func set_camera_mode(mode:int)->void:
 	if is_instance_valid(player):
 		focus=player.position
 		player.visual.visible=camera_mode!=2
-		player.target=null
+		player.cancel_destination()
 		if is_instance_valid(player_marker):player_marker.visible=camera_mode!=2
 	if is_instance_valid(camera):update_camera()
 	camera_mode_changed.emit(camera_mode)
@@ -706,7 +707,7 @@ func _process(delta:float)->void:
 		focus=focus.lerp(player.position,minf(delta*9,1))
 		update_camera()
 func _input(event:InputEvent)->void:
-	if not enabled or (dialog_open and not build_mode):return
+	if not enabled or map_open or (dialog_open and not build_mode):return
 	if build_mode and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:return
 	if build_mode and event is InputEventKey:return
 	if event is InputEventMouseMotion and look_drag:
@@ -743,9 +744,7 @@ func _input(event:InputEvent)->void:
 				var point:=ray+dir*t
 				var dest:=Vector2(point.x,point.z)
 				if t>0:
-					if player.walkable(dest):
-						player.cancel_auto_attack()
-						player.target=dest
+					player.walk_to(dest)
 		update_camera()
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_G or event.keycode==KEY_T:

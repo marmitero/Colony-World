@@ -30,14 +30,25 @@ func run() -> void:
 	app.submit_auth()
 	if not await wait_for_idle(app) or app.mode!="login":
 		fail("register");return
+	app.remember_checkbox.set_pressed_no_signal(true)
 	app.password.text="incorrect-password"
 	app.submit_auth()
 	if not await wait_for_idle(app) or app.feedback.text!="E-mail ou senha inválidos.":
 		fail("bad login");return
+	if not app.remembered_login.is_empty():fail("invalid credentials remembered");return
 	app.password.text="test-only-password-123"
 	app.submit_auth()
 	if not await wait_for_idle(app) or app.session_token=="" or not app.signed_in.visible:
 		fail("login and me");return
+	if app.remembered_login.get("email")!="ui-fixture@example.test":fail("remember successful login");return
+	if OS.get_name()=="Windows":
+		var saved:=FileAccess.get_file_as_string("user://remember-login.dat")
+		if saved.is_empty() or saved.contains("test-only-password-123") or saved.contains("ui-fixture@example.test"):
+			fail("unprotected or missing remembered credentials");return
+		if app.RememberLogin.load_saved(app.config).get("password")!="test-only-password-123":
+			fail("cannot recover protected credentials");return
+	elif app.remembered_login.has("password") or FileAccess.get_file_as_string("user://settings.cfg").contains("test-only-password-123"):
+		fail("remembered password on unsupported platform");return
 	var screen=app.character_screen
 	if not is_instance_valid(screen) or screen.slots.size()!=5:
 		fail("roster");return
@@ -191,6 +202,60 @@ func run() -> void:
 		if world.village.inventory["equipment"]["weapon"]=="weapon_wood_sword":break
 	if world.village.inventory["equipment"]["weapon"]!="weapon_wood_sword":fail("equip");return
 	world.toggle_inventory()
+	var map_hud:Rect2=world.minimap_panel.get_global_rect()
+	if not world.minimap_panel.visible or map_hud.position.y<loc_rect.end.y or not Rect2(Vector2.ZERO,view_size).encloses(map_hud):
+		fail("minimap geometry");return
+	var map_key:=InputEventKey.new()
+	map_key.keycode=KEY_M
+	map_key.pressed=true
+	world._input(map_key)
+	await process_frame
+	if not world.map_panel.visible or not world.village.map_open:fail("M map");return
+	var map:Control=world.big_map
+	var zoom_event:=InputEventMouseButton.new()
+	zoom_event.button_index=MOUSE_BUTTON_WHEEL_UP
+	zoom_event.pressed=true
+	zoom_event.position=map.size*.4
+	var under_mouse:Vector2=map.world_of(zoom_event.position)
+	map._gui_input(zoom_event)
+	if map.zoom<=1 or map.world_of(zoom_event.position).distance_to(under_mouse)>.01:
+		fail("cursor zoom");return
+	var drag:=InputEventMouseButton.new()
+	drag.button_index=MOUSE_BUTTON_RIGHT
+	drag.pressed=true
+	map._gui_input(drag)
+	var move_map:=InputEventMouseMotion.new()
+	move_map.relative=Vector2(30,15)
+	var old_center:Vector2=map.center
+	map._gui_input(move_map)
+	drag.pressed=false
+	map._gui_input(drag)
+	if map.center.is_equal_approx(old_center):fail("map drag");return
+	var map_start:Vector2=player.authority
+	var goal:=Vector2(0,-7.0)
+	var click:=InputEventMouseButton.new()
+	click.button_index=MOUSE_BUTTON_LEFT
+	click.pressed=true
+	click.position=map.screen_of(goal)
+	map._gui_input(click)
+	await process_frame
+	if world.map_panel.visible or not player.auto_run or not player.target is Vector2:
+		fail("click on map and automatic run");return
+	await create_timer(.6).timeout
+	if not player.running or player.authority.distance_to(map_start)<1.0:fail("running to map pin");return
+	player.test_direction=Vector2(0,1)
+	await create_timer(.25).timeout
+	player.test_direction=Vector2.ZERO
+	if player.target is Vector2 or player.auto_run:fail("manual movement should cancel destination");return
+	var obstacle_start:=Vector2(-14,6)
+	var obstacle_goal:=Vector2(-8,6)
+	var path:PackedVector2Array=await player.ClickRoute.find(player,obstacle_start,obstacle_goal,player.route_request)
+	if player.route_clear(obstacle_start,obstacle_goal) or path.size()<2 or not path[-1].is_equal_approx(obstacle_goal):
+		fail("route around well "+str(path));return
+	for point in path:
+		if not player.route_clear(obstacle_start,point):fail("route intersects well");return
+		obstacle_start=point
+	print("CW_CLICK_MAP_OK")
 	var initial:Vector2=player.authority
 	player.test_direction=Vector2(0,-1)
 	await create_timer(1.2).timeout
@@ -476,6 +541,11 @@ func run() -> void:
 	app.logout()
 	if not await wait_for_idle(app) or app.session_token!="" or not app.auth_form.visible:
 		fail("logout");return
+	if app.email.text!="ui-fixture@example.test":fail("remembered email after logout");return
+	app.remember_checkbox.button_pressed=false
+	if not app.remembered_login.is_empty() or FileAccess.file_exists("user://remember-login.dat") or app.config.has_section_key("login","email"):
+		fail("forget login");return
+	print("CW_REMEMBER_LOGIN_OK")
 	print("CW_P11_UI_WORLD_OK")
 	app.sound.stop()
 	app.ambience.stop()

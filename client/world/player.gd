@@ -24,7 +24,16 @@ var received_bytes:=0
 var reconciliations:=0
 var hard_corrections:=0
 var compact_replies:=0
+const ClickRoute=preload("res://world/click_route.gd")
+const AUTO_RUN_DISTANCE:=18.0
 var target:Variant=null
+var walk_path:=PackedVector2Array()
+var route_request:=0
+var route_pending:=false
+var auto_run:=false
+var route_stalled:=0.0
+var route_best_distance:=INF
+var route_retried:=false
 var desired:=Vector2.ZERO
 var test_direction:=Vector2.ZERO
 var interaction_locked:=false
@@ -179,7 +188,10 @@ func _physics_process(delta:float)->void:
 	if Input.is_physical_key_pressed(KEY_S):d.y+=1
 	if Input.is_physical_key_pressed(KEY_A):d.x-=1
 	if Input.is_physical_key_pressed(KEY_D):d.x+=1
-	var manual:bool=d!=Vector2.ZERO or test_direction!=Vector2.ZERO or target is Vector2
+	if world.map_open:d=Vector2.ZERO
+	var directional:=d!=Vector2.ZERO or test_direction!=Vector2.ZERO
+	if directional and (target is Vector2 or route_pending):cancel_destination()
+	var manual:bool=directional or target is Vector2
 	if manual and not interaction_locked and not dead:
 		cancel_gather()
 		if auto_target!="":cancel_auto_attack()
@@ -191,22 +203,28 @@ func _physics_process(delta:float)->void:
 		cancel_gather()
 		cancel_auto_attack()
 		desired=Vector2.ZERO
-		target=null
+		if target is Vector2 or route_pending:cancel_destination()
 	elif test_direction!=Vector2.ZERO:
 		desired=test_direction.normalized()
 	elif d!=Vector2.ZERO:
-		target=null
 		var r:=deg_to_rad(world.azimuth)
 		var v:=Vector3(d.x,0,d.y).rotated(Vector3.UP,r)
 		desired=Vector2(v.x,v.z).normalized()
 	elif target is Vector2:
-		var gap:Vector2=target-Vector2(position.x,position.z)
-		desired=gap.normalized() if gap.length()>.35 else Vector2.ZERO
-		if desired==Vector2.ZERO:target=null
+		var pos:=Vector2(position.x,position.z)
+		while not walk_path.is_empty() and pos.distance_to(walk_path[0])<.25:
+			walk_path.remove_at(0)
+			route_best_distance=INF
+			route_stalled=0.0
+		if walk_path.is_empty():
+			cancel_destination()
+			desired=Vector2.ZERO
+		else:
+			desired=(walk_path[0]-pos).normalized()
 	elif auto_target!="":
 		desired=auto_step()
 	else:desired=Vector2.ZERO
-	running=Input.is_physical_key_pressed(KEY_SHIFT)
+	running=Input.is_physical_key_pressed(KEY_SHIFT) or (target is Vector2 and auto_run)
 	var speed:=(6.0 if running else 4.5)*float(world.inventory.get("move_factor",1.0))
 	var prev:=position
 	# Record the exact bounded simulation time the client predicts.
@@ -224,7 +242,19 @@ func _physics_process(delta:float)->void:
 	position.y=0
 	visual.position=visual.position.lerp(Vector3.ZERO,minf(delta*12.0,1.0))
 	var actual:=Vector2(position.x-prev.x,position.z-prev.z)
-	if target is Vector2 and accepted_ms>.001 and actual.length()<.0001:target=null
+	if target is Vector2 and accepted_ms>.001:
+		var remaining:=Vector2(position.x,position.z).distance_to(walk_path[0])
+		if remaining<route_best_distance-.04:
+			route_best_distance=remaining
+			route_stalled=0.0
+		else:
+			route_stalled+=delta
+		if route_stalled>.6:
+			if route_retried:
+				cancel_destination()
+				action_feedback.emit("Caminho bloqueado. Escolha outro destino.")
+			else:
+				walk_to(target,true)
 	if actual.length()>.0002:
 		visual.rotation.y=lerp_angle(visual.rotation.y,atan2(actual.x,actual.y),minf(delta*15,1))
 		walk_clip="Run" if running else "Walk"
@@ -435,8 +465,8 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	else:
 		if correction.length()>.05:reconciliations+=1
 		visual.position=correction
-	if changed_instance or action_path=="/v1/world/dev/residence":
-		target=null
+	if changed_instance or action_path in ["/v1/world/dev/residence","/v1/world/respawn"]:
+		cancel_destination()
 		cancel_auto_attack()
 		world.set_focus(position,world.zoom)
 	state_changed.emit()
@@ -507,7 +537,7 @@ func start_auto_attack(id:String,kind:String="basic")->void:
 		auto_progress_at=Time.get_ticks_msec()
 	auto_target=id
 	auto_first=kind
-	target=null
+	cancel_destination()
 	auto_status="Aproximando"
 	auto_changed.emit()
 
@@ -522,6 +552,42 @@ func cancel_auto_attack()->void:
 		queued_path=""
 		queued_body={}
 	auto_changed.emit()
+
+func cancel_destination()->void:
+	route_request+=1
+	route_pending=false
+	target=null
+	walk_path.clear()
+	auto_run=false
+	route_stalled=0.0
+	route_best_distance=INF
+
+func walk_to(destination:Vector2,retry:bool=false)->void:
+	if dead or interaction_locked:return
+	if not walkable(destination):
+		action_feedback.emit("Escolha um destino em terreno acessível.")
+		return
+	cancel_destination()
+	cancel_auto_attack()
+	cancel_gather()
+	var request:=route_request
+	route_pending=true
+	var start:=Vector2(position.x,position.z)
+	var path:=await ClickRoute.find(self,start,destination,request)
+	if not is_inside_tree() or request!=route_request:return
+	route_pending=false
+	if path.is_empty():
+		action_feedback.emit("Caminho bloqueado. Escolha outro destino.")
+		return
+	var length:=0.0
+	var last:=start
+	for point in path:
+		length+=last.distance_to(point)
+		last=point
+	auto_run=length>=AUTO_RUN_DISTANCE
+	route_retried=retry
+	walk_path=path
+	target=destination
 
 func route_clear(a:Vector2,b:Vector2)->bool:
 	var n:=maxi(1,ceili(a.distance_to(b)/.35))
@@ -619,7 +685,7 @@ func show_equipped_weapon()->void:
 func start_gather(id:String,continuous:bool)->void:
 	if dead or interaction_locked or gathering_requested or id=="":return
 	cancel_auto_attack()
-	target=null
+	cancel_destination()
 	desired=Vector2.ZERO
 	gather_cancel_pending=false
 	gathering_requested=true
@@ -667,7 +733,7 @@ func begin_reconnect()->void:
 	inflight_ms=0.0
 	visual.position=Vector3.ZERO
 	desired=Vector2.ZERO
-	target=null
+	cancel_destination()
 	velocity=Vector3.ZERO
 	queued_path=""
 	queued_body={}

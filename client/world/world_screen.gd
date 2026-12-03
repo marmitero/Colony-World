@@ -42,6 +42,11 @@ var pulse_strength:=0.0
 var village:Node3D
 var app:Control
 var status:Label
+const MapCanvas=preload("res://world/map_canvas.gd")
+var public_map_bounds:=Rect2()
+var minimap_panel:PanelContainer
+var map_panel:PanelContainer
+var big_map:Control
 var location_hud:PanelContainer
 var action_hud:PanelContainer
 var context_hud:PanelContainer
@@ -259,6 +264,9 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 		text.add_theme_color_override("font_outline_color",Color("#0a070b"))
 		text.add_theme_constant_override("outline_size",4)
 	location_hud.tooltip_text="Esc · Menu de opções"
+	build_maps(small)
+	location_hud.resized.connect(position_minimap)
+	position_minimap()
 	status=app.label("",11,Color("#ffad92"))
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	location_box.add_child(status)
@@ -603,7 +611,74 @@ func build_quest_ui(style:StyleBoxFlat)->void:
 	jbox.add_child(done)
 	journal_panel.hide()
 
+func build_maps(style:StyleBoxFlat)->void:
+	minimap_panel=hud_panel(style,Control.PRESET_TOP_RIGHT)
+	minimap_panel.offset_left=-198
+	minimap_panel.offset_right=-12
+	minimap_panel.tooltip_text="M · Abrir mapa"
+	minimap_panel.clip_contents=true
+	var mini:=MapCanvas.new()
+	mini.custom_minimum_size=Vector2(166,126)
+	minimap_panel.add_child(mini)
+	mini.setup(village,true)
+	mini.destination_chosen.connect(choose_map_destination)
+	public_map_bounds=mini.bounds
+
+	map_panel=hud_panel(style,Control.PRESET_FULL_RECT)
+	map_panel.anchor_left=.08
+	map_panel.anchor_right=.92
+	map_panel.anchor_top=.10
+	map_panel.anchor_bottom=.90
+	var body:=VBoxContainer.new()
+	body.add_theme_constant_override("separation",8)
+	map_panel.add_child(body)
+	var top:=HBoxContainer.new()
+	body.add_child(top)
+	var title:=RPGUI.title("MAPA · COLONY WORLD",20)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var center_button:=hud_button("Centralizar","Restaurar enquadramento")
+	center_button.pressed.connect(func():reset_map_view())
+	top.add_child(center_button)
+	var close:=hud_button("Fechar (M)","Fechar mapa")
+	close.pressed.connect(close_map)
+	top.add_child(close)
+	var clip:=PanelContainer.new()
+	clip.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	clip.clip_contents=true
+	clip.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(clip)
+	big_map=MapCanvas.new()
+	clip.add_child(big_map)
+	big_map.setup(village,false)
+	big_map.destination_chosen.connect(choose_map_destination)
+	body.add_child(app.label("Clique para ir · Roda para zoom · Arraste com o botão direito",13,Color("#d2cba2")))
+	map_panel.hide()
+
+func position_minimap()->void:
+	if is_instance_valid(minimap_panel):
+		minimap_panel.offset_top=location_hud.offset_top+location_hud.size.y+8
+		minimap_panel.offset_bottom=minimap_panel.offset_top+minimap_panel.get_combined_minimum_size().y
+
+func reset_map_view()->void:
+	big_map.recenter()
+	if village.instance_id!="":big_map.center=Vector2.ZERO
+
+func close_map()->void:
+	map_panel.hide()
+	village.map_open=false
+
+func choose_map_destination(point:Vector2)->void:
+	if village.dialog_open or village.build_mode or village.player.interaction_locked or village.player.dead:return
+	close_map()
+	village.player.walk_to(point)
+
 func _input(event:InputEvent)->void:
+	if is_instance_valid(map_panel) and map_panel.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_M,KEY_ESCAPE]:
+			close_map()
+			get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(contracts_panel) and contracts_panel.visible:
 		if contracts_panel.confirm.visible:return
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
@@ -693,6 +768,13 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_K and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
 			open_farm()
+			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_M and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible and not settings_panel.visible and not residence_panel.visible and not village.build_mode:
+			village.release_mouse()
+			village.map_open=true
+			reset_map_view()
+			map_panel.show()
+			move_child(map_panel,-1)
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_V and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
 			open_construction()

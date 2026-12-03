@@ -14,6 +14,10 @@ var sound: AudioStreamPlayer
 var ambience: AudioStreamPlayer
 var click_sound: AudioStreamPlayer
 var email: LineEdit
+const RememberLogin=preload("res://remember_login.gd")
+var remember_checkbox:CheckBox
+var remembered_login:Dictionary={}
+var pending_login:Dictionary={}
 var password: LineEdit
 var confirm_password: LineEdit
 var confirm_label: Label
@@ -48,6 +52,7 @@ func _ready() -> void:
 	harbor = Harbor.new()
 	add_child(harbor)
 	config.load("user://settings.cfg")
+	remembered_login=RememberLogin.load_saved(config)
 	camera_mode=clampi(int(config.get_value("gameplay","camera_mode",0)),0,2)
 	reduced_motion = bool(config.get_value("menu","reduced_motion",false))
 	harbor.drift_enabled = not reduced_motion
@@ -182,6 +187,18 @@ func build_ui() -> void:
 	auth_form.add_child(confirm_label)
 	confirm_password=field("Repita sua senha",true)
 	auth_form.add_child(confirm_password)
+	remember_checkbox=CheckBox.new()
+	remember_checkbox.text="Salvar dados" if OS.get_name()=="Windows" else "Lembrar e-mail"
+	remember_checkbox.tooltip_text="Use somente em computador pessoal."
+	remember_checkbox.set_pressed_no_signal(not remembered_login.is_empty())
+	remember_checkbox.toggled.connect(func(on:bool):
+		if not on:
+			remembered_login.clear()
+			pending_login.clear()
+			if not RememberLogin.forget(config):
+				feedback.text="Não foi possível remover os dados salvos."
+	)
+	auth_form.add_child(remember_checkbox)
 	submit=button("Entrar",true)
 	submit.pressed.connect(submit_auth)
 	auth_form.add_child(submit)
@@ -262,8 +279,12 @@ func update_mode() -> void:
 	confirm_password.visible=is_register
 	submit.text="Criar conta" if is_register else "Entrar"
 	switch_mode.text="Já tenho uma conta" if is_register else "Criar uma conta"
+	remember_checkbox.visible=not is_register
 	password.clear()
 	confirm_password.clear()
+	if not is_register and remember_checkbox.button_pressed and not remembered_login.is_empty():
+		email.text=String(remembered_login.get("email",""))
+		password.text=String(remembered_login.get("password",""))
 func toggle_mode() -> void:
 	if pending!="":return
 	mode="register" if mode=="login" else "login"
@@ -280,7 +301,9 @@ func submit_auth() -> void:
 	if mode=="register" and password.text!=confirm_password.text:
 		feedback.text="As senhas não coincidem."
 		return
-	var body:=JSON.stringify({"email":email.text.strip_edges(),"password":password.text})
+	var credentials:Dictionary={"email":email.text.strip_edges(),"password":password.text}
+	pending_login=credentials if mode=="login" and remember_checkbox.button_pressed else {}
+	var body:=JSON.stringify(credentials)
 	password.clear()
 	confirm_password.clear()
 	request(mode,"/v1/auth/"+mode,HTTPClient.METHOD_POST,body)
@@ -297,6 +320,7 @@ func request(kind: String,path: String,method: HTTPClient.Method=HTTPClient.METH
 	if session_token!="":headers.append("Authorization: Bearer "+session_token)
 	var err:=http.request(BASE+path,headers,method,body)
 	if err!=OK:
+		if kind=="login":pending_login.clear()
 		pending=""
 		submit.disabled=false
 		switch_mode.disabled=false
@@ -307,6 +331,8 @@ func request(kind: String,path: String,method: HTTPClient.Method=HTTPClient.METH
 			if kind in ["login","register"]:apply_health(-int(err),0,null)
 func on_response(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
 	var kind:=pending
+	var submitted_login:=pending_login
+	pending_login={}
 	pending=""
 	submit.disabled=false
 	switch_mode.disabled=false
@@ -335,6 +361,9 @@ func on_response(result: int,code: int,_headers: PackedStringArray,body: PackedB
 		feedback.text="Conta criada. Entre com sua senha."
 		return
 	if kind=="login" and code==200 and data is Dictionary and data.has("token"):
+		if remember_checkbox.button_pressed and not submitted_login.is_empty():
+			if RememberLogin.save(submitted_login["email"],submitted_login["password"],config):
+				remembered_login=submitted_login if OS.get_name()=="Windows" else {"email":submitted_login["email"]}
 		session_token=String(data["token"])
 		request("me","/v1/auth/me")
 		return
