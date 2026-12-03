@@ -510,7 +510,7 @@ func update_status()->void:
 		previous_region=village.map_id
 		if is_instance_valid(world_audio):world_audio.set_region("bosque" if previous_region=="residence" else previous_region)
 		show_region_banner()
-	for district in village.region_geometry.get("northwest",[]):
+	for district in village.region_geometry.get("districts",[]):
 		if village.map_id==district["id"]:
 			region_title.text=String(district["title"]).to_upper()
 			break
@@ -869,6 +869,9 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 	var forge_objective:=String(quest.get("forge_objective",""))
 	if not forge_objective.is_empty():
 		journal_text.text+="\n\nEstrada da Ferraria\n"+forge_objective
+	var recanto_objective:=String(quest.get("recanto_objective",""))
+	if not recanto_objective.is_empty():
+		journal_text.text+="\n\nAmostras do Recanto\n"+recanto_objective
 	var economy_objective:=String(quest.get("economy_objective",""))
 	if not economy_objective.is_empty():
 		journal_text.text+="\n\nOfícios da Estrada\n"+economy_objective
@@ -1451,7 +1454,7 @@ func record_activity(message:String)->void:
 
 func show_region_banner()->void:
 	if not is_instance_valid(region_banner):return
-	region_banner.text={"bravamar":"Bravamar","bosque":"Bosque do Orvalho","ferrugem":"Desfiladeiro Ferrugem","prado":"Prado das Cercas"}.get(village.map_id,region_title.text.split(" · ")[0])
+	region_banner.text={"bravamar":"Bravamar","bosque":"Bosque do Orvalho","ferrugem":"Desfiladeiro Ferrugem","recanto":"Recanto do Cobre","prado":"Prado das Cercas"}.get(village.map_id,region_title.text.split(" · ")[0])
 	region_banner_until=Time.get_ticks_msec()+2400
 	region_banner.show()
 	record_activity("Chegou a "+region_banner.text+".")

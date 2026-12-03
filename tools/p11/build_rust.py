@@ -64,14 +64,14 @@ layout=dict(meshes=meshes,placements=placements,exits=[])
 geom=dict(version=1,spawn=[-39,0],bounds=[-47.5,47.5,-44.5],max_z=44.5,radius=.32,arena=dict(center=[0,0],radius=-1),piers=[],boxes=boxes)
 for path,data in [('client/world/rust.json',layout),('client/world/rust_collision.json',geom),('server/internal/world/rust_collision.json',geom)]:
  (root/path).write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
-r=json.loads((w/'regions.json').read_text());r.update(rust_offset=[95,-3],rust_boundary_x=47.5,future_pvp_x=123)
+r=json.loads((w/'regions.json').read_text());r.setdefault("rust_offset",[95,-3]);r.setdefault("rust_boundary_x",47.5);r.setdefault("future_pvp_x",123)
 (w/'regions.json').write_text(json.dumps(r,separators=(',',':'))+'\n');(root/'server/internal/world/regions.json').write_bytes((w/'regions.json').read_bytes())
 # append rust content while retaining stable forest IDs.
 m=json.loads((root/'server/internal/world/mobs.json').read_text());m=[x for x in m if not x['id'].startswith('rust_')]
 rs=json.loads((w/'resources.json').read_text());rs=[x for x in rs if not x['id'].startswith('rust_')]
 for p in placements:
- if p['kind']=='creature':m.append(dict(id=p['id'],species=p['asset'],name=p['label'],level=p['level'],x=p['x']+95,z=p['z']-3))
- if p['kind']=='resource':rs.append(dict(id=p['id'],name=p['label'],item=p['item'],tool='pickaxe',x=p['x']+95,z=p['z']-3,tier=2,capacity=6,interval_ms=7000,respawn_ms=180000))
+ if p['kind']=='creature':m.append(dict(id=p['id'],species=p['asset'],name=p['label'],level=p['level'],x=p['x']+r['rust_offset'][0],z=p['z']+r['rust_offset'][1]))
+ if p['kind']=='resource':rs.append(dict(id=p['id'],name=p['label'],item=p['item'],tool='pickaxe',x=p['x']+r['rust_offset'][0],z=p['z']+r['rust_offset'][1],tier=2,capacity=6,interval_ms=7000,respawn_ms=180000))
 (root/'server/internal/world/mobs.json').write_text(json.dumps(m,ensure_ascii=False,separators=(',',':'))+'\n')
 (w/'resources.json').write_text(json.dumps(rs,ensure_ascii=False,separators=(',',':'))+'\n')
 (root/'server/internal/world/resources.json').write_bytes((w/'resources.json').read_bytes())

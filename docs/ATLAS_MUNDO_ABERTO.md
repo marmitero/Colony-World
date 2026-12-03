@@ -53,7 +53,7 @@ flowchart TD
 | B06 Várzea dos Salgueiros | 8–14 | Coleta ao longo do rio · garças e lobos · salgueiro/ervas · ponte de pesca e barqueiro de margem |
 | B07 Charco das Lanternas | 14–21 | Bioma úmido · sapos e lodos · juncos/fungos/estanho · santuário e boticária itinerante |
 | B08 Costa das Marés | 20–28 | Cadeia marítima civil · caranguejos e enguias · sal/algas/peixe · farol e guia de pesca |
-| B09 Recanto do Cobre | 5–9 | Segunda rota segura para coleta e combate leve · besouros e salteadores · cobre/argila · mina rasa e prospector |
+| B09 Recanto do Cobre | 5–9 | Segunda rota segura para coleta e combate leve · caranguejos e salteadores · cobre/argila · Mina Rasa, Barreiro e prospectora Iria |
 | B10 Desfiladeiro Ferrugem | 10–15 | Mineração pesada · criaturas atuais da mina · ferro/pedra/sal · mina e posto avançado |
 | B11 Mata do Sal | 17–26 | Patrulha e reflorestamento · felinos e criaturas salinas · resina/madeira/sal · antiga estação de carga e guarda |
 | B12 Passagem dos Cedros | 30–38 | Insumos avançados por rota segura · cervos e elementais · cedro/plantas frias · observatório e pesquisadora |

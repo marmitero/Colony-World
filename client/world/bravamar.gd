@@ -137,7 +137,7 @@ func _ready()->void:
 		placement["x"]+=prado_offset.x
 		placement["z"]+=prado_offset.y
 		add_public_placement(placement)
-	for district in region_geometry.get("northwest",[]):
+	for district in region_geometry.get("districts",[]):
 		var origin:Array=district["origin"]
 		var district_layout:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+".json"))
 		for mesh in district_layout["meshes"]:
@@ -234,9 +234,11 @@ func _ready()->void:
 			add_marker(p["label"],model.position+Vector3(0,6.5*model.scale.y,0),Color("#e0e5c8"),22)
 	add_marker("← Bosque do Orvalho · Nv. 1–5",Vector3(-44,2.6,-3),Color("#d4e8b4"),28)
 	add_marker("Bravamar →",Vector3(-53,2.6,-3),Color("#f4e3a7"),28)
-	add_marker("Desfiladeiro Ferrugem → Nv. 10–15",Vector3(46,2.6,-3),Color("#e9c3a0"),25)
+	add_marker("Recanto do Cobre → Nv. 5–9",Vector3(46,2.6,-3),Color("#e9c3a0"),25)
 	add_marker("← Bravamar",Vector3(53,2.6,-3),Color("#f4e3a7"),25)
-	add_marker("Setor de fronteira · PvP futuro",Vector3(123,2.8,-3),Color("#e4b883"),25)
+	add_marker("Desfiladeiro Ferrugem → Nv. 10–15",Vector3(rust_offset.x-49,2.6,-3),Color("#e9c3a0"),28)
+	add_marker("← Recanto do Cobre",Vector3(rust_offset.x-42,2.6,-3),Color("#f4e3a7"),25)
+	add_marker("Setor de fronteira · PvP futuro",Vector3(region_geometry["future_pvp_x"],2.8,-3),Color("#e4b883"),25)
 	add_marker("ARENA · PvP livre",Vector3(0,2.8,-1),Color("#ffb697"),34)
 	add_marker("← Prado das Cercas · Nv. 5–9",Vector3(-138,2.6,-3),Color("#efd898"),25)
 	add_marker("Bosque do Orvalho →",Vector3(-148,2.6,-3),Color("#d4e8b4"),24)
@@ -262,7 +264,7 @@ func _ready()->void:
 		box["x"]+=prado_offset.x
 		box["z"]+=prado_offset.y
 		geo["boxes"].append(box)
-	for district in region_geometry.get("northwest",[]):
+	for district in region_geometry.get("districts",[]):
 		var origin:Array=district["origin"]
 		var district_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+"_collision.json"))
 		for box in district_geo["boxes"]:
@@ -341,7 +343,7 @@ func add_public_surface(mesh:Dictionary)->void:
 	if id.ends_with("_floor") or id.begins_with("baixio_floor_norte_") or id=="baixio_riacho":
 		layout["meshes"].append(distant_patch(mesh))
 		index_cell_surface(mesh)
-	elif id.begins_with("baixio_trilha_norte"):
+	elif id.begins_with("baixio_trilha_norte") or id.begins_with("recanto_trail_"):
 		index_cell_surface(mesh)
 	else:
 		layout["meshes"].append(mesh)
@@ -514,9 +516,9 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 			if data["variation"]:factor=.94+.09*sin(v.x*.69+v.z*.37)*cos(v.z*.74)
 			var tint:=base
 			if data["id"]=="rust_floor":
-				tint=base.lerp(Color("#79975c"),1.0-smoothstep(48.0,64.0,v.x))
+				tint=base.lerp(Color("#a0a46b"),1.0-smoothstep(rust_offset.x-47.0,rust_offset.x-31.0,v.x))
 			elif data["id"]=="rust_trail_0":
-				tint=base.lerp(Color("#c5aa7e"),1.0-smoothstep(48.0,64.0,v.x))
+				tint=base.lerp(Color("#c0ad80"),1.0-smoothstep(rust_offset.x-47.0,rust_offset.x-31.0,v.x))
 			elif data["id"]=="prado_floor":
 				tint=base.lerp(Color("#737d55"),smoothstep(-153.0,-142.5,v.x))
 			elif data["id"]=="forest_forest_floor":
@@ -987,13 +989,13 @@ func within_region_bounds(bounds:Array,x:float,z:float)->bool:
 	return x>=float(bounds[0]) and x<float(bounds[1]) and z>=float(bounds[2]) and z<=float(bounds[3])
 
 func region_at(x:float,z:float)->String:
-	for district in region_geometry.get("northwest",[]):
+	for district in region_geometry.get("districts",[]):
 		if within_region_bounds(district["bounds"],x,z):return district["id"]
 		for bounds in district.get("extensions",[]):
 			if within_region_bounds(bounds,x,z):return district["id"]
 	if x<float(region_geometry["prado_boundary_x"]):return "prado"
 	if x<float(region_geometry["boundary_x"]):return "bosque"
-	if x>float(region_geometry["rust_boundary_x"]):return "ferrugem"
+	if x>=float(region_geometry["rust_boundary_x"]):return "ferrugem"
 	return "bravamar"
 
 

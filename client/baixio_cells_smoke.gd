@@ -40,6 +40,12 @@ func run()->void:
 	world.update_visual_cells(Vector2(-48,-3),true)
 	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(-58,-3)))
 	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(-37,-3)))
+	ok=ok and world.public_root.has_node("recanto_0_floor_distant") and world.anchors.has("recanto_prospectora")
+	ok=ok and world.region_at(46,-3)=="bravamar" and world.region_at(48,-3)=="recanto"
+	ok=ok and world.region_at(447.4,-3)=="recanto" and world.region_at(447.5,-3)=="ferrugem"
+	world.update_visual_cells(Vector2(447,-3),true)
+	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(450,-3)))
+	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(437,-3)))
 	world.apply_combat({"mobs_complete":true,"mobs":[{"id":"creature_004","hp":10,"max_hp":10,"event":0,"state":"idle","x":-60,"z":-3,"species":"slime","name":"Teste","level":1}]})
 	ok=ok and world.mob_states.has("creature_004") and world.mob_nodes["creature_004"].visible
 	world.apply_combat({"hp":100})

@@ -25,7 +25,12 @@ type savedNode struct {
 	Charges int       `json:"charges"`
 	Ready   time.Time `json:"ready"`
 }
+
+const currentGeographyRevision = 1
+const legacyRustOriginX = 95.0
+
 type checkpoint struct {
+	GeographyRevision    int                    `json:"geography_revision,omitempty"`
 	Version              int                    `json:"version"`
 	ArchitectureRevision int                    `json:"architecture_revision,omitempty"`
 	Players              map[string]savedPlayer `json:"players"`
@@ -35,7 +40,7 @@ type checkpoint struct {
 
 // Only durable facts are saved. Presence, aggro, leases, transient events and patrol goals are rebuilt.
 func (c *Combat) Checkpoint(g *Gather) []byte {
-	d := checkpoint{Version: 1, ArchitectureRevision: 3, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
+	d := checkpoint{Version: 1, ArchitectureRevision: 3, GeographyRevision: currentGeographyRevision, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
 	for id, e := range c.players {
 		d.Players[id] = savedPlayer{c.movement.DurablePosition(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill}
 	}
@@ -60,11 +65,23 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 		return nil
 	}
 	var d checkpoint
-	if json.Unmarshal(data, &d) != nil || d.Version != 1 || d.Players == nil {
+	if json.Unmarshal(data, &d) != nil || d.Version != 1 || d.GeographyRevision < 0 || d.GeographyRevision > currentGeographyRevision || d.Players == nil {
 		return errors.New("invalid world checkpoint")
 	}
 	now := c.now()
 	for id, p := range d.Players {
+		if d.GeographyRevision == 0 {
+			// Only the old Ferrugem moved. Preserve the local coordinates,
+			// and leave the existing global coordinates of other maps intact.
+			if p.Position.Map == "ferrugem" {
+				if p.Position.X <= legacyRustOriginX-47.5 || p.Position.X > legacyRustOriginX+47.5 {
+					return errors.New("invalid legacy Ferrugem position")
+				}
+				p.Position.X += c.movement.regions.RustOffset[0] - legacyRustOriginX
+			} else if p.Position.Map == "bravamar" && p.Position.X == legacyRustOriginX-47.5 {
+				p.Position.X = math.Nextafter(p.Position.X, 0)
+			}
+		}
 		if id == "" || p.Position.CharacterID != id || p.MaxHP < 1 || p.HP < 0 || p.HP > float64(p.MaxHP) || p.Energy < 0 || math.IsNaN(p.HP) || c.movement.Region(p.Position.X, p.Position.Z) != p.Position.Map {
 			return errors.New("invalid saved player")
 		}

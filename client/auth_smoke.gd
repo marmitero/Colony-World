@@ -431,7 +431,7 @@ func run() -> void:
 	print("CW_P10_GATHER_OK")
 	if world.world_audio.region!="bosque" or world.world_audio.event_count<4:fail("regional audio and confirmed events");return
 	print("CW_P14_BOSQUE_AUDIO_OK")
-	# Cross all three regions using actual shared movement, no scene replacement.
+	# Walk from the Bosque through Bravamar to the new eastern region.
 	for waypoint in [Vector2(-18,-2),Vector2(20,-3),Vector2(56,-4)]:
 		for i in range(200):
 			if player.authority.distance_to(waypoint)<.55:break
@@ -440,9 +440,9 @@ func run() -> void:
 		player.test_direction=Vector2.ZERO
 		if player.authority.distance_to(waypoint)>1.2:fail("east route "+str(player.authority));return
 		if app.world_preview!=original_world or world.village.camera!=original_camera or world.village.player!=original_player:fail("east scene changed");return
-	if world.village.map_id!="ferrugem" or not world.region_title.text.begins_with("DESFILADEIRO") or player.zone!="safe" or not world.village.mob_states.has("rust_creature_010") or not world.village.resource_states.has("rust_resource_029"):
+	if world.village.map_id!="recanto" or not world.region_title.text.begins_with("RECANTO") or player.zone!="safe" or not world.village.anchors.has("recanto_prospectora"):
 		fail("east region");return
-	if world.world_audio.region!="ferrugem":fail("Ferrugem music");return
+	if world.world_audio.region!="recanto":fail("Recanto music");return
 	for mode in [1,2,0]:
 		world.village.set_camera_mode(mode)
 		await process_frame
@@ -454,7 +454,7 @@ func run() -> void:
 		await create_timer(.12).timeout
 	player.test_direction=Vector2.ZERO
 	if world.village.map_id!="bravamar":fail("east return");return
-	print("CW_P11_RUST_WORLD_OK")
+	print("CW_P21_RECANTO_WORLD_OK")
 	if world.world_audio.region!="bravamar":fail("return music");return
 	print("CW_P14_REGION_AUDIO_OK")
 

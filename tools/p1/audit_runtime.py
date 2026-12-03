@@ -35,7 +35,7 @@ def main():
     mirror_files = {
         "auth": ("buildings", "items", "recipes", "stations"),
         "world": ("baixio_collision", "collision", "corredor_collision", "forest_collision",
-                  "forjaponte_collision", "npcs", "prado_collision", "regions", "resources",
+                  "forjaponte_collision", "npcs", "prado_collision", "recanto_collision", "regions", "resources",
                   "rust_collision"),
     }
     mirrors = []

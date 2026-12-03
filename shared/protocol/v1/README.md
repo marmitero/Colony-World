@@ -122,3 +122,7 @@ Health e hello informam `phase=P1.12`. O diário pode retornar `economy_objectiv
 ## P2.0 — Interesse por proximidade
 
 O campo `phase` de `/healthz` e `/v1/hello` passa a `P2.0`. O formato de persistência e a versão 1 do protocolo continuam válidos. Nas projeções de mundo, `combat.mobs_complete` e `gather.nodes_complete` indicam que as respectivas listas representam todo o conjunto próximo, mesmo quando a lista vazia é omitida no JSON. Em uma resposta compacta sem o indicador, o cliente conserva a última lista recebida. Uma mudança de região ou instância força o envio dos dois conjuntos atuais. A residência recebe conjuntos externos vazios.
+
+## P2.1 — Recanto do Cobre
+
+A fase anunciada é `P2.1`. A região usa o identificador `recanto`. O diário pode incluir `recanto_objective`, e o diálogo com Iria usa as ações `recanto_survey_accept` e `recanto_survey_show`.

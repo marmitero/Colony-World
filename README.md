@@ -219,3 +219,7 @@ Após a Estrada da Ferraria, Bruna apresenta as especializações de Preparo e o
 ## P2.0 — Base técnica do mundo aberto
 
 [Carregamento por células, fronteiras, interesse de rede e validação de backups](docs/p2/P2.0.md).
+
+## P2.1 — Recanto do Cobre
+
+[Nova rota leste, conteúdo do Recanto e migração de Ferrugem](docs/p2/P2.1.md).

@@ -7,6 +7,7 @@ const TRACKS={
 	"corredor":preload("res://world/audio/bosque.ogg"),
 	"baixio":preload("res://world/audio/ferrugem.ogg"),
 	"forjaponte":preload("res://world/audio/bravamar.ogg"),
+	"recanto":preload("res://world/audio/bosque.ogg"),
 	"ferrugem":preload("res://world/audio/ferrugem.ogg")
 }
 const EFFECTS={

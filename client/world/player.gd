@@ -5,7 +5,7 @@ var geo:Dictionary
 var forest_geo:Dictionary
 var rust_geo:Dictionary
 var prado_geo:Dictionary
-var northwest_geo:Dictionary={}
+var districts_geo:Dictionary={}
 var regions:Dictionary
 var token:String
 var character:Dictionary
@@ -76,9 +76,9 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	prado_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/prado_collision.json"))
 	rust_geo=JSON.parse_string(FileAccess.get_file_as_string("res://world/rust_collision.json"))
 	regions=JSON.parse_string(FileAccess.get_file_as_string("res://world/regions.json"))
-	for district in regions.get("northwest",[]):
+	for district in regions.get("districts",[]):
 		var id:String=district["id"]
-		northwest_geo[id]=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+id+"_collision.json"))
+		districts_geo[id]=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+id+"_collision.json"))
 	collision_layer=2
 	collision_mask=1
 	motion_mode=CharacterBody3D.MOTION_MODE_FLOATING
@@ -131,18 +131,18 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 func walkable(p:Vector2)->bool:
 	if world.instance_id!="":return world.residence_walkable(p)
 	var id:String=world.region_at(p.x,p.y)
-	if northwest_geo.has(id):
-		for district in regions.get("northwest",[]):
+	if districts_geo.has(id):
+		for district in regions.get("districts",[]):
 			if district["id"]==id:
 				var origin:Array=district["origin"]
-				return local_walkable(p-Vector2(origin[0],origin[1]),northwest_geo[id])
+				return local_walkable(p-Vector2(origin[0],origin[1]),districts_geo[id])
 	if p.x<float(regions["prado_boundary_x"]):
 		var o:Array=regions["prado_offset"]
 		return local_walkable(p-Vector2(o[0],o[1]),prado_geo)
 	if p.x<float(regions["boundary_x"]):
 		var o:Array=regions["forest_offset"]
 		return local_walkable(p-Vector2(o[0],o[1]),forest_geo)
-	if p.x>float(regions["rust_boundary_x"]):
+	if p.x>=float(regions["rust_boundary_x"]):
 		var o:Array=regions["rust_offset"]
 		return local_walkable(p-Vector2(o[0],o[1]),rust_geo)
 	return local_walkable(p,geo)

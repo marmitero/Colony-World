@@ -13,7 +13,9 @@ def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separator
 def mirror(name,data):
  for folder in (c,s):save(folder/name,data)
 world=read(c/"regions.json")
-world["northwest"]=[dict(id=k,title=t,origin=o,bounds=b) for k,t,o,b,*_ in regions]
+west_ids={key for key,*_ in regions}
+other_districts=[d for d in world.pop("northwest",world.get("districts",[])) if d["id"] not in west_ids]
+world["districts"]=[dict(id=k,title=t,origin=o,bounds=b) for k,t,o,b,*_ in regions]+other_districts
 # Keep the original corridor, coordinates and identifiers. The new terraces
 # occupy previously unused space north of the pass.
 baixio_extensions=[
@@ -22,7 +24,7 @@ baixio_extensions=[
  [-490,-90,-401,-162],
  [-460,-120,-463,-401],
 ]
-next(region for region in world["northwest"] if region["id"]=="baixio")["extensions"]=baixio_extensions
+next(region for region in world["districts"] if region["id"]=="baixio")["extensions"]=baixio_extensions
 mirror("regions.json",world)
 resources=[item for item in read(c/"resources.json") if not item["id"].startswith(("corredor_","baixio_"))]
 mobs=[item for item in read(s/"mobs.json") if not item["id"].startswith(("corredor_","baixio_"))]

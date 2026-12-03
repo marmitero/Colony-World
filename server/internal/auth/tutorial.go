@@ -9,6 +9,7 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	RecantoSurvey    int      `json:"recanto_survey,omitempty"`
 	EconomyFocus     string   `json:"economy_focus,omitempty"`
 	EconomyStep      int      `json:"economy_step,omitempty"`
 	ForgeRoute       int      `json:"forge_route,omitempty"`
@@ -18,6 +19,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	RecantoObjective string           `json:"recanto_objective,omitempty"`
 	EconomyObjective string           `json:"economy_objective,omitempty"`
 	EconomyFocus     string           `json:"economy_focus,omitempty"`
 	ForgeObjective   string           `json:"forge_objective,omitempty"`
@@ -116,6 +118,12 @@ func view(p TutorialProgress) QuestView {
 		q.EconomyObjective = economyObjective(p)
 		q.EconomyFocus = economyFocusLabel(p.EconomyFocus)
 	}
+	switch p.RecantoSurvey {
+	case recantoSurveyActive:
+		q.RecantoObjective = "Mostre a Iria uma amostra de cobre e uma de argila. A Mina Rasa fica ao norte, e o Barreiro ao sul."
+	case recantoSurveyDone:
+		q.RecantoObjective = "Iria registrou as amostras de cobre e argila."
+	}
 	return q
 }
 func (s *Service) Tutorial(token string) (QuestView, error) {
@@ -158,6 +166,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 	if isForgeRouteNPC(npc) {
 		updated.Inventory = append([]ItemStack{}, c.Inventory...)
 		if err := interactForgeRoute(&updated, &p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "recanto_prospectora" {
+		if err := interactRecanto(c, &p, &d, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if action == "talk" {

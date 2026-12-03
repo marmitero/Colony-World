@@ -2,6 +2,7 @@ package world
 
 import (
 	"colony.world/server/internal/auth"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -121,5 +122,45 @@ func TestRejectInvalidCheckpoint(t *testing.T) {
 	g := NewGather(m)
 	if c.Restore(g, []byte(`{"version":999,"players":{}}`)) == nil {
 		t.Fatal("accepted invalid version")
+	}
+}
+
+func TestRestoreLegacyFerrugemGeographyOnce(t *testing.T) {
+	now := time.Now()
+	fixture := checkpoint{
+		Version: 1, ArchitectureRevision: 3,
+		Players: map[string]savedPlayer{
+			"east": {Position: Position{CharacterID: "east", Map: "ferrugem", X: 56, Z: -3}, HP: 49, MaxHP: 100, Energy: 22},
+			"west": {Position: Position{CharacterID: "west", Map: "bravamar", X: 2, Z: 6}, HP: 75, MaxHP: 100},
+		},
+		DeadMobs: []savedMob{{ID: "rust_creature_010", DeadAt: now}},
+		Nodes:    []savedNode{{ID: "rust_resource_029", Charges: 3, Ready: now.Add(time.Minute)}},
+	}
+	data, err := json.Marshal(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New()
+	c, g := NewCombat(s), NewGather(s)
+	if err := c.Restore(g, data); err != nil {
+		t.Fatal(err)
+	}
+	p := s.State("east")
+	if p.X != 456 || p.Z != -3 || p.Map != "ferrugem" || s.State("west").X != 2 ||
+		c.players["east"].hp != 49 || g.byID["rust_resource_029"].Charges != 3 {
+		t.Fatal("world migration lost state", p)
+	}
+	deadPreserved := false
+	for _, m := range c.mobs {
+		if m.ID == "rust_creature_010" {
+			deadPreserved = m.HP == 0 && m.X >= 447.5
+		}
+	}
+	if !deadPreserved {
+		t.Fatal("dead Ferrugem creature was not restored")
+	}
+	next := New()
+	if err := NewCombat(next).Restore(NewGather(next), c.Checkpoint(g)); err != nil || next.State("east") != p {
+		t.Fatal("position shifted again on restart", err, next.State("east"))
 	}
 }

@@ -6,7 +6,7 @@
 
 **Sim, Forjaponte continua sendo a próxima cidade.** Bravamar, Bosque do Orvalho e Prado das Cercas já formam o começo da rota segura do noroeste. Forjaponte conclui uma viagem a pé entre cidades e dá destino comercial aos materiais dessa rota. O desenho acrescenta dois blocos azuis entre o Prado e a cidade. A P1.11 deve entregar **o corredor inteiro**, com dois trechos de tamanho inicial controlado e uma cidade funcional.
 
-A saída leste existente leva ao Desfiladeiro Ferrugem. O novo desenho coloca **Recanto do Cobre** na primeira posição a leste de Bravamar. A P1.11 preserva a saída atual. Em P2.1, inserir o Recanto e reassentar o Desfiladeiro como segundo bloco azul, com migração explícita de posição de personagens e compatibilidade de IDs de recursos e missões. O atalho Desfiladeiro → Forjaponte previsto no GDD anterior sai da rota principal do novo desenho. Qualquer ligação adicional será decidida após a travessia do protótipo.
+A rota leste entregue na P2.1 conecta Bravamar, Recanto do Cobre e Desfiladeiro Ferrugem. O Recanto ocupa a primeira posição e a migração de posição preserva os personagens e IDs do Desfiladeiro. [Rota e migração](p2/P2.1.md)
 
 A P1.9 permanece aprovada. A P1.10 permanece entregue com aceite formal em aberto no roadmap. A aprovação posterior da revisão arquitetônica está registrada separadamente.
 
@@ -39,8 +39,8 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 | **P1.11** | Rota segura Prado → B03 → B04 → Forjaponte, com cidade, NPCs, missão, comércio e estações. |
 | **[P1.12](p1/P1.12.md)** | Tutorial econômico entre Bravamar e Forjaponte, especializações e receitas T1/T2 que consumam fibra, argila e trigo de forma recorrente. Tarifas, pesos e taxas só entram após teste econômico. |
 | **[P1.13](p1/P1.13.md)** | Auditoria da P1, simulação econômica, regressão e demonstração validadas pelo usuário. |
-| **[P2.0](p2/P2.0.md)** | Carregamento contínuo por células, interesse de rede por proximidade, validação de fronteiras e verificação de cópias dos dados. Entregue para validação. |
-| **P2.1** | Leste seguro inicial. Recanto do Cobre B09, reposicionamento do Desfiladeiro Ferrugem B10 e mapa de migração. |
+| **[P2.0](p2/P2.0.md)** | Carregamento contínuo por células, interesse de rede por proximidade, validação de fronteiras e verificação de cópias dos dados. Aprovada. |
+| **[P2.1](p2/P2.1.md)** | Recanto do Cobre B09, reposicionamento do Desfiladeiro Ferrugem B10 e migração. Entregue para validação. |
 | **P2.2** | Noroeste expandido. Encosta das Brasas B05, zona vermelha piloto R01 e, após seu aceite, R02–R03. |
 | **P2.3** | Sudoeste seguro. Várzea B06, Charco B07, Cidade Sudoeste C3 e Costa B08. Abrir R04–R05 em lote posterior após garantir a rota civil. |
 | **P2.4** | Sudeste seguro. Mata do Sal B11, Cidade Sudeste C4 e Passagem dos Cedros B12. Abrir R06–R11 por trechos após validação da fronteira e da economia. |
