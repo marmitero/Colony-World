@@ -30,11 +30,11 @@ func run()->void:
 	var dry:=Vector2(-319.5,-50.0)
 	var deck:=Vector2(-312,-25)
 	var river:=world.public_root.get_node("baixio_riacho") as MeshInstance3D
-	var sea:=world.public_root.get_node("costa_mares_costao") as MeshInstance3D
+	var sea:=world.public_root.get_node("Oceano") as MeshInstance3D
 	var river_material:=river.mesh.surface_get_material(0) as ShaderMaterial
-	var sea_material:=sea.mesh.surface_get_material(0) as ShaderMaterial
+	var sea_material:=sea.material_override as ShaderMaterial
 	ok=check(river_material.get_shader_parameter("profile")==1 and river_material.get_shader_parameter("flow_rate")>0.0,"river needs directional current") and ok
-	ok=check(sea_material.get_shader_parameter("profile")==2 and sea_material.get_shader_parameter("wave_height")>0.0,"coast needs wave displacement") and ok
+	ok=check(sea_material.get_shader_parameter("profile")==4 and sea_material.get_shader_parameter("wave_height")>0.0,"coast needs wave displacement") and ok
 	ok=check(world.terrain.ground(wet)<-1.45 and world.terrain.ground(wet)<world.terrain.ground(shelf) and world.terrain.ground(shelf)<world.terrain.ground(dry),
 		"river needs a sloping bed between shallows and center") and ok
 	ok=check(not player.walkable(wet) and player.walkable(dry) and player.walkable(deck) and world.ground_at(deck)>0.0,

@@ -1,0 +1,60 @@
+extends RefCounted
+
+const DistanceField=preload("res://world/shore_distance.png")
+const Water=preload("res://water.gdshader")
+const OCEAN_COLOR:=Color("#25555e")
+const OCEAN_LIGHT:=Color("#518080")
+
+var data:Dictionary
+var level:float
+var outlines:Array[PackedVector2Array]=[]
+var ocean:MeshInstance3D
+var material:ShaderMaterial
+
+func _init()->void:
+	data=JSON.parse_string(FileAccess.get_file_as_string("res://world/shoreline.json"))
+	level=float(data["level"])
+	for chain in data["outlines"]:
+		var outline:=PackedVector2Array()
+		for p in chain:outline.append(Vector2(p[0],p[1]))
+		outlines.append(outline)
+
+func apron_meshes()->Array:
+	var archive:Dictionary=data["apron"]
+	var raw:=Marshalls.base64_to_raw(archive["deflate"]).decompress(int(archive["size"]),FileAccess.COMPRESSION_DEFLATE)
+	return JSON.parse_string(raw.get_string_from_utf8())
+
+func bind_coast(shader:ShaderMaterial)->void:
+	var extent:Array=data["extent"]
+	shader.set_shader_parameter("coast_extent",Vector4(extent[0],extent[1],extent[2],extent[3]))
+	shader.set_shader_parameter("coast_distance",DistanceField)
+	shader.set_shader_parameter("distance_scale",float(data["distance"]))
+	shader.set_shader_parameter("use_coast",true)
+	if shader.shader==Water:shader.set_shader_parameter("sea_level",level)
+
+func attach(parent:Node3D,low:bool)->void:
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2(768,768)
+	plane.subdivide_width=63
+	plane.subdivide_depth=63
+	material=ShaderMaterial.new()
+	material.shader=Water
+	bind_coast(material)
+	material.set_shader_parameter("deep_color",OCEAN_COLOR)
+	material.set_shader_parameter("glow_color",OCEAN_LIGHT)
+	material.set_shader_parameter("wave_height",.105)
+	material.set_shader_parameter("profile",4)
+	material.set_shader_parameter("fine_ripples",not low)
+	ocean=MeshInstance3D.new()
+	ocean.name="Oceano"
+	ocean.mesh=plane
+	ocean.material_override=material
+	ocean.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ocean)
+
+func focus(at:Vector2)->void:
+	var origin:=(at/12.0).floor()*12.0
+	ocean.position=Vector3(origin.x,level,origin.y)
+
+func set_low(low:bool)->void:
+	if is_instance_valid(material):material.set_shader_parameter("fine_ripples",not low)

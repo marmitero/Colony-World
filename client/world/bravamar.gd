@@ -12,6 +12,8 @@ const Player=preload("res://world/player.gd")
 const RemoteAvatar=preload("res://world/remote_avatar.gd")
 var peer_nodes:Dictionary={}
 var pvp_targets:Dictionary={}
+const Shoreline=preload("res://world/visual/shoreline.gd")
+var shoreline:=Shoreline.new()
 const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
 var naval:Dictionary={}
 var voyage:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/voyage.json"))
@@ -155,7 +157,8 @@ func _ready()->void:
 		var origin:Array=district["origin"]
 		var geometry:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+"_collision.json"))
 		for profile in geometry.get("waters",[]):
-			terrain.hydro.add_profile(profile,Vector2(origin[0],origin[1]))
+			if profile["mode"]=="sea":profile["level"]=shoreline.level
+			terrain.hydro.add_profile(profile,Vector2(origin[0],origin[1]),String(district["id"]) if profile["mode"]=="sea" else "")
 		var district_layout:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+".json"))
 		for mesh in district_layout["meshes"]:
 			for v in mesh["vertices"]:
@@ -314,6 +317,8 @@ func _ready()->void:
 	public_root=Node3D.new()
 	public_root.name="PublicWorld"
 	add_child(public_root)
+	shoreline.attach(public_root,palette.low)
+	for beach in shoreline.apron_meshes():make_surface(beach,public_root)
 	for node in public_children:
 		node.reparent(public_root)
 	for dock in voyage["piers"]:
@@ -357,6 +362,7 @@ func _ready()->void:
 		setup_air_motes()
 		if instance_id=="":
 			update_visual_cells(Vector2(focus.x,focus.z),true)
+	shoreline.focus(Vector2(focus.x,focus.z))
 	camera=Camera3D.new()
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.near=.08
@@ -383,10 +389,10 @@ func add_public_surface(mesh:Dictionary)->void:
 	authored_surfaces.append(mesh)
 
 func prepare_surfaces()->void:
-	terrain.hydro.add_bravamar_coast()
+	terrain.hydro.add_bravamar_coast(shoreline.level)
 	authored_surfaces=authored_surfaces.filter(func(m:Dictionary)->bool:
 		var id:=String(m["id"])
-		return id!="baixio_riacho" and not id.begins_with("varzea_water_") and not id.begins_with("charco_water_") and not id.begins_with("porto_junco_water_") and not id.begins_with("costa_mares_water_"))
+		return m.get("hydro","") not in ["ocean","sea"] and id!="baixio_riacho" and not id.begins_with("varzea_water_") and not id.begins_with("charco_water_") and not id.begins_with("porto_junco_water_") and not id.begins_with("costa_mares_water_"))
 	for mesh in authored_surfaces:
 		var id:=String(mesh["id"])
 		var ground_mesh:=id=="terrain" or id.ends_with("_floor") or id.begins_with("baixio_floor_norte_")
@@ -421,6 +427,7 @@ func prepare_surfaces()->void:
 		else:
 			layout["meshes"].append(mesh)
 	for profile in terrain.hydro.profiles:
+		if profile["mode"]=="sea":continue
 		var water:=terrain.hydro.bake_mesh(profile)
 		terrain.index(water,terrain.planted)
 		layout["meshes"].append(water)
@@ -590,6 +597,7 @@ func setup_air_motes()->void:
 	add_child(air_motes)
 
 func set_low_effects(value:bool)->void:
+	shoreline.set_low(value)
 	low_effects=value
 	region_sun.directional_shadow_max_distance=35.0 if value else 85.0
 	palette.set_low(value)
@@ -661,6 +669,8 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 				st.set_uv2(Vector2(uv[2],uv[3]))
 			elif boards>0:
 				st.set_uv(Vector2(v.x,v.z) if boards==1 else Vector2(v.z,v.x))
+			elif data.get("littoral",false):
+				tint=tint.lerp(Color("#77674f"),smoothstep(.14,.88,-v.y)*.72)
 			elif v.y<-.025:
 				tint=tint.lerp(Color("#8b7250"),smoothstep(.015,.55,-v.y)*.85)
 			st.set_color(Color(tint.r*factor,tint.g*factor,tint.b*factor,1))
@@ -670,6 +680,10 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var distant:bool=data.get("distant",false)
 	var is_water:bool=data.get("water",false)
 	var material:=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0)) if is_water else palette.ground(distant,data.get("road",false),boards>0)
+	if data.get("hydro","")=="river" or (not is_water and boards==0):
+		if not material.has_meta("shore_bound"):
+			shoreline.bind_coast(material)
+			material.set_meta("shore_bound",true)
 	var node:=MeshInstance3D.new()
 	node.name=data["id"]
 	var surface:=st.commit()
@@ -803,11 +817,12 @@ func _process(delta:float)->void:
 			update_camera()
 		return
 	if is_instance_valid(player):
+		shoreline.focus(Vector2(player.position.x,player.position.z))
 		update_visual_cells(Vector2(player.position.x,player.position.z))
 	if animate:
 		elapsed+=delta
 		for i in range(boats.size()):
-			boats[i].position.y=-.12+sin(elapsed*.8+i)*.08
+			boats[i].position.y=shoreline.level+.12+sin(elapsed*.8+i)*.08
 			boats[i].rotation.z=sin(elapsed*.7+i)*.025
 	if not enabled:return
 	label_clock+=delta
@@ -1168,7 +1183,7 @@ func apply_naval(data:Dictionary)->void:
 	if not is_instance_valid(coastal_boat):
 		coastal_boat=CoastalBoat.new()
 		public_root.add_child(coastal_boat)
-		coastal_boat.setup(palette.low)
+		coastal_boat.setup(palette.low,shoreline.level)
 	coastal_boat.apply(boat)
 
 func crew_seat(index:int,fallback:Vector3)->Vector3:

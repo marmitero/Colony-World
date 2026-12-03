@@ -58,7 +58,9 @@ func prepare_ground(data:Dictionary)->bool:
 	for v in vertices:extent=extent.expand(Vector2(v[0],v[2]))
 	var nearby:Array=[]
 	for channel in hydro.profiles:
-		if extent.intersects(channel["terrain_band"]):nearby.append(channel)
+		var group:=String(channel.get("terrain_group",""))
+		var belongs:bool=group=="" or data["id"]==group or String(data["id"]).begins_with(group+"_")
+		if belongs and extent.intersects(channel["terrain_band"]):nearby.append(channel)
 	var raised:=has_relief(vertices)
 	if not raised and nearby.is_empty():return false
 	if not nearby.is_empty():

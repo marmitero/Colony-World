@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 uniform bool detail = true;
 uniform bool boards = false;
 uniform float soil : hint_range(0.0, 1.0) = 0.25;
+#include "res://world/visual/coast_distance.gdshaderinc"
 varying vec3 world_position;
 
 float hash(vec2 p) {
@@ -31,6 +32,15 @@ void fragment() {
 	vec3 moss = base * vec3(.99, 1.13, .80);
 	vec3 earth = base * vec3(1.18, .99, .78);
 	base = mix(moss, earth, smoothstep(.32, .82, large + .15 * small) * (0.65 + soil * .35));
+	if (use_coast && !boards) {
+		float distance = shore_distance(point);
+		float sand_cover = smoothstep(-14.0,-.7,distance+large*5.2+small*2.7-3.5);
+		sand_cover *= 1.0-smoothstep(.18,1.9,world_position.y);
+		float wet = 1.0-smoothstep(-1.7,5.0,abs(distance+1.3));
+		vec3 sand = mix(vec3(.32,.25,.155),vec3(.205,.158,.10),wet*.65);
+		sand *= .87+.25*small+.12*large;
+		base = mix(base,sand,sand_cover);
+	}
 	if (detail) {
 		float close_fade = 1.0 - smoothstep(13.0, 44.0, length(VERTEX));
 		float grain = patches(point * 16.0) * .58 + patches(point * 4.2) * .42;

@@ -6,8 +6,10 @@ uniform vec4 glow_color : source_color = vec4(.28,.47,.47,1.0);
 uniform float wave_height = .045;
 uniform bool shoreline = false;
 uniform bool fine_ripples = true;
-uniform int profile = 0; // Legacy, river, sea, pond.
+uniform int profile = 0; // Legacy, river, sea, pond and ocean.
 uniform float flow_rate = 0.0;
+uniform float sea_level = -.58;
+#include "res://world/visual/coast_distance.gdshaderinc"
 varying vec3 water_world;
 
 float hash(vec2 p) {
@@ -26,14 +28,19 @@ void vertex() {
 	water_world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	vec2 p = water_world.xz;
 	float coast_fade = profile==2 ? smoothstep(.5,5.0,UV2.x) : 1.0;
+	if (profile==4) { coast_fade = smoothstep(1.0,9.0,shore_distance(p)); }
+	if (profile==1 && use_coast) {
+		float estuary = smoothstep(-4.0,2.6,shore_distance(p));
+		VERTEX.y = mix(VERTEX.y,sea_level+.012,estuary);
+	}
 	VERTEX.y += coast_fade * wave_height * (
 		sin(dot(p,vec2(.18,.61))+TIME*1.31) + .40*sin(dot(p,vec2(-.29,.41))+TIME*.92+.7*sin(p.x*.23)));
 }
 
 void fragment() {
 	vec2 p = water_world.xz;
-	float depth = profile==4 ? 7.0 : profile==0 ? 1.3 : max(0.0,UV2.y);
-	float bank = profile==4 ? 40.0 : profile==0 ? 5.0 : max(0.0,UV2.x);
+	float bank = profile==4 ? max(0.0, shore_distance(p)) : profile==0 ? 5.0 : max(0.0,UV2.x);
+	float depth = profile==4 ? 7.0*smoothstep(-1.7,18.0,bank) : profile==0 ? 1.3 : max(0.0,UV2.y);
 	vec2 detail_uv = profile==1 ? vec2(UV.x-TIME*flow_rate,UV.y) : p;
 	float a;
 	float b;
@@ -52,7 +59,7 @@ void fragment() {
 	float surface_glint = smoothstep(.75,.99,ripple)*(.20+.18*fresnel);
 
 	// Use authored bathymetry to attenuate the submerged sediment texture.
-	float attenuation = exp(-depth * (profile==2 ? .73 : 1.24));
+	float attenuation = exp(-depth * ((profile==2 || profile==4) ? .73 : 1.24));
 	float sediment = noise_2d(p*2.5 + vec2(.057*sin(a),.057*cos(b)));
 	float stone = smoothstep(.61,.90,noise_2d(p*5.8)) * .18;
 	vec3 bed = mix(vec3(.103,.091,.053),vec3(.26,.22,.129),sediment)+stone*vec3(.6,.55,.40);
@@ -63,10 +70,11 @@ void fragment() {
 	tint += vec3(.18,.23,.23)*surface_glint;
 
 	float foam = 0.0;
-	if (profile==2) {
-		float swell = sin(bank*1.58+TIME*1.31+p.x*.07);
-		float wet_band = 1.0-smoothstep(.3,3.2,bank);
-		foam = wet_band*smoothstep(.46,.91,swell+.42*noise_2d(p*.65+TIME*.15));
+	if (profile==2 || profile==4) {
+		float swell = sin(bank*1.24+TIME*1.55+noise_2d(p*.06)*3.8);
+		float beach_rim = 1.0-smoothstep(.1,3.2,bank);
+		float breaking = smoothstep(.7,2.7,bank)*(1.0-smoothstep(3.8,9.2,bank));
+		foam = (beach_rim*.83+breaking*.72)*smoothstep(.28,.94,swell+.46*noise_2d(p*.74+TIME*.1));
 	} else if (profile==1) {
 		float flecks = noise_2d(detail_uv*vec2(2.2,5.2));
 		float channel_centre = smoothstep(.13,.95,bank);
@@ -75,6 +83,13 @@ void fragment() {
 	} else if (shoreline) {
 		float edge = 26.5+1.8*sin(p.x*.12)+.9*sin(p.x*.26+1.2);
 		foam=(1.0-smoothstep(.1,.62,abs(p.y-edge-.57)))*smoothstep(.48,.96,ripple);
+	}
+	if (profile==1 && use_coast) {
+		float outlet = shore_distance(p);
+		if (outlet>3.5) { discard; }
+		float mix_tide = smoothstep(-2.5,3.5,outlet);
+		tint = mix(tint,vec3(.17,.32,.32),mix_tide);
+		foam *= 1.0-mix_tide;
 	}
 	ALBEDO=mix(tint,vec3(.63,.74,.69),foam*.68);
 	NORMAL=disturbed;

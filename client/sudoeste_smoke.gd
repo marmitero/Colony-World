@@ -39,7 +39,7 @@ func run()->void:
 		ok=ok and player.walkable(bridge) and not player.walkable(bridge+Vector2(-10,0))
 	for region in ["varzea","charco","porto_junco","costa_mares","mata_sal","vigilia_alta","passagem_cedros"]:
 		ok=ok and world.public_root.has_node(region+"_0_floor_distant")
-	ok=ok and world.public_root.has_node("costa_mares_costao") and minimap.waters.size()>=7
+	ok=ok and world.public_root.has_node("Oceano") and minimap.waters.size()>=5 and minimap.coast_outlines.size()>=2
 	for npc in ["varzea_barqueiro","charco_boticaria","porto_corretor","porto_boticaria","porto_cozinheiro","costa_guia"]:
 		ok=ok and world.anchors.has(npc)
 	ok=ok and world.resource_nodes.has("varzea_tide_fish_00") and world.resource_nodes.has("costa_mares_tide_fish_04")

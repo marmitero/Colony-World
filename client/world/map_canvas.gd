@@ -3,16 +3,21 @@ extends Control
 signal destination_chosen(point:Vector2)
 
 const LABEL_COLOR=Color("#f0dfb0")
+const SEA_TINT=Color("#294851")
+const SHOAL_TINT=Color("#6e886b")
 var world:Node3D
 var regions:Array[Dictionary]=[]
 var landmarks:Array[Dictionary]=[]
 var waters:Array[PackedVector2Array]=[]
 var voyage_route:=PackedVector2Array()
+var coast_outlines:Array[PackedVector2Array]=[]
+var coast_holes:Array[PackedVector2Array]=[]
 var bounds:=Rect2()
 var miniature:=false
 var center:=Vector2.ZERO
 var zoom:=1.0
 var dragging:=false
+var has_bounds:=false
 
 func setup(village:Node3D, mini:bool)->void:
 	world=village
@@ -20,6 +25,11 @@ func setup(village:Node3D, mini:bool)->void:
 	clip_contents=true
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape=Control.CURSOR_CROSS
+	coast_outlines=village.shoreline.outlines
+	for chain in village.shoreline.data["lagoons"]:
+		var outline:=PackedVector2Array()
+		for p in chain:outline.append(Vector2(p[0],p[1]))
+		coast_holes.append(outline)
 	var geo:Dictionary=village.region_geometry
 	add_region("Bravamar", [geo["boundary_x"],47.5,-66.3,26.5],Color("#798158"))
 	for entry in [["Bosque do Orvalho","forest_offset",Color("#4d7158")],
@@ -32,12 +42,6 @@ func setup(village:Node3D, mini:bool)->void:
 		var name:=String(district["title"]).split(" · ")[0]
 		var tint:Color=Color("#ac5757") if district.get("pvp",false) else tints.get(district["id"],Color("#7a815b"))
 		add_region(name,district["bounds"],tint)
-		if district["id"]==world.voyage["island"]:
-			var polygon:=PackedVector2Array()
-			var origin:=Vector2(district["origin"][0],district["origin"][1])
-			var shore:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+"_collision.json"))
-			for point in shore["boundary"]:polygon.append(Vector2(point[0],point[1])+origin)
-			regions[-1]["outline"]=polygon
 		for section in district.get("extensions",[]):
 			add_region(name,section,tint)
 	for surface in village.layout["meshes"]:
@@ -62,8 +66,22 @@ func setup(village:Node3D, mini:bool)->void:
 
 func add_region(name:String, span:Array, tint:Color)->void:
 	var rect:=Rect2(Vector2(span[0],span[2]),Vector2(float(span[1])-float(span[0]),float(span[3])-float(span[2])))
-	bounds=rect if regions.is_empty() else bounds.merge(rect)
-	regions.append({"name":name,"rect":rect,"tint":tint})
+	bounds=rect if not has_bounds else bounds.merge(rect)
+	has_bounds=true
+	var pieces:Array[PackedVector2Array]=[]
+	var rectangle:=rect_outline(rect)
+	for coast in coast_outlines:pieces.append_array(Geometry2D.intersect_polygons(rectangle,coast))
+	if not pieces.is_empty():
+		regions.append({"name":name,"rect":rect,"tint":tint,"outline":pieces[0],"pieces":pieces})
+
+func rect_outline(rect:Rect2)->PackedVector2Array:
+	return PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)])
+
+func paint_polygon(outline:PackedVector2Array,tint:Color,visible_area:PackedVector2Array)->void:
+	for clipped in Geometry2D.intersect_polygons(outline,visible_area):
+		var screen:=PackedVector2Array()
+		for point in clipped:screen.append(screen_of(point))
+		draw_colored_polygon(screen,tint)
 
 func recenter()->void:
 	center=bounds.get_center()
@@ -89,7 +107,7 @@ func _process(_delta:float)->void:
 	queue_redraw()
 
 func _draw()->void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#162a31"))
+	draw_rect(Rect2(Vector2.ZERO,size),SEA_TINT)
 	if not is_instance_valid(world) or not is_instance_valid(world.player):return
 	var font:=ThemeDB.fallback_font
 	var view:=Rect2(Vector2.ZERO,size).grow(2)
@@ -99,21 +117,17 @@ func _draw()->void:
 		draw_rect(plot,Color("#a99c69"),false,1)
 	else:
 		var names:Dictionary={}
+		var clip:=rect_outline(Rect2(world_of(view.position),view.size/map_scale()))
+		for coast in coast_outlines:paint_polygon(coast,SHOAL_TINT,clip)
 		for region in regions:
 			var rect:Rect2=region["rect"]
 			var projected:=Rect2(screen_of(rect.position),rect.size*map_scale())
 			if not projected.intersects(view):continue
-			if region.has("outline"):
-				var polygon:=PackedVector2Array()
-				for point in region["outline"]:polygon.append(screen_of(point))
-				draw_colored_polygon(polygon,region["tint"])
-			else:draw_rect(projected,region["tint"])
+			for piece in region["pieces"]:paint_polygon(piece,region["tint"],clip)
 			if not names.has(region["name"]) or rect.get_area()>names[region["name"]].get_area():
 				names[region["name"]]=rect
-		for water in waters:
-			var polygon:=PackedVector2Array()
-			for point in water:polygon.append(screen_of(point))
-			draw_colored_polygon(polygon,Color("#355d66"))
+		for hole in coast_holes:paint_polygon(hole,SEA_TINT,clip)
+		for water in waters:paint_polygon(water,Color("#416c74"),clip)
 		if world.naval.get("licensed",false) and voyage_route.size()>1:
 			var route_points:=PackedVector2Array()
 			for point in voyage_route:route_points.append(screen_of(point))

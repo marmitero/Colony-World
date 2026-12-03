@@ -33,7 +33,7 @@ func run()->void:
 	world.apply_naval({"licensed":true,"boat":{"owner":"pilot","x":1970,"z":-382.8,"heading":PI,"moored":true,"dock":"vigilia","expedition":true}})
 	await process_frame
 	await process_frame
-	ok=ok and absf(world.coastal_boat.position.y+.48)<.05
+	ok=ok and absf(world.coastal_boat.position.y-world.shoreline.level-.08)<.036
 	chart.queue_free()
 	world.queue_free()
 	await process_frame

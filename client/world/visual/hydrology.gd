@@ -31,9 +31,10 @@ static func blocks(profile:Dictionary,point:Vector2,radius:float)->bool:
 	if sea:return st.y>=data.x-radius and st.y<=data.x+data.y+radius
 	return data.y>.05 and absf(st.y-data.x)<=data.y+radius
 
-func add_profile(source:Dictionary,origin:Vector2)->void:
+func add_profile(source:Dictionary,origin:Vector2,terrain_group:String="")->void:
 	var profile:=source.duplicate()
 	profile["origin"]=origin
+	profile["terrain_group"]=terrain_group
 	var envelope:=Rect2()
 	var wet_envelope:=Rect2()
 	var rims:Array[Rect2]=[]
@@ -54,11 +55,11 @@ func add_profile(source:Dictionary,origin:Vector2)->void:
 	profile["terrain_band"]=envelope.merge(wet_envelope).grow(1.25) if source["mode"]=="sea" else profile["rim_band"]
 	profiles.append(profile)
 
-func add_bravamar_coast()->void:
+func add_bravamar_coast(level:float)->void:
 	var sections:Array=[]
-	for x in range(-72,73,3):
+	for x in range(-48,49,3):
 		sections.append([x,26.5+1.8*sin(x*.12)+.9*sin(x*.26+1.2),135,7.5])
-	add_profile({"id":"MarDeBravamar","mode":"sea","axis":"x","level":-.24,"current":0.0,"sections":sections},Vector2.ZERO)
+	add_profile({"id":"MarDeBravamar","mode":"sea","axis":"x","level":level,"current":0.0,"sections":sections},Vector2.ZERO,"terrain")
 
 func carve(world:Vector2,height:float,nearby:Array)->float:
 	var result:=height
@@ -68,6 +69,7 @@ func carve(world:Vector2,height:float,nearby:Array)->float:
 		if p.x<sections[0][0] or p.x>sections.back()[0]:continue
 		var shape:=section(channel,p.x)
 		var sea:bool=channel["mode"]=="sea"
+		if sea and p.y>shape.x+shape.y:continue
 		if not sea and shape.y<.05:continue
 		var distance:=shape.x-p.y if sea else absf(p.y-shape.x)-shape.y
 		if distance>3.25:continue
@@ -85,6 +87,16 @@ func carve(world:Vector2,height:float,nearby:Array)->float:
 	return result
 
 func bake_mesh(channel:Dictionary)->Dictionary:
+	if channel["id"]=="varzea_curso":
+		channel=channel.duplicate()
+		var reaches:Array=channel["sections"].duplicate()
+		var source:Array=reaches.front().duplicate()
+		source[0]=-14
+		reaches.push_front(source)
+		var mouth:Array=reaches.back().duplicate()
+		mouth[0]=414
+		reaches.append(mouth)
+		channel["sections"]=reaches
 	var origin:Vector2=channel["origin"]
 	var sea:bool=channel["mode"]=="sea"
 	var sections:Array=channel["sections"]

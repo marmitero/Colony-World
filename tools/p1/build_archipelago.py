@@ -49,17 +49,8 @@ def main():
     land_faces = bands(len(rings))
     land_faces.extend([[COUNT*len(rings), i,(i+1)%COUNT] for i in range(COUNT)])
     land = mesh(CITY+"_floor",[v for r in rings for v in r]+[[CX-X0,5.2,CZ]],land_faces,"#728b55",authored_relief=True)
-    # A small skirt samples the same beach for depth and shore foam.
-    overlay = []
-    uv = []
-    for f,depth in ((.985,0),(1.015,.18),(1.055,.62),(1.13,1.9),(1.225,3.3),(1.31,4.3)):
-        ring_ = ring(f,lambda _: -.58)
-        overlay.extend(ring_)
-        for i,v in enumerate(ring_):
-            uv.append(rounded(v[0],v[2],max(0,(f-1)*90),depth))
-    water = mesh(CITY+"_shore",overlay,bands(6),"#285960",water=True,hydro="sea",water_uv=uv,hide_from_map=True)
     pier = mesh(CITY+"_deck_0",[[126,.48,-412],[134,.48,-412],[134,.48,-387],[126,.48,-387]],[[0,1,2],[0,2,3]],"#8f714f",stream=True)
-    meshes=[land,water,pier]
+    meshes=[land,pier]
     for j,points in enumerate((
         [(1970,-413),(1970,-430),(1967,-452),(1969,-474),(1969,-510)],
         [(1967,-452),(1957,-450),(1948,-449)],
@@ -67,18 +58,6 @@ def main():
     )):
         meshes.append(trail(f"{CITY}_trail_{j}",points,2.6 if j==0 else 1.6,"#b59b73",.035,X0))
 
-    # Low coastline patches stay rendered offshore without a copy per visual cell.
-    for i,(left,right,top,bottom) in enumerate(((-510,1740,1123,1460),(1740,2360,-880,1460),(-475,-275,1100,1123),(1600,1740,860,1123))):
-        # A coarse tessellation is only needed for the open-sea swell.
-        count_x,count_z=math.ceil((right-left)/24),math.ceil((bottom-top)/24)
-        verts=[[left+(right-left)*i/count_x-X0,-.84,top+(bottom-top)*j/count_z] for j in range(count_z+1) for i in range(count_x+1)]
-        faces=[]
-        for j in range(count_z):
-            for k in range(count_x):
-                a=j*(count_x+1)+k
-                b=a+count_x+1
-                faces.extend([[a,a+1,b+1],[a,b+1,b]])
-        meshes.append(mesh(f"oceano_vigilia_{i}",verts,faces,"#23535d",water=True,hydro="ocean",hide_from_map=True))
     placements, boxes = [], []
     def place(id_, asset, x, z, scale, rotation=0, kind="prop", label="", footprint=None, source=""):
         placements.append(dict(id=id_,asset=asset,x=x-X0,z=z,y=0,scale=scale,rotation=rotation,kind=kind,label=label,asset_source=source))
