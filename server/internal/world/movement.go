@@ -31,10 +31,17 @@ var baixioData []byte
 //go:embed recanto_collision.json
 var recantoData []byte
 
+//go:embed encosta_collision.json
+var encostaData []byte
+
+//go:embed muralha_collision.json
+var muralhaData []byte
+
 //go:embed forjaponte_collision.json
 var forjaponteData []byte
 
 type District struct {
+	PvP        bool         `json:"pvp,omitempty"`
 	ID         string       `json:"id"`
 	Origin     [2]float64   `json:"origin"`
 	Bounds     [4]float64   `json:"bounds"`
@@ -144,7 +151,7 @@ func New() *Service {
 		panic(e)
 	}
 	districts := map[string]Geometry{}
-	for id, data := range map[string][]byte{"corredor": corredorData, "baixio": baixioData, "forjaponte": forjaponteData, "recanto": recantoData} {
+	for id, data := range map[string][]byte{"corredor": corredorData, "baixio": baixioData, "forjaponte": forjaponteData, "recanto": recantoData, "encosta": encostaData, "muralha": muralhaData} {
 		var geometry Geometry
 		if err := json.Unmarshal(data, &geometry); err != nil {
 			panic(err)
@@ -236,8 +243,12 @@ func (s *Service) classify(v *Position) {
 	if v.Map == "ferrugem" && v.X >= s.regions.FuturePVX {
 		v.Zone = "pvp_future"
 	}
-	if s.inArena(*v) {
+	switch s.pvpArea(*v) {
+	case "":
+	case "arena":
 		v.Zone = "arena"
+	default:
+		v.Zone = "pvp"
 	}
 }
 func (s *Service) applyMotion(v *entry, dx, dz float64, run bool, dt, factor float64) {
@@ -364,7 +375,7 @@ func (s *Service) respawn(id string, discovered bool) Position {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := s.initial(id)
-	if previous, ok := s.states[id]; ok && discovered && (previous.Map == "forjaponte" || previous.Map == "baixio") {
+	if previous, ok := s.states[id]; ok && discovered && (previous.Map == "forjaponte" || previous.Map == "baixio" || previous.Map == "encosta" || previous.Map == "muralha") {
 		for _, region := range s.regions.Districts {
 			if region.ID == "forjaponte" {
 				g := s.districts[region.ID]

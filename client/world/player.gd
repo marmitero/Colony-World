@@ -285,7 +285,7 @@ func _physics_process(delta:float)->void:
 		action(path,body)
 		return
 	var active:bool=desired!=Vector2.ZERO or auto_target!="" or world.gathering.get("active","")!="" or world.refining.get("active","")!=""
-	var interval:=100 if active or zone=="arena" else 160 if not world.peer_nodes.is_empty() else 220
+	var interval:=100 if active or zone in ["arena","pvp"] else 160 if not world.peer_nodes.is_empty() else 220
 	if not busy and (now-last_send_at>=interval or pending_ms>=MAX_PENDING_MS-.1):
 		send()
 

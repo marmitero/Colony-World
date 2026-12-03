@@ -126,3 +126,7 @@ O campo `phase` de `/healthz` e `/v1/hello` passa a `P2.0`. O formato de persist
 ## P2.1 — Recanto do Cobre
 
 A fase anunciada é `P2.1`. A região usa o identificador `recanto`. O diário pode incluir `recanto_objective`, e o diálogo com Iria usa as ações `recanto_survey_accept` e `recanto_survey_show`.
+
+## P2.2 — PvP continental piloto
+
+Health e hello anunciam `phase=P2.2`. A Encosta usa `map=encosta` e `zone=safe`. A Muralha usa `map=muralha` e `zone=pvp`. A lista `peers` inclui `pvp=true` e os campos de vida entre participantes na mesma área de PvP, inclusive na Arena, que mantém `arena=true`. O servidor valida o alcance, a colisão e a divisa ao processar `target=player:<character_id>`. O diário pode incluir `ash_objective`. A missão usa `encosta_route_accept` com Sabela e `encosta_route_report` com Narael.

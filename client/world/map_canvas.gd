@@ -27,7 +27,7 @@ func setup(village:Node3D, mini:bool)->void:
 	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d")}
 	for district in geo.get("districts",[]):
 		var name:=String(district["title"]).split(" · ")[0]
-		var tint:Color=tints.get(district["id"],Color("#7a815b"))
+		var tint:Color=Color("#ac5757") if district.get("pvp",false) else tints.get(district["id"],Color("#7a815b"))
 		add_region(name,district["bounds"],tint)
 		for section in district.get("extensions",[]):
 			add_region(name,section,tint)

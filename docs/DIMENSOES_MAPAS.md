@@ -10,6 +10,8 @@ Medidas no plano horizontal, com 1 unidade do mundo igual a 1 metro. X é a larg
 | Corredor do Prado | 52,5 m | 67 m | −290 a −237,5 | −47 a 20 |
 | Baixio da Ferraria | 400 m | 500 m | −490 a −90 | −463 a 37 |
 | Forjaponte | 62 m | 66 m | −402 a −340 | −76 a −10 |
+| Encosta das Brasas | 400 m | 400 m | −802 a −402 | −240 a 160 |
+| Muralha Rubra | 400 m | 400 m | −1202 a −802 | −240 a 160 |
 | Recanto do Cobre | 400 m | 400 m | 47,5 a 447,5 | −203 a 197 |
 | Desfiladeiro Ferrugem | 95 m | 89 m | 447,5 a 542,5 | −47,5 a 41,5 |
 
@@ -22,3 +24,5 @@ O Baixio passou de 50 × 67 m para 50 × 136 m. O Pátio da Pedreira e o Abrigo 
 A expansão norte levou o envelope do Baixio a 400 × 500 m. O contorno recortado cobre cerca de 0,130 km². Confira a [descrição do novo setor](p1/BAIXIO_CELULAS.md#expansão-do-baixio).
 
 O Recanto tem contorno irregular e 0,1049 km² de chão dentro do envelope. [Mapa e migração de Ferrugem](p2/P2.1.md).
+
+A Encosta e a Muralha têm cerca de 0,098 km² de chão cada dentro do envelope de 400 × 400 m. [Rota e limites do PvP](p2/P2.2.md).

@@ -35,21 +35,21 @@ def mirror(name, data):
     save(SERVER, name, data)
 
 
-def grid(name, bounds):
+def grid(name, bounds, origin_x=ORIGIN_X, color="#a0a46b"):
     xa, xb, za, zb = bounds
     xs = [xa + (xb - xa) * i / math.ceil((xb - xa) / 8) for i in range(math.ceil((xb - xa) / 8) + 1)]
     zs = [za + (zb - za) * i / math.ceil((zb - za) / 8) for i in range(math.ceil((zb - za) / 8) + 1)]
-    vertices = [[round(x - ORIGIN_X, 3), 0, round(z, 3)] for z in zs for x in xs]
+    vertices = [[round(x - origin_x, 3), 0, round(z, 3)] for z in zs for x in xs]
     faces = []
     for z in range(len(zs) - 1):
         for x in range(len(xs) - 1):
             i = z * len(xs) + x
             j = i + len(xs)
             faces.extend([[i, i + 1, j + 1], [i, j + 1, j]])
-    return dict(id=name, vertices=vertices, faces=faces, color="#a0a46b", variation=True)
+    return dict(id=name, vertices=vertices, faces=faces, color=color, variation=True)
 
 
-def trail(name, points, width, color, height):
+def trail(name, points, width, color, height, origin_x=ORIGIN_X):
     samples = [points[0]]
     for (x, z), (nx, nz) in zip(points, points[1:]):
         steps = math.ceil(math.dist((x, z), (nx, nz)) / 8)
@@ -59,7 +59,7 @@ def trail(name, points, width, color, height):
         a, b = samples[max(0, i - 1)], samples[min(len(samples) - 1, i + 1)]
         dx, dz = b[0] - a[0], b[1] - a[1]
         length = math.hypot(dx, dz)
-        vertices.extend([[round(x - ORIGIN_X - dz * side * width / length, 3), height,
+        vertices.extend([[round(x - origin_x - dz * side * width / length, 3), height,
                           round(z + dx * side * width / length, 3)] for side in (-1, 1)])
         if i:
             faces.extend([[2*i-2, 2*i-1, 2*i], [2*i-1, 2*i+1, 2*i]])

@@ -9,6 +9,7 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	AshRoute         int      `json:"ash_route,omitempty"`
 	RecantoSurvey    int      `json:"recanto_survey,omitempty"`
 	EconomyFocus     string   `json:"economy_focus,omitempty"`
 	EconomyStep      int      `json:"economy_step,omitempty"`
@@ -19,6 +20,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	AshObjective     string           `json:"ash_objective,omitempty"`
 	RecantoObjective string           `json:"recanto_objective,omitempty"`
 	EconomyObjective string           `json:"economy_objective,omitempty"`
 	EconomyFocus     string           `json:"economy_focus,omitempty"`
@@ -124,6 +126,12 @@ func view(p TutorialProgress) QuestView {
 	case recantoSurveyDone:
 		q.RecantoObjective = "Iria registrou as amostras de cobre e argila."
 	}
+	switch p.AshRoute {
+	case ashRouteActive:
+		q.AshObjective = "Siga pela estrada da Encosta e fale com Narael na vigia, antes da Muralha Rubra."
+	case ashRouteDone:
+		q.AshObjective = "Narael registrou a ronda na fronteira."
+	}
 	return q
 }
 func (s *Service) Tutorial(token string) (QuestView, error) {
@@ -170,6 +178,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "recanto_prospectora" {
 		if err := interactRecanto(c, &p, &d, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "encosta_inspetora" || npc == "encosta_vigia" {
+		if err := interactAshRoute(&p, &d, npc, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if action == "talk" {

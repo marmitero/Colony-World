@@ -223,3 +223,7 @@ Após a Estrada da Ferraria, Bruna apresenta as especializações de Preparo e o
 ## P2.1 — Recanto do Cobre
 
 [Nova rota leste, conteúdo do Recanto e migração de Ferrugem](docs/p2/P2.1.md).
+
+## P2.2 — Encosta das Brasas e Muralha Rubra
+
+[Travessia a pé por Forjaponte, primeira fronteira PvP continental e roteiro de teste](docs/p2/P2.2.md).

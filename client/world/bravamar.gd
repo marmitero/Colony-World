@@ -4,7 +4,7 @@ const GameFonts=preload("res://ui/game_fonts.gd")
 const Player=preload("res://world/player.gd")
 const RemoteAvatar=preload("res://world/remote_avatar.gd")
 var peer_nodes:Dictionary={}
-var arena_targets:Dictionary={}
+var pvp_targets:Dictionary={}
 var player:CharacterBody3D
 var state:Dictionary={}
 var session_token:String=""
@@ -248,6 +248,10 @@ func _ready()->void:
 	add_marker("← Baixio da Ferraria",Vector3(-285,2.6,-16),Color("#efd898"),25)
 	add_marker("← Forjaponte · Zona segura",Vector3(-335,2.6,-31),Color("#efd898"),26)
 	add_marker("Forjaponte",Vector3(-351,2.5,-34),Color("#efd898"),27)
+	add_marker("← Encosta das Brasas · Nv. 12–16",Vector3(-398,2.6,-40),Color("#efd898"),28)
+	add_marker("Forjaponte →",Vector3(-407,2.6,-40),Color("#efd898"),25)
+	add_marker("← Muralha Rubra · PvP ativo",Vector3(-788,2.8,-40),Color("#ffad9e"),30)
+	add_marker("Encosta das Brasas · rota segura →",Vector3(-811,2.8,-40),Color("#efd898"),28)
 	add_marker("Porto de Bravamar",Vector3(7,2.2,25),Color("#e1d7bd"),30)
 	var geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
 	var forest_geo:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest_collision.json"))
@@ -344,7 +348,7 @@ func add_public_surface(mesh:Dictionary)->void:
 	if id.ends_with("_floor") or id.begins_with("baixio_floor_norte_") or id=="baixio_riacho":
 		layout["meshes"].append(distant_patch(mesh))
 		index_cell_surface(mesh)
-	elif id.begins_with("baixio_trilha_norte") or id.begins_with("recanto_trail_"):
+	elif id.begins_with("baixio_trilha_norte") or id.begins_with("recanto_trail_") or id.begins_with("encosta_trail_") or id.begins_with("muralha_trail_"):
 		index_cell_surface(mesh)
 	else:
 		layout["meshes"].append(mesh)
@@ -874,13 +878,18 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 
 func combat_targets()->Dictionary:
 	if instance_id!="":return {}
-	if map_id!="bravamar":return mob_states
-	if is_instance_valid(player) and player.zone=="arena":return arena_targets
+	if map_id!="bravamar":
+		if is_instance_valid(player) and player.zone=="pvp":
+			var targets:=mob_states.duplicate()
+			targets.merge(pvp_targets)
+			return targets
+		return mob_states
+	if is_instance_valid(player) and player.zone=="arena":return pvp_targets
 	return {}
 
 func combat_target_node(id:String)->Node3D:
 	if id.begins_with("player:"):
-		if not arena_targets.has(id):return null
+		if not pvp_targets.has(id):return null
 		return peer_nodes.get(id.trim_prefix("player:"))
 	return mob_nodes.get(id)
 
@@ -999,15 +1008,15 @@ func region_at(x:float,z:float)->String:
 
 
 func apply_peers(peers:Array)->void:
-	arena_targets.clear()
+	pvp_targets.clear()
 	var seen:Dictionary={}
 	for data in peers:
 		if not data is Dictionary:continue
 		var id:String=data.get("character_id","")
 		if id=="" or id==selected.get("id"):continue
 		seen[id]=true
-		if data.get("arena",false) and not data.get("dead",false):
-			arena_targets["player:"+id]=data
+		if data.get("pvp",false) and not data.get("dead",false):
+			pvp_targets["player:"+id]=data
 		if not peer_nodes.has(id):
 			var remote:=RemoteAvatar.new()
 			add_child(remote)

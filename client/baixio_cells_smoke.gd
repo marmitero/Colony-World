@@ -35,7 +35,7 @@ func run()->void:
 	ok=ok and not world.visual_cell_roots.has(north_cell) and not world.visual_cell_roots.has(bridge_cell)
 	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2.ZERO))
 	ok=ok and is_instance_valid(distant_ground) and is_instance_valid(distant_creek)
-	for floor_name in ["forest_forest_floor","prado_floor","rust_floor","corredor_floor","forjaponte_floor"]:
+	for floor_name in ["forest_forest_floor","prado_floor","rust_floor","corredor_floor","forjaponte_floor","encosta_0_floor","muralha_0_floor"]:
 		ok=ok and world.public_root.has_node(floor_name+"_distant")
 	world.update_visual_cells(Vector2(-48,-3),true)
 	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(-58,-3)))
@@ -46,6 +46,12 @@ func run()->void:
 	world.update_visual_cells(Vector2(447,-3),true)
 	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(450,-3)))
 	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(437,-3)))
+	ok=ok and world.anchors.has("encosta_inspetora") and world.anchors.has("encosta_vigia") and world.anchors.has("muralha_sentinela")
+	ok=ok and world.region_at(-401,-40)=="forjaponte" and world.region_at(-403,-40)=="encosta"
+	ok=ok and world.region_at(-801.9,-40)=="encosta" and world.region_at(-802.1,-40)=="muralha"
+	world.update_visual_cells(Vector2(-801,-40),true)
+	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(-780,-40)))
+	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(-840,-40)))
 	world.apply_combat({"mobs_complete":true,"mobs":[{"id":"creature_004","hp":10,"max_hp":10,"event":0,"state":"idle","x":-60,"z":-3,"species":"slime","name":"Teste","level":1}]})
 	ok=ok and world.mob_states.has("creature_004") and world.mob_nodes["creature_004"].visible
 	world.apply_combat({"hp":100})

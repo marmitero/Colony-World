@@ -26,7 +26,7 @@ flowchart TD
     C2 --- B05["Encosta das Brasas"]
 ```
 
-- **Noroeste.** A Encosta leva à Muralha Rubra. O Baixio dá acesso a Bosque da Cinza e Pedreira Contestada, por duas estradas laterais marcadas. A rota civil de Bravamar até Forjaponte é inteiramente segura contra PvP.
+- **Noroeste.** A Encosta leva à Muralha Rubra. O plano prevê duas estradas laterais do Baixio para Bosque da Cinza e Pedreira Contestada, após o aceite da Muralha. A rota civil de Bravamar até Forjaponte é inteiramente segura contra PvP.
 - **Sudoeste.** Bosque do Orvalho → Várzea dos Salgueiros → Charco das Lanternas → C3 → Costa das Marés → Brejo da Bandeira → Restinga Partida.
 - **Leste.** Bravamar → Recanto do Cobre → Desfiladeiro Ferrugem → Mata do Sal → C4 → Passagem dos Cedros. O Desfiladeiro também abre a rota Planalto Rubro → Serra Sangrenta → Dunas de Vidro → Fenda Leste. A Passagem dos Cedros leva a Bosque Obsidiano → Fenda do Ouro.
 - **Mar.** Porto de Bravamar → corredor de navegação em mar aberto → cais da Cidade da Ilha. O desembarque fica em área verde. As saídas da cidade levam ao Ancoradouro da Névoa e às Ruínas da Vigia. São duas rotas avançadas que se conectam no alto da ilha e seguem para o leste.
@@ -49,7 +49,7 @@ flowchart TD
 | B02 Prado das Cercas | 5–9 | Agricultura e busca de provisões · porcos ferais, abelhas e bandidos atuais · trigo/fibra/argila · fazenda abandonada |
 | B03 Corredor do Prado | 7–10 | Estrada de caravanas · cães ferais e saqueadores · madeira e fibra · posto de manutenção e capataz |
 | B04 Baixio da Ferraria | 8–12 | Aproximação de Forjaponte · javalis e sentinelas da pedreira · carvão/pedra · ponte, batedor e cesta de entrega |
-| B05 Encosta das Brasas | 12–16 | Trilha de mineração civil · lagartos e morcegos · minério comum e carvão · forno desativado e inspetora |
+| B05 Encosta das Brasas | 12–16 | Trilha de mineração civil · morcegos e caranguejos · ferro e pedra da fornalha · forno desativado, inspetora Sabela e guarda Narael |
 | B06 Várzea dos Salgueiros | 8–14 | Coleta ao longo do rio · garças e lobos · salgueiro/ervas · ponte de pesca e barqueiro de margem |
 | B07 Charco das Lanternas | 14–21 | Bioma úmido · sapos e lodos · juncos/fungos/estanho · santuário e boticária itinerante |
 | B08 Costa das Marés | 20–28 | Cadeia marítima civil · caranguejos e enguias · sal/algas/peixe · farol e guia de pesca |
@@ -62,7 +62,7 @@ flowchart TD
 
 | ID · região | Nível sugerido | Nicho · criaturas · recurso · ponto de interesse / NPC |
 |---|---|---|
-| R01 Muralha Rubra | 15–20 | Extração em fortificações · bandidos · ferro concentrado · portão e aviso de risco |
+| R01 Muralha Rubra | 15–20 | Extração em fortificações · salteadores e caranguejos · ferro concentrado · posto abandonado, sentinela Ivara e aviso de risco no portão |
 | R02 Bosque da Cinza | 12–18 | Madeira em corredores estreitos · feras e dríades · carvalho/resina · torre de vigia |
 | R03 Pedreira Contestada | 14–20 | Disputa por veios · golems e mineiros renegados · ferro/pedra · guindaste e trilhas laterais |
 | R04 Brejo da Bandeira | 22–28 | Coleta rápida em terreno aberto · crocodilos e saqueadores · estanho/juncos · passarela |

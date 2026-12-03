@@ -8,6 +8,8 @@ const TRACKS={
 	"baixio":preload("res://world/audio/ferrugem.ogg"),
 	"forjaponte":preload("res://world/audio/bravamar.ogg"),
 	"recanto":preload("res://world/audio/bosque.ogg"),
+	"encosta":preload("res://world/audio/bosque.ogg"),
+	"muralha":preload("res://world/audio/ferrugem.ogg"),
 	"ferrugem":preload("res://world/audio/ferrugem.ogg")
 }
 const EFFECTS={

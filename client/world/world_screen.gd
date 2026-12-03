@@ -525,7 +525,9 @@ func update_status()->void:
 	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id not in ["bravamar","forjaponte"] else "Zona segura"
 	if village.player.zone=="arena":
 		zone_label.text="Arena PvP"
-	zone_label.add_theme_color_override("font_color",Color("#ffb294") if village.player.zone=="arena" else Color("#a8d89b"))
+	elif village.player.zone=="pvp":
+		zone_label.text="PvP ativo"
+	zone_label.add_theme_color_override("font_color",Color("#ffb294") if village.player.zone in ["arena","pvp"] else Color("#a8d89b"))
 	update_combat()
 	status.text="Reconectando…" if not village.player.online else "Resposta lenta…" if village.player.slow_connection else ""
 	status.visible=not status.text.is_empty()
@@ -954,6 +956,9 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 	var recanto_objective:=String(quest.get("recanto_objective",""))
 	if not recanto_objective.is_empty():
 		journal_text.text+="\n\nAmostras do Recanto\n"+recanto_objective
+	var ash_objective:=String(quest.get("ash_objective",""))
+	if not ash_objective.is_empty():
+		journal_text.text+="\n\nRonda das Brasas\n"+ash_objective
 	var economy_objective:=String(quest.get("economy_objective",""))
 	if not economy_objective.is_empty():
 		journal_text.text+="\n\nOfícios da Estrada\n"+economy_objective
@@ -1021,7 +1026,7 @@ func attack(kind:String)->void:
 	if village.dialog_open or journal_panel.visible or attribute_panel.visible or inventory_panel.visible or village.player.dead:return
 	if village.selected_mob=="":village.select_nearest()
 	if village.selected_mob=="":
-		notify_hud("Selecione um adversário com Tab ou clique." if village.player.zone=="arena" else "Selecione uma criatura com Tab ou clique.")
+		notify_hud("Selecione um adversário com Tab ou clique." if village.player.zone=="arena" else "Selecione uma criatura ou adversário com Tab ou clique." if village.player.zone=="pvp" else "Selecione uma criatura com Tab ou clique.")
 		return
 	village.player.start_auto_attack(village.selected_mob,kind)
 

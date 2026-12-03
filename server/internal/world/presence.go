@@ -22,6 +22,7 @@ type Peer struct {
 	Motion      string          `json:"motion"`
 	Dead        bool            `json:"dead"`
 	Arena       bool            `json:"arena,omitempty"`
+	PvP         bool            `json:"pvp,omitempty"`
 	HP          int             `json:"hp,omitempty"`
 	MaxHP       int             `json:"max_hp,omitempty"`
 	HurtEvent   int             `json:"hurt_event"`
@@ -70,14 +71,20 @@ func (c *Combat) Leave(id string) { delete(c.active, id) }
 func (c *Combat) peers(id string, p Position) []Peer {
 	c.expire(c.now())
 	out := []Peer{}
+	localArea := c.movement.pvpArea(p)
 	for other, q := range c.active {
-		if other == id || p.Instance != q.pos.Instance || distance(p.X, p.Z, q.pos.X, q.pos.Z) > InterestRadius {
+		if other == id {
+			continue
+		}
+		at := c.movement.State(other)
+		if p.Instance != at.Instance || distance(p.X, p.Z, at.X, at.Z) > InterestRadius {
 			continue
 		}
 		e := c.players[other]
-		peer := Peer{CharacterID: other, Name: q.ch.Name, Appearance: q.ch.Appearance, Level: q.ch.Level, X: q.pos.X, Z: q.pos.Z, Heading: q.heading, Motion: q.motion, Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent}
-		if c.movement.inArena(p) && c.movement.inArena(q.pos) {
-			peer.Arena, peer.HP, peer.MaxHP = true, int(math.Ceil(e.hp)), e.maxHP
+		peer := Peer{CharacterID: other, Name: q.ch.Name, Appearance: q.ch.Appearance, Level: q.ch.Level, X: at.X, Z: at.Z, Heading: q.heading, Motion: q.motion, Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent}
+		if localArea != "" && localArea == c.movement.pvpArea(at) {
+			peer.Arena = localArea == "arena"
+			peer.PvP, peer.HP, peer.MaxHP = true, int(math.Ceil(e.hp)), e.maxHP
 		}
 		out = append(out, peer)
 	}
