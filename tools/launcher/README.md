@@ -11,6 +11,10 @@
 
 O pacote ZIP antigo é da V2 e não instala a interface gráfica. A atualização do launcher para V3.2 é manual; depois as atualizações do jogo continuam incrementais. A interface usa Windows PowerShell 5.1 e WinForms nativos, sem navegador, Electron ou dependências externas.
 
+### Correção do caminho temporário no Windows
+
+A edição atual do instalador V3.2 extrai em memória o pacote embutido para a pasta do jogo. A rotina anterior gravava arquivos em `%TEMP%` e a limpeza do ZIP podia ocultar o erro original quando o Windows fornecia um caminho abreviado ou inacessível. Após baixar novamente o mesmo instalador, mantenha-o ao lado de `jogar.bat`. Em caso de nova falha, copie a linha **Erro do instalador** exibida no terminal.
+
 ## Abertura rápida V3.2
 
 Ao abrir o launcher, a atualização verifica os arquivos, compila o servidor local e importa o projeto Godot antes de habilitar **JOGAR**. O botão inicia o servidor local quando necessário e abre o cliente com os artefatos preparados. Cada versão baixada preserva o executável e os arquivos de importação para a próxima sessão. Alterar o executável do Godot, instalar uma nova versão ou reparar o cache exige nova preparação.
