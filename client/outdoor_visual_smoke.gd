@@ -73,12 +73,22 @@ func run()->void:
 	world.update_visual_cells(Vector2(-318,-25),true)
 	var water:MeshInstance3D=world.public_root.get_node("baixio_riacho")
 	ok=expect(water.mesh.surface_get_material(0) is ShaderMaterial and world.region_env.sky!=null,"sky and water materials missing") and ok
+	var sky_material:=world.sky_dome.material_override as StandardMaterial3D
+	ok=expect(world.sky_dome.visible and sky_material.albedo_texture!=null and sky_material.disable_fog,
+		"outdoors must have a textured sky outside the fog pass") and ok
+	for mode in [0,1,2]:
+		world.set_camera_mode(mode)
+		await process_frame
+		ok=expect(world.sky_dome.global_position.distance_to(world.camera.global_position)<.01,
+			"sky dome must follow camera mode %s"%mode) and ok
 	ok=expect(not world.palette.foliage_materials.is_empty() and world.palette.tuft_mesh!=null,"wind materials missing") and ok
 	var h:=world.ground_at(Vector2(-318,-25))
 	world.set_low_effects(true)
 	ok=expect(is_equal_approx(world.ground_at(Vector2(-318,-25)),h) and world.palette.low,"low preset changed ground") and ok
 	world.show_instance("visual_smoke")
-	ok=expect(world.ground_at(hillside)==0.0,"private housing must remain level") and ok
+	ok=expect(world.ground_at(hillside)==0.0 and not world.sky_dome.visible,"private housing settings must apply") and ok
+	world.show_instance("")
+	ok=expect(world.sky_dome.visible,"public sky must return after leaving a residence") and ok
 	world.queue_free()
 	await process_frame
 	if ok:print("CW_OUTDOOR_VISUAL_OK")

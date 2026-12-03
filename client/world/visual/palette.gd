@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Ground=preload("res://world/visual/ground.gdshader")
-const SkyShader=preload("res://world/visual/sky.gdshader")
+const DayPanorama=preload("res://world/visual/day_sky.png")
 const Water=preload("res://water.gdshader")
 const Leaves=preload("res://world/visual/leaves.gdshader")
 const Grass=preload("res://world/visual/grass.gdshader")
@@ -9,7 +9,6 @@ const Grass=preload("res://world/visual/grass.gdshader")
 var ground_materials:Dictionary={}
 var foliage_materials:Dictionary={}
 var water_materials:Dictionary={}
-var sky_material:ShaderMaterial
 var grass_material:ShaderMaterial
 var tuft_mesh:ArrayMesh
 var low:=false
@@ -17,10 +16,30 @@ var low:=false
 func sky() -> Sky:
 	var result:=Sky.new()
 	result.radiance_size=Sky.RADIANCE_SIZE_64
-	sky_material=ShaderMaterial.new()
-	sky_material.shader=SkyShader
-	result.sky_material=sky_material
+	var material:=PanoramaSkyMaterial.new()
+	material.panorama=DayPanorama
+	result.sky_material=material
 	return result
+
+func sky_dome()->MeshInstance3D:
+	# Keep the visible background independent of the renderer's sky/fog pass.
+	var sphere:=SphereMesh.new()
+	sphere.radius=520
+	sphere.height=1040
+	sphere.radial_segments=48
+	sphere.rings=24
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_texture=DayPanorama
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode=BaseMaterial3D.CULL_FRONT
+	mat.depth_draw_mode=BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.disable_fog=true
+	var dome:=MeshInstance3D.new()
+	dome.name="CeuPanoramico"
+	dome.mesh=sphere
+	dome.material_override=mat
+	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return dome
 
 func ground(distant:bool,road:bool,boards:bool=false)->ShaderMaterial:
 	var id:=Vector3i(int(distant),int(road),int(boards))
@@ -162,7 +181,6 @@ func limit_grass(group:MultiMeshInstance3D)->void:
 
 func set_low(value:bool)->void:
 	low=value
-	if sky_material!=null:sky_material.set_shader_parameter("detailed_clouds",not low)
 	if grass_material!=null:grass_material.set_shader_parameter("wind_strength",.35 if low else 1.0)
 	for id in ground_materials:
 		ground_materials[id].set_shader_parameter("detail",not low and id.x==0)

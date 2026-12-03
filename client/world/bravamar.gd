@@ -76,6 +76,7 @@ var resource_markers:Dictionary={}
 var resource_depleted:Dictionary={}
 var resource_states:Dictionary={}
 var labels_enabled:=true
+var sky_dome:MeshInstance3D
 var region_env:Environment
 var label_clock:=0.0
 var region_sun:DirectionalLight3D
@@ -183,8 +184,9 @@ func _ready()->void:
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
 	region_env=env
-	env.background_mode=Environment.BG_SKY
+	env.background_mode=Environment.BG_COLOR
 	env.sky=palette.sky()
+	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	env.background_color=Color("#abc7c7")
 	env.fog_light_color=env.background_color
 	env.fog_mode=Environment.FOG_MODE_DEPTH
@@ -379,6 +381,14 @@ func _ready()->void:
 	camera.near=.08
 	add_child(camera)
 	camera.make_current()
+	sky_dome=palette.sky_dome()
+	sky_dome.visible=instance_id==""
+	add_child(sky_dome)
+	var sky_follow:=RemoteTransform3D.new()
+	sky_follow.update_rotation=false
+	sky_follow.update_scale=false
+	camera.add_child(sky_follow)
+	sky_follow.remote_path=sky_follow.get_path_to(sky_dome)
 	set_camera_mode(camera_mode)
 	target_ring=MeshInstance3D.new()
 	var ring_mesh:=TorusMesh.new()
@@ -1252,7 +1262,7 @@ func show_instance(id:String)->void:
 		peer_nodes.clear()
 	instance_id=id
 	region_env.fog_enabled=id==""
-	region_env.background_mode=Environment.BG_SKY if id=="" else Environment.BG_COLOR
+	if is_instance_valid(sky_dome):sky_dome.visible=id==""
 	if id!="" and not is_instance_valid(residence_root):build_residence()
 	if is_instance_valid(public_root):
 		public_root.visible=id==""

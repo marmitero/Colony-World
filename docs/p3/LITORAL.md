@@ -47,3 +47,7 @@ Verifique a caminhada e o clique na areia junto ao mar. Alguns pontos de valida�
 Em uma execução comparativa no Baixio com Godot Compatibility, 960 × 540 e Mesa llvmpipe, a mediana passou de 40,0 para 40,4 ms e o p95 de 66,5 para 72,4 ms. A validação com GPU integrada no Windows fica pendente.
 
 Para reconstruir os contornos após alterar uma região, execute `python tools/p1/build_hydrology.py` e depois `python tools/p1/build_shoreline.py`. Os arquivos gerados passam pela auditoria de paridade entre cliente e servidor.
+
+### Céu no modo Compatibility
+
+O céu do mundo aberto usa uma textura panorâmica em uma cúpula que acompanha a câmera. A textura aparece também no perfil gráfico leve e a neblina continua aplicada ao terreno. Para regenerar o panorama, execute `python tools/p1/bake_day_sky.py` com NumPy e Pillow.
