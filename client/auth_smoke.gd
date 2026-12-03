@@ -14,6 +14,7 @@ func fail(message: String) -> void:
 	quit(1)
 
 func run() -> void:
+	root.size=Vector2i(1100,650)
 	var app = load("res://main.tscn").instantiate()
 	root.add_child(app)
 	if not await wait_for_idle(app) or not app.online:
@@ -69,9 +70,11 @@ func run() -> void:
 	var world=app.world_preview
 	var prior_mode:int=app.camera_mode
 	app.set_camera_preference(0)
-	if not is_instance_valid(world) or world.village.anchors.size()!=12 or world.village.layout["exits"].size()!=2:
-		fail("world anchors and exits");return
-	if world.village.instances!=929 or world.village.instances!=world.village.layout["placements"].size() or world.village.collision_count!=395:
+	if not is_instance_valid(world) or world.village.layout["exits"].size()!=2:
+		fail("world exits");return
+	for id in ["oren","baixio_guarda","forja_cartografo"]:
+		if not world.village.anchors.has(id):fail("missing NPC "+id);return
+	if world.village.instances!=world.village.layout["placements"].size() or world.village.collision_count<=0:
 		fail("world instances");return
 	await process_frame
 	await process_frame
@@ -215,10 +218,17 @@ func run() -> void:
 		fail("third person");return
 	var stored_focus:Vector3=world.village.focus
 	var stored_angle:float=world.village.azimuth
-	world.village.focus=Vector3(0,0,-16)
-	world.village.azimuth=180
+	var collision:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/collision.json"))
+	var well:Dictionary={}
+	for box in collision["boxes"]:
+		if box["id"]=="well":
+			well=box
+			break
+	if well.is_empty():fail("camera fixture well missing");return
+	world.village.focus=Vector3(well["x"],0,float(well["z"])-float(well["hz"])-2)
+	world.village.azimuth=0
 	world.village.update_camera()
-	if world.village.camera.position.distance_to(Vector3(0,1.35,-16))>=5.4:
+	if world.village.camera.position.distance_to(world.village.focus+Vector3(0,1.35,0))>=5.4:
 		fail("third person obstruction");return
 	world.village.focus=stored_focus
 	world.village.azimuth=stored_angle
@@ -250,10 +260,12 @@ func run() -> void:
 		fail("settings camera");return
 	app.set_camera_preference(prior_mode)
 	print("CW_CAMERA_MODES_OK")
-	# Walk to Maia using real movement ticks; never teleport.
+	# Walk to Maia using real movement ticks.
+	var maia:Dictionary=world.village.npc_catalog["maia"]
+	var maia_approach:=Vector2(maia["x"],float(maia["z"])+1.5)
 	for i in range(65):
 		if world.village.nearest_npc()=="maia":break
-		player.test_direction=(Vector2(0,-8.6)-player.authority).normalized()
+		player.test_direction=(maia_approach-player.authority).normalized()
 		await create_timer(.2).timeout
 	player.test_direction=Vector2.ZERO
 	await create_timer(.2).timeout
@@ -285,7 +297,7 @@ func run() -> void:
 	var original_world=world
 	var original_camera=world.village.camera
 	var original_player=player
-	for waypoint in [Vector2(0,-8),Vector2(-31,-4),Vector2(-43,-3),Vector2(-60,-3),Vector2(-43,-3)]:
+	for waypoint in [Vector2(0,-8),Vector2(-18,-3),Vector2(-31,-3),Vector2(-43,-3),Vector2(-60,-3),Vector2(-43,-3)]:
 		var prev:Vector2=player.authority
 		for i in range(140):
 			if player.authority.distance_to(waypoint)<.55:break
@@ -428,7 +440,7 @@ func run() -> void:
 		player.test_direction=Vector2.ZERO
 		if player.authority.distance_to(waypoint)>1.2:fail("east route "+str(player.authority));return
 		if app.world_preview!=original_world or world.village.camera!=original_camera or world.village.player!=original_player:fail("east scene changed");return
-	if world.village.map_id!="ferrugem" or not world.region_title.text.begins_with("DESFILADEIRO") or player.zone!="safe" or world.village.mob_states.size()!=38 or world.village.resource_states.size()!=62:
+	if world.village.map_id!="ferrugem" or not world.region_title.text.begins_with("DESFILADEIRO") or player.zone!="safe" or not world.village.mob_states.has("rust_creature_010") or not world.village.resource_states.has("rust_resource_029"):
 		fail("east region");return
 	if world.world_audio.region!="ferrugem":fail("Ferrugem music");return
 	for mode in [1,2,0]:

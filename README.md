@@ -211,3 +211,7 @@ Baixe o [instalador V3.2](tools/launcher/Instalar-Launcher-V3.bat) e execute na 
 ## P1.12 — Ofícios da Estrada
 
 Após a Estrada da Ferraria, Bruna apresenta as especializações de Preparo e orienta a produção de pão de viagem. A oficina de Forjaponte usa fibra e argila do Prado, e a botica de Nilo em Bravamar transforma esses insumos em provisões T1/T2. [Entrega e roteiro de teste](docs/p1/P1.12.md).
+
+## P1.13 — Auditoria e demonstração
+
+[Simulação econômica, inventário de assets, regressão e roteiro de desempenho](docs/p1/P1.13.md). A medição no Windows alvo fica para a validação da demonstração pelo launcher.

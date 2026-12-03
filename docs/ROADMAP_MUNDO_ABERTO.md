@@ -38,7 +38,7 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 |---|---|
 | **P1.11** | Rota segura Prado → B03 → B04 → Forjaponte, com cidade, NPCs, missão, comércio e estações. |
 | **[P1.12](p1/P1.12.md)** | Tutorial econômico entre Bravamar e Forjaponte, especializações e receitas T1/T2 que consumam fibra, argila e trigo de forma recorrente. Tarifas, pesos e taxas só entram após teste econômico. |
-| **P1.13** | Auditoria da P1, simulação econômica, regressão, demonstração e perfil de desempenho no PC alvo. |
+| **[P1.13](p1/P1.13.md)** | Auditoria da P1, simulação econômica, regressão e roteiro de demonstração entregues. Perfil no PC alvo pendente. |
 | **P2.0** | Carregamento contínuo em células, persistência e validação de fronteiras. Preparar servidor e armazenamento de produção antes de testes públicos. |
 | **P2.1** | Leste seguro inicial. Recanto do Cobre B09, reposicionamento do Desfiladeiro Ferrugem B10 e mapa de migração. |
 | **P2.2** | Noroeste expandido. Encosta das Brasas B05, zona vermelha piloto R01 e, após seu aceite, R02–R03. |
