@@ -54,8 +54,55 @@ func run()->void:
 		ok=ok and player.route_clear(from,step)
 		from=step
 	ok=ok and from.distance_to(to)<.01
+	ok=await check_long_routes(player) and ok
 	host.queue_free()
 	await process_frame
 	if ok:print("CW_P23_SUDOESTE_OK")
 	else:push_error("CW_P23_SUDOESTE_FAILED")
 	quit(0 if ok else 1)
+
+
+func check_long_routes(player:Node)->bool:
+	var corridors:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/route_corridors.json"))
+	for corridor in corridors.values():
+		for i in range(1,corridor.size()):
+			var a:=Vector2(corridor[i-1][0],corridor[i-1][1])
+			var b:=Vector2(corridor[i][0],corridor[i][1])
+			if not player.route_clear(a,b) or not player.route_clear(b,a):
+				push_error("Invalid corridor link %s -> %s" % [a,b])
+				return false
+	var start:=Vector2(220,-3)
+	var coast:=Vector2(-842,938)
+	player.position=Vector3(start.x,0,start.y)
+	var begin:=Time.get_ticks_usec()
+	player.walk_to(coast)
+	var first_click_ms:=(Time.get_ticks_usec()-begin)/1000.0
+	if player.route_pending or player.target!=coast or not player.auto_run:
+		push_error("Long click should install a runnable path immediately")
+		return false
+	await physics_frame
+	player.last_send_at=Time.get_ticks_msec()
+	player._physics_process(1.0/60.0)
+	if player.position==Vector3(start.x,0,start.y) or not player.running:
+		push_error("Long click did not start movement on the next physics step")
+		return false
+	player.cancel_destination()
+	var routes:=[ [coast,start], [Vector2(99,-3),Vector2(-620,1035)], [Vector2(-1199,-40),Vector2(475,-3)],
+		[Vector2(-620,1035),Vector2(-300,-430)] ]
+	for pair in routes:
+		player.position=Vector3(pair[0].x,0,pair[0].y)
+		begin=Time.get_ticks_usec()
+		player.walk_to(pair[1])
+		if player.route_pending or player.target!=pair[1] or player.walk_path.is_empty():
+			push_error("Long route did not find connected corridors: %s" % [pair])
+			return false
+		var elapsed:=(Time.get_ticks_usec()-begin)/1000.0
+		var cursor:Vector2=pair[0]
+		for point in player.walk_path:
+			if not player.route_clear(cursor,point):return false
+			cursor=point
+		if cursor!=pair[1]:return false
+		print("CW_CLICK_ROUTE_MS ",pair," preparation=",elapsed)
+		player.cancel_destination()
+	print("CW_CLICK_ROUTE_FIRST_MS ",first_click_ms)
+	return true

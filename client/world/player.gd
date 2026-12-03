@@ -25,6 +25,9 @@ var reconciliations:=0
 var hard_corrections:=0
 var compact_replies:=0
 const ClickRoute=preload("res://world/click_route.gd")
+const ClickRouteCorridors=preload("res://world/click_route_corridors.gd")
+const COLLISION_CELL_METERS:=8.0
+var route_corridors:=ClickRouteCorridors.new()
 const AUTO_RUN_DISTANCE:=18.0
 var target:Variant=null
 var walk_path:=PackedVector2Array()
@@ -88,6 +91,8 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	for district in regions.get("districts",[]):
 		var id:String=district["id"]
 		districts_geo[id]=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+id+"_collision.json"))
+	for geometry:Dictionary in [geo,forest_geo,prado_geo,rust_geo]+districts_geo.values():
+		index_collision_boxes(geometry)
 	collision_layer=2
 	collision_mask=1
 	motion_mode=CharacterBody3D.MOTION_MODE_FLOATING
@@ -136,6 +141,7 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	last_send_at=Time.get_ticks_msec()
 	add_child(http)
 	http.request_completed.connect(on_response)
+	if world.instance_id=="":route_corridors.prepare(self)
 
 func walkable(p:Vector2)->bool:
 	if world.instance_id!="":return world.residence_walkable(p)
@@ -156,27 +162,47 @@ func walkable(p:Vector2)->bool:
 		return local_walkable(p-Vector2(o[0],o[1]),rust_geo)
 	return local_walkable(p,geo)
 
+func collision_cell(point:Vector2)->Vector2i:
+	return Vector2i((point/COLLISION_CELL_METERS).floor())
+
+func index_collision_boxes(geometry:Dictionary)->void:
+	var cells:Dictionary={}
+	var radius:=float(geometry["radius"])
+	for box in geometry["boxes"]:
+		var center:=Vector2(box["x"],box["z"])
+		var size:=Vector2(box["hx"],box["hz"])
+		var angle:=deg_to_rad(float(box["rot"]))
+		var direction:=Vector2(cos(angle),sin(angle))
+		var basis:=direction.abs()
+		var extent:=Vector2(basis.dot(size),Vector2(basis.y,basis.x).dot(size))+Vector2.ONE*radius
+		var first:=collision_cell(center-extent)
+		var last:=collision_cell(center+extent)
+		for x in range(first.x,last.x+1):
+			for z in range(first.y,last.y+1):
+				var cell:=Vector2i(x,z)
+				if not cells.has(cell):cells[cell]=[]
+				cells[cell].append([center,size,direction])
+	geometry["box_cells"]=cells
+
 func local_walkable(p:Vector2,g:Dictionary)->bool:
 	var r:=float(g["radius"])
 	var b:Array=g["bounds"]
 	if p.x<float(b[0]) or p.x>float(b[1]) or p.y<float(b[2]):return false
-	var shore:=26.5+1.8*sin(p.x*.12)+.9*sin(p.x*.26+1.2)
-	if g.has("max_z") and p.y>float(g["max_z"]):return false
-	if not g.has("max_z") and p.y>shore-r:
-		var on_pier:=false
-		for pier in g["piers"]:
-			if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:on_pier=true
-		if not on_pier:return false
-	for box in g["boxes"]:
-		var dx:=p.x-float(box["x"])
-		var dz:=p.y-float(box["z"])
-		if absf(dx)>float(box["hx"])+float(box["hz"])+r or absf(dz)>float(box["hx"])+float(box["hz"])+r:continue
-		var a:=deg_to_rad(float(box["rot"]))
-		var lx:=dx*cos(a)-dz*sin(a)
-		var lz:=dx*sin(a)+dz*cos(a)
-		var ox:=maxf(0,absf(lx)-float(box["hx"]))
-		var oz:=maxf(0,absf(lz)-float(box["hz"]))
-		if ox*ox+oz*oz<r*r:return false
+	if g.has("max_z"):
+		if p.y>float(g["max_z"]):return false
+	else:
+		var shore:=26.5+1.8*sin(p.x*.12)+.9*sin(p.x*.26+1.2)
+		if p.y>shore-r:
+			var on_pier:=false
+			for pier in g["piers"]:
+				if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:on_pier=true
+			if not on_pier:return false
+	for box in g["box_cells"].get(collision_cell(p),[]):
+		var offset:Vector2=p-box[0]
+		var direction:Vector2=box[2]
+		var local:=Vector2(offset.dot(Vector2(direction.x,-direction.y)),offset.dot(Vector2(direction.y,direction.x)))
+		var size:Vector2=box[1]
+		if (local.abs()-size).max(Vector2.ZERO).length_squared()<r*r:return false
 	return true
 func _physics_process(delta:float)->void:
 	if not is_instance_valid(visual):return
@@ -573,7 +599,7 @@ func walk_to(destination:Vector2,retry:bool=false)->void:
 	var request:=route_request
 	route_pending=true
 	var start:=Vector2(position.x,position.z)
-	var path:=await ClickRoute.find(self,start,destination,request)
+	var path:=await ClickRoute.find(self,start,destination,request,not retry)
 	if not is_inside_tree() or request!=route_request:return
 	route_pending=false
 	if path.is_empty():

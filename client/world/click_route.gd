@@ -1,9 +1,17 @@
 extends RefCounted
 ## Discover a route against the same X/Z collision query used for movement.
-## The grid is temporary. Long requests yield while sampling distant ground.
+## Reuse public corridors for long routes. A temporary grid handles local detours.
 
-static func find(player:Node,start:Vector2,goal:Vector2,request:int)->PackedVector2Array:
-	if player.route_clear(start,goal):return PackedVector2Array([goal])
+const CORRIDOR_DISTANCE:=140.0
+
+static func find(player:Node,start:Vector2,goal:Vector2,request:int,use_corridors:bool=true)->PackedVector2Array:
+	var use_network:bool=use_corridors and start.distance_to(goal)>=CORRIDOR_DISTANCE and player.world.instance_id==""
+	var crosses_regions:bool=use_network and player.world.region_at(start.x,start.y)!=player.world.region_at(goal.x,goal.y)
+	if not crosses_regions and player.route_clear(start,goal):return PackedVector2Array([goal])
+	if use_network:
+		var route:PackedVector2Array=player.route_corridors.find(player,start,goal)
+		if not route.is_empty():return route
+	if crosses_regions and player.route_clear(start,goal):return PackedVector2Array([goal])
 	for padding in [12.0,48.0,160.0,510.0]:
 		var path:=await sample(player,start,goal,padding,request)
 		if not is_instance_valid(player) or player.route_request!=request:return PackedVector2Array()
