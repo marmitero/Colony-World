@@ -9,6 +9,8 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	VoyageStage       int      `json:"voyage_stage,omitempty"`
+	IslandDiscovered  bool     `json:"island_discovered,omitempty"`
 	VigiliaDiscovered bool     `json:"vigilia_discovered,omitempty"`
 	CedarSurvey       int      `json:"cedar_survey,omitempty"`
 	PortoDiscovered   bool     `json:"porto_discovered,omitempty"`
@@ -24,6 +26,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked  bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	VoyageObjective  string           `json:"voyage_objective,omitempty"`
 	CedarObjective   string           `json:"cedar_objective,omitempty"`
 	CoastObjective   string           `json:"coast_objective,omitempty"`
 	AshObjective     string           `json:"ash_objective,omitempty"`
@@ -152,6 +155,16 @@ func view(p TutorialProgress) QuestView {
 	case cedarSurveyDone:
 		q.CedarObjective = "Rui arquivou o relato da pesquisadora."
 	}
+	switch p.VoyageStage {
+	case 1:
+		q.VoyageObjective = "Carta de Alto-Mar · leve a carta a Délia, na Costa das Marés."
+	case 2:
+		q.VoyageObjective = "Carta de Alto-Mar · entregue a carta conferida a Mélia."
+	case 3:
+		if !p.IslandDiscovered {
+			q.VoyageObjective = "Carta de Alto-Mar · aparelhe a embarcação, siga a rota do mapa e apresente-se a Maitê."
+		}
+	}
 	return q
 }
 func (s *Service) Tutorial(token string) (QuestView, error) {
@@ -202,6 +215,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "encosta_inspetora" || npc == "encosta_vigia" {
 		if err := interactAshRoute(&p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "porto_estaleira" || npc == "costa_guia" || npc == "farol_mestre" {
+		if err := interactVoyage(c, &p, &d, npc, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if npc == "varzea_barqueiro" || npc == "porto_intendente" || npc == "porto_cozinheiro" {

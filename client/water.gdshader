@@ -32,8 +32,8 @@ void vertex() {
 
 void fragment() {
 	vec2 p = water_world.xz;
-	float depth = profile==0 ? 1.3 : max(0.0,UV2.y);
-	float bank = profile==0 ? 5.0 : max(0.0,UV2.x);
+	float depth = profile==4 ? 7.0 : profile==0 ? 1.3 : max(0.0,UV2.y);
+	float bank = profile==4 ? 40.0 : profile==0 ? 5.0 : max(0.0,UV2.x);
 	vec2 detail_uv = profile==1 ? vec2(UV.x-TIME*flow_rate,UV.y) : p;
 	float a;
 	float b;

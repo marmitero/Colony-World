@@ -47,7 +47,7 @@ func (c *Combat) Checkpoint(g *Gather) []byte {
 	c.movement.mu.Unlock()
 	d.Boat.Seats = [3]string{}
 	if d.Boat.Owner != "" {
-		d.Boat.X, d.Boat.Z, d.Boat.Heading, d.Boat.Moored = boatBerthX, boatBerthZ, 0, true
+		d.Boat.dockedAt(berthByID(d.Boat.Dock))
 	}
 	for id, e := range c.players {
 		d.Players[id] = savedPlayer{c.movement.DurablePosition(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill}
@@ -80,7 +80,8 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 		if d.Boat.Condition < 0 || d.Boat.Condition > 100 {
 			return errors.New("invalid boat condition")
 		}
-		d.Boat.X, d.Boat.Z, d.Boat.Heading, d.Boat.Moored, d.Boat.Seats = boatBerthX, boatBerthZ, 0, true, [3]string{}
+		d.Boat.dockedAt(berthByID(d.Boat.Dock))
+		d.Boat.Seats = [3]string{}
 	}
 	c.movement.boat = d.Boat
 	c.movement.boatActivity = c.movement.now()

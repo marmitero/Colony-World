@@ -19,17 +19,23 @@ const (
 var ErrNaval = errors.New("manobra indisponível no cais ou para esta tripulação")
 
 type CoastalBoat struct {
-	Owner     string    `json:"owner"`
-	X         float64   `json:"x"`
-	Z         float64   `json:"z"`
-	Heading   float64   `json:"heading"`
-	Moored    bool      `json:"moored"`
-	Open      bool      `json:"open"`
-	Condition float64   `json:"condition"`
-	Seats     [3]string `json:"seats"`
+	Dock       string    `json:"dock,omitempty"`
+	Expedition bool      `json:"expedition,omitempty"`
+	Owner      string    `json:"owner"`
+	X          float64   `json:"x"`
+	Z          float64   `json:"z"`
+	Heading    float64   `json:"heading"`
+	Moored     bool      `json:"moored"`
+	Open       bool      `json:"open"`
+	Condition  float64   `json:"condition"`
+	Seats      [3]string `json:"seats"`
 }
 
 type NavalView struct {
+	Quay      string           `json:"quay,omitempty"`
+	NearQuay  bool             `json:"near_quay"`
+	CanMoor   bool             `json:"can_moor"`
+	Licensed  bool             `json:"licensed"`
 	Boat      *CoastalBoat     `json:"boat,omitempty"`
 	Available bool             `json:"available"`
 	Cargo     []auth.ItemStack `json:"cargo"`
@@ -38,11 +44,14 @@ type NavalView struct {
 func (s *Service) NavalView(ch auth.Character, p Position) *NavalView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if p.Instance != "" || distance(p.X, p.Z, boatBerthX, boatPierZ) > 165 {
+	if p.Instance != "" || (p.Boat == "" && p.Map != "farol_vigilia" && distance(p.X, p.Z, boatBerthX, boatPierZ) > 165 &&
+		(s.boat.Owner == "" || distance(p.X, p.Z, s.boat.X, s.boat.Z) > InterestRadius)) {
 		return nil
 	}
-	v := &NavalView{Cargo: ch.BoatCargo, Available: s.canCommission()}
-	if s.boat.Owner != "" {
+	quay, near := nearestQuay(p)
+	_, moor := nearestBerth(s.boat.X, s.boat.Z, s.boat.Expedition)
+	v := &NavalView{Cargo: ch.BoatCargo, Available: s.canCommission(), NearQuay: near && p.Boat == "", Quay: quay.ID, CanMoor: moor, Licensed: ch.VoyageLicensed()}
+	if s.boat.Owner != "" && (p.Boat != "" || distance(p.X, p.Z, s.boat.X, s.boat.Z) <= 185) {
 		b := s.boat
 		v.Boat = &b
 	}
@@ -67,13 +76,13 @@ func (s *Service) RefreshBoat(id string) {
 			continue
 		}
 		if seat == 0 && !b.Moored {
-			s.moorBoat()
+			s.moorBoat(berthByID(b.Dock))
 		}
 		s.landSailor(sailor)
 	}
 }
 
-func (s *Service) BoatAction(id, op string) error {
+func (s *Service) BoatAction(id, op string, license ...bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.states[id]
@@ -81,17 +90,27 @@ func (s *Service) BoatAction(id, op string) error {
 		return ErrNaval
 	}
 	b := &s.boat
-	atPier := v.Boat == "" && distance(v.X, v.Z, boatBerthX, boatPierZ) <= boatBoardReach
+	quay, near := nearestQuay(v.Position)
+	atPier := v.Boat == "" && near
+	sameDock := atPier && quay.ID == berthByID(b.Dock).ID
+	qualified := len(license) > 0 && license[0]
 	owner := b.Owner == id
 	switch op {
 	case "commission":
-		if !atPier || !s.canCommission() {
+		if !atPier || (quay.ID != "junco" && !qualified) || !s.canCommission() {
 			return ErrNaval
 		}
 		*b = CoastalBoat{Owner: id, X: boatBerthX, Z: boatBerthZ, Moored: true, Condition: 100}
+		b.dockedAt(quay)
+		b.Expedition = quay.ID != "junco"
 		s.boatActivity = s.now()
+	case "outfit":
+		if !owner || !sameDock || quay.ID != "junco" || !b.Moored || b.Seats != [3]string{} || b.Expedition || !qualified {
+			return ErrNaval
+		}
+		b.Expedition = true
 	case "board":
-		if !atPier || !b.Moored || (!owner && (!b.Open || b.Owner == "")) {
+		if !sameDock || !b.Moored || (b.Expedition && !qualified) || (!owner && (!b.Open || b.Owner == "")) {
 			return ErrNaval
 		}
 		seat := 0
@@ -104,7 +123,7 @@ func (s *Service) BoatAction(id, op string) error {
 		}
 		b.Seats[seat] = id
 		v.Boat, v.Seat = b.Owner, seat
-		v.X, v.Z, v.Map, v.Zone = b.X, b.Z, "porto_junco", "safe"
+		v.X, v.Z, v.Map, v.Zone = b.X, b.Z, quay.Region, "safe"
 		v.last, v.credit = s.now(), 0
 		s.states[id] = v
 	case "disembark":
@@ -117,28 +136,29 @@ func (s *Service) BoatAction(id, op string) error {
 			return ErrNaval
 		}
 		b.Moored = false
-		b.Heading = 0
+		b.Heading = berthByID(b.Dock).Heading
 	case "moor":
-		if !owner || b.Moored || b.Seats[0] != id || distance(b.X, b.Z, boatBerthX, boatBerthZ) > 6 {
+		dock, close := nearestBerth(b.X, b.Z, b.Expedition)
+		if !owner || b.Moored || b.Seats[0] != id || !close {
 			return ErrNaval
 		}
-		s.moorBoat()
+		s.moorBoat(dock)
 	case "permissions":
-		if !owner || !atPier || !b.Moored {
+		if !owner || !sameDock || !b.Moored {
 			return ErrNaval
 		}
 		b.Open = !b.Open
 	case "repair":
-		if !owner || !atPier || !b.Moored || b.Condition >= 100 {
+		if !owner || !sameDock || !b.Moored || b.Condition >= 100 {
 			return ErrNaval
 		}
 		b.Condition = 100
 	case "cargo":
-		if !owner || !atPier || !b.Moored {
+		if !owner || !sameDock || !b.Moored {
 			return ErrNaval
 		}
 	case "stow":
-		if !owner || !atPier || !b.Moored || b.Seats != [3]string{} {
+		if !owner || !sameDock || !b.Moored || b.Seats != [3]string{} {
 			return ErrNaval
 		}
 		*b = CoastalBoat{}
@@ -146,7 +166,7 @@ func (s *Service) BoatAction(id, op string) error {
 		if !owner || v.Boat != id || b.Moored {
 			return ErrNaval
 		}
-		s.moorBoat()
+		s.moorBoat(berthByID(b.Dock))
 	default:
 		return ErrNaval
 	}
@@ -161,7 +181,7 @@ func (s *Service) landSailor(id string) {
 	if s.boat.Seats[v.Seat] == id {
 		s.boat.Seats[v.Seat] = ""
 	}
-	v.Position = Position{X: boatBerthX, Z: boatPierZ, Map: "porto_junco", Zone: "safe", CharacterID: id}
+	v.Position = boatLanding(id, berthByID(s.boat.Dock))
 	v.last, v.credit = s.now(), 0
 	s.states[id] = v
 }
@@ -173,20 +193,20 @@ func (s *Service) LeaveBoat(id string) {
 		return
 	}
 	if s.boat.Owner == id && !s.boat.Moored {
-		s.moorBoat()
+		s.moorBoat(berthByID(s.boat.Dock))
 	}
 	s.landSailor(id)
 }
 
-func (s *Service) moorBoat() {
+func (s *Service) moorBoat(target berth) {
 	b := &s.boat
-	b.X, b.Z, b.Heading, b.Moored = boatBerthX, boatBerthZ, 0, true
+	b.dockedAt(target)
 	for _, id := range b.Seats {
 		if id == "" {
 			continue
 		}
 		v := s.states[id]
-		v.X, v.Z = b.X, b.Z
+		v.X, v.Z, v.Map = b.X, b.Z, target.Region
 		v.credit = 0
 		s.states[id] = v
 	}
@@ -220,22 +240,41 @@ func (s *Service) sail(v *entry, dx, dz, dt float64) {
 	}
 	n := math.Max(1, math.Hypot(dx, dz))
 	speed := BoatSpeed
+	if b.Expedition {
+		speed = 19.5
+		for _, dock := range voyage.Piers {
+			if distance(b.X, b.Z, dock.Berth[0], dock.Berth[1]) < 34 {
+				speed = BoatSpeed
+				break
+			}
+		}
+	}
 	if b.Condition < 15 {
 		speed *= .55
 	}
 	x, z := b.X+dx*dt*speed/n, b.Z+dz*dt*speed/n
-	if !s.boatWater(x, z) {
+	if (b.Expedition && !s.voyageWater(x, z)) || (!b.Expedition && !s.boatWater(x, z)) {
 		return
 	}
-	b.Condition = math.Max(0, b.Condition-distance(b.X, b.Z, x, z)*.022)
+	b.Condition = math.Max(0, b.Condition-distance(b.X, b.Z, x, z)*mapWear(b.Expedition))
 	b.X, b.Z, b.Heading = x, z, math.Atan2(dx, dz)
 	v.X, v.Z = x, z
+	if b.Expedition {
+		v.Map = "alto_mar"
+	}
 	for _, id := range b.Seats[1:] {
 		if id == "" {
 			continue
 		}
 		crew := s.states[id]
-		crew.X, crew.Z = x, z
+		crew.X, crew.Z, crew.Map = x, z, v.Map
 		s.states[id] = crew
 	}
+}
+
+func mapWear(expedition bool) float64 {
+	if expedition {
+		return .008
+	}
+	return .022
 }

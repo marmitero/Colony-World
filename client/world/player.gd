@@ -189,6 +189,10 @@ func index_collision_boxes(geometry:Dictionary)->void:
 				if not cells.has(cell):cells[cell]=[]
 				cells[cell].append([center,size,direction])
 	geometry["box_cells"]=cells
+	if geometry.has("boundary"):
+		var outline:=PackedVector2Array()
+		for point in geometry["boundary"]:outline.append(Vector2(point[0],point[1]))
+		geometry["footprint"]=outline
 
 func local_walkable(p:Vector2,g:Dictionary)->bool:
 	var r:=float(g["radius"])
@@ -203,6 +207,20 @@ func local_walkable(p:Vector2,g:Dictionary)->bool:
 			for pier in g["piers"]:
 				if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:on_pier=true
 			if not on_pier:return false
+	if g.has("boundary"):
+		var outline:PackedVector2Array=g["footprint"]
+		var inside:=Geometry2D.is_point_in_polygon(p,outline)
+		if inside:
+			for i in range(outline.size()):
+				if p.distance_to(Geometry2D.get_closest_point_to_segment(p,outline[i],outline[(i+1)%outline.size()]))<r:
+					inside=false
+					break
+		if not inside:
+			for pier in g["piers"]:
+				if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:
+					inside=true
+					break
+		if not inside:return false
 	for water in g.get("waters",[]):
 		if Hydrology.blocks(water,p,r):return false
 	for box in g["box_cells"].get(collision_cell(p),[]):

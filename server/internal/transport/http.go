@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P3.1"
+const Phase = "P3.2"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -636,7 +636,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 				}
 				return
 			}
-		} else if movement.BoatAction(c.ID, input.Op) != nil || input.Op == "cargo" {
+		} else if movement.BoatAction(c.ID, input.Op, c.VoyageLicensed()) != nil || input.Op == "cargo" {
 			fail()
 			return
 		}

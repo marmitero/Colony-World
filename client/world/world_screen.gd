@@ -519,6 +519,7 @@ func update_status()->void:
 		if village.instance_id!=village.selected.get("id"):close_construction()
 		else:refresh_construction(false)
 	region_title.text="RESIDÊNCIA · TERRENO PRIVADO" if village.map_id=="residence" else "DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "PRADO DAS CERCAS · 5–9" if village.map_id=="prado" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
+	if village.map_id=="alto_mar":region_title.text="ALTO-MAR · ROTA DO FAROL"
 	if previous_region!=village.map_id:
 		previous_region=village.map_id
 		if is_instance_valid(world_audio):world_audio.set_region("bosque" if previous_region=="residence" else previous_region)
@@ -527,7 +528,7 @@ func update_status()->void:
 		if village.map_id==district["id"]:
 			region_title.text=String(district["title"]).to_upper()
 			break
-	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id not in ["bravamar","forjaponte","porto_junco","vigilia_alta"] else "Zona segura"
+	zone_label.text="Área privada · segura" if village.map_id=="residence" else "Não PvP" if village.map_id not in ["bravamar","forjaponte","porto_junco","vigilia_alta","farol_vigilia"] else "Zona segura"
 	if village.player.zone=="arena":
 		zone_label.text="Arena PvP"
 	elif village.player.zone=="pvp":
@@ -855,8 +856,8 @@ func build_naval(style:StyleBoxFlat)->void:
 
 func open_naval()->void:
 	if village.player.dead:return
-	if village.player.boat_id=="" and village.player.authority.distance_to(Vector2(-375,1017.8))>2.6:
-		notify_hud("Vá até a ponta do cais de Porto Junco para navegar.")
+	if village.player.boat_id=="" and not village.naval.get("near_quay",false):
+		notify_hud("Aproxime-se da ponta de um cais para navegar.")
 		return
 	village.release_mouse()
 	village.player.cancel_destination()
@@ -890,15 +891,18 @@ func update_naval()->void:
 	var cargo:Array=village.naval.get("cargo",[]) if village.naval.get("cargo") is Array else []
 	var bag:Array=village.inventory.get("items",[])
 	var condition:=floori(float(boat.get("condition",100)))
-	var near_berth:bool=village.player.authority.distance_to(Vector2(-375,1023))<=6.0
-	var signature:=str(boat.get("owner",""),boat.get("moored",true),boat.get("open",false),boat.get("seats",[]),boat_id,condition,near_berth,village.naval.get("available",false),cargo,bag)
+	var near_berth:bool=village.naval.get("can_moor",false)
+	var licensed:bool=village.naval.get("licensed",false)
+	var at_island:bool=village.naval.get("quay","")=="vigilia"
+	var expedition:bool=boat.get("expedition",false)
+	var signature:=str(boat.get("owner",""),boat.get("moored",true),boat.get("open",false),boat.get("seats",[]),boat_id,condition,near_berth,licensed,at_island,expedition,village.naval.get("available",false),cargo,bag)
 	if signature==naval_signature:return
 	naval_signature=signature
 	for child in naval_content.get_children():
 		naval_content.remove_child(child)
 		child.queue_free()
 	var title:=Label.new()
-	title.text="PORTO JUNCO  ·  NAVEGAÇÃO"
+	title.text="CARTA DE ALTO-MAR" if expedition else "ESTALEIRO  ·  NAVEGAÇÃO"
 	title.add_theme_color_override("font_color",Color("#ead7a3"))
 	naval_content.add_child(title)
 	var status:=Label.new()
@@ -909,7 +913,7 @@ func update_naval()->void:
 	var moored:bool=boat.get("moored",false)
 	if boat.is_empty():
 		status.text="Bote do estaleiro disponível para uma saída costeira."
-		naval_button("Reservar bote","commission")
+		naval_button("Reservar embarcação","commission",village.naval.get("available",false) and (not at_island or licensed))
 	else:
 		var occupied:=0
 		for sailor in boat.get("seats",[]):
@@ -929,9 +933,10 @@ WASD para navegar. Aproxime-se da ponta do cais para atracar."
 O piloto conduz a embarcação."
 		elif moored:
 			var seats:Array=boat.get("seats",["","",""])
-			naval_button("Embarcar","board",owner or (boat.get("open",false) and (seats[1]=="" or seats[2]=="")))
+			naval_button("Embarcar","board",(not expedition or licensed) and (owner or (boat.get("open",false) and (seats[1]=="" or seats[2]==""))))
 			if not owner and village.naval.get("available",false):naval_button("Reservar bote liberado","commission")
 			if owner:
+				if not expedition and not at_island:naval_button("Aparelhar para alto-mar","outfit",licensed and occupied==0)
 				naval_button("Fechar embarque a visitantes" if boat.get("open",false) else "Permitir até dois passageiros","permissions")
 				if condition<100:naval_button("Fazer manutenção do casco","repair")
 				var total:=0
@@ -1104,6 +1109,8 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 	var coast_objective:=String(quest.get("coast_objective",""))
 	if not coast_objective.is_empty():
 		journal_text.text+="\n\nProvisões do Junco\n"+coast_objective
+	var voyage_objective:=String(quest.get("voyage_objective",""))
+	if not voyage_objective.is_empty():journal_text.text+="\n\n"+voyage_objective
 	var cedar_objective:=String(quest.get("cedar_objective",""))
 	if not cedar_objective.is_empty():
 		journal_text.text+="\n\nMarcos da Vigília\n"+cedar_objective

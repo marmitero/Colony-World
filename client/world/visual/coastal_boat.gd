@@ -11,6 +11,8 @@ var heading:=0.0
 var moored:=true
 var strength:=0.0
 var low_fx:=false
+var expedition:=false
+var dock:=""
 
 func setup(low:bool)->void:
 	low_fx=low
@@ -36,6 +38,8 @@ func apply(data:Dictionary)->void:
 		rotation.y=float(data["heading"])
 	captain=data["owner"]
 	target=point
+	expedition=bool(data.get("expedition",false))
+	dock=String(data.get("dock",""))
 	heading=float(data["heading"])
 	moored=data["moored"]
 
@@ -49,7 +53,12 @@ func _process(delta:float)->void:
 	rotation.y=lerp_angle(rotation.y,heading,1.0-exp(-10.0*delta))
 	var elapsed:=Time.get_ticks_msec()*.001
 	var phase:=position.x*.18+position.z*.61+elapsed*1.31
-	position.y=-.39+sin(phase)*(.028 if moored else .09)
+	var offshore:=target.y>1125.0 or target.x>1740.0
+	var level:=-.72 if expedition and offshore else -.39
+	if expedition and target.x>1850 and target.y<-315:
+		level=lerpf(level,-.48,1.0-smoothstep(12.0,48.0,target.distance_to(Vector2(1970,-382.8))))
+	if dock=="vigilia" and moored:level=-.48
+	position.y=level+sin(phase)*(.028 if moored else .09)
 	hull.rotation.x=sin(phase+.6)*(.016 if moored else .04)
 	hull.rotation.z=sin(elapsed*.86+position.x*.1)*(.018 if moored else .042)
 	var speed:=Vector2(position.x-previous.x,position.z-previous.z).length()/maxf(delta,.001)

@@ -10,7 +10,7 @@
 | Azul | Zona de caça e coleta sem PvP. Criaturas hostis continuam possíveis. |
 | Vermelho | Zona de caça e coleta com PvP ativo. A borda precisa ser reconhecível no terreno e no HUD. |
 
-O Porto de Bravamar é um distrito da cidade central. A segunda caixa verde escrita **Bravamar**, no sudeste, é **C4 — Vigília Alta**, nome usado na P2.4. A caixa verde do sudoeste é **C3 — Porto Junco**, nome usado na P2.3. A cidade da ilha fica como **C5 — Cidade da Ilha**, com nome provisório **Farol da Vigília**. Assim, o desenho tem cinco núcleos urbanos, incluindo Bravamar e Forjaponte, mais o distrito portuário.
+O Porto de Bravamar é um distrito da cidade central. A segunda caixa verde escrita **Bravamar**, no sudeste, é **C4 — Vigília Alta**, nome usado na P2.4. A caixa verde do sudoeste é **C3 — Porto Junco**, nome usado na P2.3. A cidade da ilha é **C5 — Farol da Vigília**, primeiro porto seguro da expansão insular. Assim, o desenho tem cinco núcleos urbanos, incluindo Bravamar e Forjaponte, mais o distrito portuário.
 
 Contagem de trabalho da imagem: **5 cidades, 12 zonas azuis e 20 vermelhas**, incluindo 9 vermelhas no arquipélago. Contato de canto entre blocos é tratado como intenção de proximidade. As rotas abaixo propõem como ligar esses blocos no terreno. Novos atalhos precisam preservar a progressão e o acesso marítimo.
 

@@ -155,8 +155,8 @@ func decorated(xz:Vector2)->bool:
 			if triangle_height(xz,face)>-INF:return false
 	return true
 
-func conform(data:Dictionary)->void:
-	if not has_relief(data["vertices"]):
+func conform(data:Dictionary,force:bool=false)->void:
+	if not force and not has_relief(data["vertices"]):
 		var seed:Array=data["vertices"][0]
 		var bounds:=Rect2(Vector2(seed[0],seed[2]),Vector2.ZERO)
 		for point in data["vertices"]:bounds=bounds.expand(Vector2(point[0],point[2]))

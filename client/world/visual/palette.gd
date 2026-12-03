@@ -40,8 +40,8 @@ func water(color:Color,sea:bool=false,distant:bool=false,mode:String="",current:
 		mat.shader=Water
 		mat.set_shader_parameter("deep_color",color)
 		mat.set_shader_parameter("glow_color",color.lerp(Color("#81aeb0"),.48))
-		mat.set_shader_parameter("wave_height",.12 if mode=="sea" else .045 if sea else 0.0)
-		mat.set_shader_parameter("profile",1 if mode=="river" else 2 if mode=="sea" else 3 if mode=="pond" else 0)
+		mat.set_shader_parameter("wave_height",.12 if mode in ["sea","ocean"] else .045 if sea else 0.0)
+		mat.set_shader_parameter("profile",1 if mode=="river" else 2 if mode=="sea" else 3 if mode=="pond" else 4 if mode=="ocean" else 0)
 		mat.set_shader_parameter("flow_rate",current)
 		mat.set_shader_parameter("shoreline",sea)
 		mat.set_shader_parameter("fine_ripples",not low and not distant)

@@ -14,6 +14,7 @@ var peer_nodes:Dictionary={}
 var pvp_targets:Dictionary={}
 const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
 var naval:Dictionary={}
+var voyage:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/voyage.json"))
 var coastal_boat:Node3D
 var player:CharacterBody3D
 var state:Dictionary={}
@@ -315,15 +316,17 @@ func _ready()->void:
 	add_child(public_root)
 	for node in public_children:
 		node.reparent(public_root)
-	var quay_marker:=Label3D.new()
-	quay_marker.text="ESTALEIRO DE PORTO JUNCO  ·  H"
-	quay_marker.font_size=38
-	quay_marker.pixel_size=.012
-	quay_marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	quay_marker.modulate=Color("#f4deb0")
-	quay_marker.visibility_range_end=32.0
-	quay_marker.position=Vector3(-375,2.25,1017.8)
-	public_root.add_child(quay_marker)
+	for dock in voyage["piers"]:
+		var quay_marker:=Label3D.new()
+		quay_marker.text=String(dock["name"]).to_upper()+"  ·  H"
+		quay_marker.font_size=38
+		quay_marker.pixel_size=.012
+		quay_marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		quay_marker.modulate=Color("#f4deb0")
+		quay_marker.visibility_range_end=32.0
+		var quay:=Vector2(dock["quay"][0],dock["quay"][1])
+		quay_marker.position=Vector3(quay.x,ground_at(quay)+2.25,quay.y)
+		public_root.add_child(quay_marker)
 	for recipe in JSON.parse_string(FileAccess.get_file_as_string("res://world/buildings.json")):
 		building_catalog[recipe["id"]]=recipe
 	show_instance(state.get("instance",""))
@@ -389,7 +392,10 @@ func prepare_surfaces()->void:
 		var ground_mesh:=id=="terrain" or id.ends_with("_floor") or id.begins_with("baixio_floor_norte_")
 		mesh["ground"]=ground_mesh
 		if ground_mesh:
-			mesh["raised"]=terrain.prepare_ground(mesh)
+			if mesh.get("authored_relief",false):
+				terrain.index(mesh,terrain.surfaces)
+				mesh["raised"]=true
+			else:mesh["raised"]=terrain.prepare_ground(mesh)
 			mesh["grass"]=not id.begins_with("rust_") and not id.begins_with("muralha_") and not id.begins_with("porto_junco_") and not id.begins_with("vigilia_alta_") and not id.begins_with("forjaponte_")
 	for mesh in authored_surfaces:
 		var id:=String(mesh["id"])
@@ -405,8 +411,8 @@ func prepare_surfaces()->void:
 			for v in mesh["vertices"]:extent=extent.expand(Vector2(v[0],v[2]))
 			mesh["boards"]=1 if extent.size.x>extent.size.y else 2
 		if not ground_mesh and not id.begins_with("gable_") and not id.begins_with("dock_post"):
-			if not water and not deck:terrain.conform(mesh)
-			terrain.index(mesh,terrain.planted if water else terrain.overlays)
+			if not water and not deck:terrain.conform(mesh,id.begins_with("farol_vigilia_"))
+			if mesh.get("hydro","")!="ocean":terrain.index(mesh,terrain.planted if water else terrain.overlays)
 		if ground_mesh:
 			layout["meshes"].append(distant_patch(mesh))
 			index_cell_surface(mesh)

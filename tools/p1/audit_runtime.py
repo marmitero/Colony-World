@@ -37,7 +37,7 @@ def main():
     mirror_files = {
         "auth": ("buildings", "items", "recipes", "stations"),
         "world": ("collision", "forest_collision", "prado_collision", "rust_collision",
-                  "npcs", "regions", "resources", *(d["id"] + "_collision" for d in districts)),
+                  "npcs", "regions", "resources", "voyage", *(d["id"] + "_collision" for d in districts)),
     }
     mirrors = []
     for folder, names in mirror_files.items():

@@ -57,12 +57,13 @@ type Box struct {
 	Rot    float64 `json:"rot"`
 }
 type Geometry struct {
-	MaxZ    float64    `json:"max_z"`
-	Version int        `json:"version"`
-	Spawn   [2]float64 `json:"spawn"`
-	Bounds  [3]float64 `json:"bounds"`
-	Radius  float64    `json:"radius"`
-	Arena   struct {
+	Boundary [][2]float64 `json:"boundary,omitempty"`
+	MaxZ     float64      `json:"max_z"`
+	Version  int          `json:"version"`
+	Spawn    [2]float64   `json:"spawn"`
+	Bounds   [3]float64   `json:"bounds"`
+	Radius   float64      `json:"radius"`
+	Arena    struct {
 		Center [2]float64 `json:"center"`
 		Radius float64    `json:"radius"`
 	} `json:"arena"`
@@ -291,6 +292,18 @@ func (g Geometry) Walkable(x, z float64) bool {
 	if g.MaxZ > 0 && z > g.MaxZ {
 		return false
 	}
+	if len(g.Boundary) > 2 {
+		inside, clearance := polygonPosition(x, z, g.Boundary)
+		for _, p := range g.Piers {
+			if math.Abs(x-p.X) <= p.HX-r && math.Abs(z-p.Z) <= p.HZ-r {
+				inside, clearance = true, r
+				break
+			}
+		}
+		if !inside || clearance < r {
+			return false
+		}
+	}
 	shore := 26.5 + 1.8*math.Sin(x*.12) + .9*math.Sin(x*.26+1.2)
 	if g.MaxZ == 0 && z > shore-r {
 		onPier := false
@@ -377,12 +390,21 @@ func (s *Service) Respawn(id string) Position {
 func (s *Service) respawn(id string, tutorial *auth.TutorialProgress) Position {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if current := s.states[id]; current.Boat != "" {
+		s.landSailor(id)
+	}
 	v := s.initial(id)
 	if tutorial == nil {
 		tutorial = &auth.TutorialProgress{}
 	}
 	destination := ""
 	switch s.states[id].Map {
+	case "farol_vigilia":
+		if tutorial.IslandDiscovered {
+			destination = "farol_vigilia"
+		} else if tutorial.PortoDiscovered {
+			destination = "porto_junco"
+		}
 	case "forjaponte", "baixio", "encosta", "muralha":
 		if tutorial.ForgeRoute >= 4 {
 			destination = "forjaponte"

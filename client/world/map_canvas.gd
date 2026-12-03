@@ -7,6 +7,7 @@ var world:Node3D
 var regions:Array[Dictionary]=[]
 var landmarks:Array[Dictionary]=[]
 var waters:Array[PackedVector2Array]=[]
+var voyage_route:=PackedVector2Array()
 var bounds:=Rect2()
 var miniature:=false
 var center:=Vector2.ZERO
@@ -26,15 +27,21 @@ func setup(village:Node3D, mini:bool)->void:
 			["Desfiladeiro Ferrugem","rust_offset",Color("#8c6250")]]:
 		var origin:Array=geo[entry[1]]
 		add_region(entry[0],[origin[0]-47.5,origin[0]+47.5,origin[1]-44.5,origin[1]+44.5],entry[2])
-	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d"),"varzea":Color("#638c92"),"charco":Color("#506f83"),"porto_junco":Color("#708952"),"costa_mares":Color("#6895a3"),"mata_sal":Color("#598591"),"vigilia_alta":Color("#77905c"),"passagem_cedros":Color("#789ca9")}
+	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d"),"varzea":Color("#638c92"),"charco":Color("#506f83"),"porto_junco":Color("#708952"),"costa_mares":Color("#6895a3"),"mata_sal":Color("#598591"),"vigilia_alta":Color("#77905c"),"passagem_cedros":Color("#789ca9"),"farol_vigilia":Color("#799260")}
 	for district in geo.get("districts",[]):
 		var name:=String(district["title"]).split(" · ")[0]
 		var tint:Color=Color("#ac5757") if district.get("pvp",false) else tints.get(district["id"],Color("#7a815b"))
 		add_region(name,district["bounds"],tint)
+		if district["id"]==world.voyage["island"]:
+			var polygon:=PackedVector2Array()
+			var origin:=Vector2(district["origin"][0],district["origin"][1])
+			var shore:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+"_collision.json"))
+			for point in shore["boundary"]:polygon.append(Vector2(point[0],point[1])+origin)
+			regions[-1]["outline"]=polygon
 		for section in district.get("extensions",[]):
 			add_region(name,section,tint)
 	for surface in village.layout["meshes"]:
-		if not surface.get("water",false):continue
+		if not surface.get("water",false) or surface.get("hide_from_map",false):continue
 		var outline:PackedVector2Array=surface.get("water_outline",PackedVector2Array())
 		if outline.is_empty():
 			for v in surface["vertices"]:
@@ -44,7 +51,13 @@ func setup(village:Node3D, mini:bool)->void:
 	for placement in village.layout["placements"]:
 		if placement["kind"]=="landmark" and placement.get("label","")!="":
 			landmarks.append({"at":Vector2(placement["x"],placement["z"]),"name":placement["label"]})
-	bounds=bounds.grow(12)
+	for point in world.voyage["waypoints"]:
+		var waypoint:=Vector2(point[0],point[1])
+		voyage_route.append(waypoint)
+		bounds=bounds.expand(waypoint)
+	for dock in world.voyage["piers"]:
+		landmarks.append({"at":Vector2(dock["quay"][0],dock["quay"][1]),"name":dock["name"]})
+	bounds=bounds.grow(20)
 	set_process(true)
 
 func add_region(name:String, span:Array, tint:Color)->void:
@@ -90,13 +103,23 @@ func _draw()->void:
 			var rect:Rect2=region["rect"]
 			var projected:=Rect2(screen_of(rect.position),rect.size*map_scale())
 			if not projected.intersects(view):continue
-			draw_rect(projected,region["tint"])
+			if region.has("outline"):
+				var polygon:=PackedVector2Array()
+				for point in region["outline"]:polygon.append(screen_of(point))
+				draw_colored_polygon(polygon,region["tint"])
+			else:draw_rect(projected,region["tint"])
 			if not names.has(region["name"]) or rect.get_area()>names[region["name"]].get_area():
 				names[region["name"]]=rect
 		for water in waters:
 			var polygon:=PackedVector2Array()
 			for point in water:polygon.append(screen_of(point))
 			draw_colored_polygon(polygon,Color("#355d66"))
+		if world.naval.get("licensed",false) and voyage_route.size()>1:
+			var route_points:=PackedVector2Array()
+			for point in voyage_route:route_points.append(screen_of(point))
+			draw_polyline(route_points,Color("#d9b369"),1.7,true)
+			for pin in route_points:
+				if view.has_point(pin):draw_circle(pin,2.8,Color("#f2d49b"),true,-1,true)
 		if not miniature:
 			for name in names:
 				var rect:Rect2=names[name]

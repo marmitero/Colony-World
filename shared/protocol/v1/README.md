@@ -150,3 +150,7 @@ Health e hello anunciam `phase=P2.4.2`. Os catálogos de colisão passam a compa
 ## P3.1 — Navegação costeira
 
 Health e hello anunciam `phase=P3.1`. `POST /v1/world/naval` recebe `op` e, para carga, `item` e `quantity`. O servidor define o barco, a vaga, as permissões, os assentos e os limites da água. Estado completo e movimento compacto incluem `boat_id`, `boat_seat` e `naval` por proximidade. A carga no bloco `naval` pertence apenas ao personagem autenticado.
+
+## P3.2 — Expedição ao Farol da Vigília
+
+Health e hello anunciam `phase=P3.2`. O estado naval recebe licença, cais próximo, disponibilidade de atracação e o último cais do barco. `POST /v1/world/naval` aceita `op=outfit` no estaleiro continental com licença válida. Embarque na expedição valida as missões e o nível também para passageiros. Cais e carta partilham `voyage.json` no cliente e no servidor.

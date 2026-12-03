@@ -237,9 +237,13 @@ Rota segura do sudoeste e otimização da navegação por clique validadas e apr
 Rota segura do sudeste validada e aprovada pelo usuário em 03/12/2026. [Documentação da P2.4](docs/p2/P2.4.md).
 
 
+## P3.2 — Carta de Alto-Mar e Farol da Vigília
+
+Primeiro lote insular disponível para validação. [Rota marítima, licença naval, cidade segura e teste local](docs/p3/P3.2.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
-Piloto disponível para validação. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).
+Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).
 
 ## P2.4.2 — Rios, margens e litoral
 

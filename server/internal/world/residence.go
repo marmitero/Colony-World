@@ -42,7 +42,7 @@ func (s *Service) DurablePosition(id string) Position {
 		v = s.initial(id)
 	}
 	if v.Boat != "" {
-		return Position{X: boatBerthX, Z: boatPierZ, Map: "porto_junco", Zone: "safe", CharacterID: id}
+		return boatLanding(id, berthByID(s.boat.Dock))
 	}
 	if v.returnPosition != nil {
 		return *v.returnPosition
