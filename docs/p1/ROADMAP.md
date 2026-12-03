@@ -30,3 +30,5 @@ O [novo roadmap de mundo aberto](../ROADMAP_MUNDO_ABERTO.md) e o [atlas regional
 As [dimensões dos mapas jogáveis](../DIMENSOES_MAPAS.md) registram os limites em metros, incluindo a ampliação do Baixio.
 
 O [piloto de carregamento por células do Baixio](BAIXIO_CELULAS.md) foi aprovado em 03/12/2026. A expansão norte do Baixio, com envelope de 400 × 500 m, está entregue para validação.
+
+A [transição de horizonte do Baixio](BAIXIO_CELULAS.md#transição-do-horizonte) foi aprovada em 03/12/2026 e passa a ser a referência visual para as próximas regiões com carregamento por células.

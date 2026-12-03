@@ -22,4 +22,6 @@ A classificação de região e os limites de movimento usam os mesmos dados no G
 
 ## Transição do horizonte
 
+**Ajuste visual aprovado em 03/12/2026.** Este é o padrão de referência para as próximas regiões com carregamento por células. [Critérios de aplicação](../ROADMAP_POLIMENTO_VISUAL.md#horizonte-em-regiões-com-células)
+
 O chão e o riacho do Baixio mantêm uma malha simplificada de dois triângulos por trecho retangular abaixo da geometria detalhada. A malha fica visível enquanto as células estão fora de alcance ou aguardam montagem. O mundo aberto usa neblina de profundidade na mesma cor do céu para suavizar o limite distante. A residência continua com a visibilidade interna habitual. A solução funciona com o mesmo raio de carregamento e não inclui árvores, objetos ou colisores na malha distante.

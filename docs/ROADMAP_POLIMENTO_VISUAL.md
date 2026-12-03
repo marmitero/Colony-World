@@ -80,3 +80,13 @@ As compatibilidades abaixo são documentais. A seleção final de versão e os r
 - **Partículas.** Medir poeira, folhas e espuma com limites de emissores ativos, distância e quantidade. Parar emissores fora do raio útil e evitar grandes camadas transparentes sobrepostas. Preservar os sinais de combate e interação nos perfis leves.
 - **Métricas.** Registrar tempo de quadro mediano, p95, p99, picos nas divisas, RAM, VRAM, chamadas de desenho, triângulos, tempo de montagem/importação e tamanho do pacote. Repetir com o mesmo trajeto, resolução e câmera. Usar 30 FPS (33,3 ms por quadro) como meta inicial do perfil Baixo no PC alvo e comparar com a linha de base. Uma cena de teste que passe no Linux ainda precisa ser conferida no Windows com o caminho gráfico real do launcher.
 - **Reprodutibilidade.** Fixar versões e recursos, guardar origem e licenças dos ativos e comparar uma mudança por vez. Preservar a configuração anterior do piloto para permitir reversão de cada efeito.
+
+## Horizonte em regiões com células
+
+Padrão aprovado no Baixio da Ferraria em 03/12/2026. Quando o piso ou a água detalhados forem carregados por células, manter uma malha distante leve que acompanhe o contorno da região e apareça enquanto o detalhe é montado. Usar neblina gradual no mundo aberto com cor coerente com o céu. Ajustar a distância da transição à escala da região e às câmeras.
+
+- Manter a malha distante abaixo da superfície detalhada, sem objetos, colisores ou sombras próprias.
+- Preservar o raio de carregamento e descarregar a decoração distante conforme o orçamento do perfil.
+- Conferir nas três câmeras a entrada na região, a travessia das divisas, a descarga de células e a volta de uma instância residencial. Verificar a continuidade do chão e da água e possíveis recortes no horizonte.
+
+[Implementação de referência no Baixio](p1/BAIXIO_CELULAS.md#transição-do-horizonte).
