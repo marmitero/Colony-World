@@ -35,7 +35,7 @@ function Find-Godot {
 function Get-Health {
     try {
         $h = Invoke-RestMethod -Uri "http://127.0.0.1:3000/healthz" -TimeoutSec 1
-        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P1.12" -and $h.protocol_version -eq 1)
+        return ($h.service -eq "colony-world" -and $h.status -eq "ok" -and $h.phase -eq "P2.0" -and $h.protocol_version -eq 1)
     } catch { return $false }
 }
 function Invoke-NativeLogged($program, [string[]]$arguments, $stdout, $stderr, $workingDirectory = (Get-Location).ProviderPath) {
@@ -146,7 +146,7 @@ try {
         $existing = $null
         try { $existing = Invoke-RestMethod -Uri "http://127.0.0.1:3000/healthz" -TimeoutSec 1 } catch {}
         if ($existing -and $existing.service -eq "colony-world") {
-            throw "Servidor Colony World antigo em execucao (fase $($existing.phase)). Feche o jogo anterior e seu CMD, depois execute jogar.bat novamente. Esperado P1.12."
+            throw "Servidor Colony World antigo em execucao (fase $($existing.phase)). Feche o jogo anterior e seu CMD, depois execute jogar.bat novamente. Esperado P2.0."
         }
 
         $env:CW_ADDR = "127.0.0.1:3000"

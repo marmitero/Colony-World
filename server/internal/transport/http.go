@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P1.12"
+const Phase = "P2.0"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -70,14 +70,13 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		rv := refiner.View(ch.ID, bearer(r))
 		st.Refine = &rv
 		if st.Instance != "" {
-			st.Combat.Mobs = nil
-			st.Gather.Nodes = nil
 			buildings := s.ResidenceBuildings(ch.ID, st.Instance)
 			st.Buildings = &buildings
 			farm := s.ResidenceFarm(ch.ID, st.Instance)
 			st.Farm = &farm
 			movement.SetResidenceBuildings(st.Instance, buildings)
 		}
+		limitWorldInterest(&st)
 		if err := save(r.URL.Path != "/v1/world/move"); err != nil {
 			authError(w, err)
 			return

@@ -3,13 +3,15 @@ package transport
 import (
 	"colony.world/server/internal/auth"
 	"colony.world/server/internal/world"
-	"math"
 	"time"
 )
 
 // Per-session cadence, no client-provided revision accepted. Full state/action replies
 // always refresh the whole view; compact move replies never omit the player's own stats.
-type cadence struct{ mobs, details, last time.Time }
+type cadence struct {
+	mobs, details, last time.Time
+	region, instance    string
+}
 type compactView struct {
 	Farm      *[]auth.FarmView `json:"farm,omitempty"`
 	Creative  bool             `json:"creative"`
@@ -33,19 +35,15 @@ func (c compactCadence) view(key string, st world.Snapshot, now time.Time, force
 		}
 	}
 	prev := c[key]
+	force = force || st.Map != prev.region || st.Instance != prev.instance
 	prev.last = now
+	prev.region, prev.instance = st.Map, st.Instance
 	result := compactView{nil, st.Creative, nil, st.Position, st.Combat, nil, st.Gather, st.Peers, st.Careers, st.Refine, st.CraftCD, true}
 	if force || now.Sub(prev.mobs) >= 200*time.Millisecond {
-		mobs := make([]world.Mob, 0, len(st.Combat.Mobs))
-		for _, m := range st.Combat.Mobs {
-			if math.Hypot(m.X-st.X, m.Z-st.Z) <= 70 {
-				mobs = append(mobs, m)
-			}
-		}
-		result.Combat.Mobs = mobs
 		prev.mobs = now
 	} else {
 		result.Combat.Mobs = nil
+		result.Combat.MobsComplete = false
 	}
 	if force || now.Sub(prev.details) >= 500*time.Millisecond {
 		result.Buildings = st.Buildings
@@ -56,6 +54,7 @@ func (c compactCadence) view(key string, st world.Snapshot, now time.Time, force
 	} else if st.Gather != nil {
 		g := *st.Gather
 		g.Nodes = nil
+		g.NodesComplete = false
 		result.Gather = &g
 	}
 	c[key] = prev

@@ -5,6 +5,7 @@ import (
 	"colony.world/server/internal/transport"
 	"context"
 	"errors"
+	"flag"
 	"log"
 	"net"
 	"net/http"
@@ -16,13 +17,31 @@ import (
 )
 
 func main() {
+	checkData := flag.String("check-data", "", "validate an offline backup of the local data directory and exit")
+	flag.Parse()
+	if *checkData != "" {
+		for _, file := range []string{"accounts-v1.json", "characters-v1.json"} {
+			if _, err := os.Stat(filepath.Join(*checkData, file)); err != nil {
+				log.Fatalf("Cannot verify backup: %v", err)
+			}
+		}
+		service, err := auth.Open(*checkData)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if _, err = transport.OpenHandler(service); err != nil {
+			log.Fatal(err)
+		}
+		log.Print("Data backup validated, including world checkpoint when present")
+		return
+	}
 	addr := os.Getenv("CW_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:3000"
 	}
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
-		log.Fatal("P1.12 only supports loopback CW_ADDR")
+		log.Fatal("P2.0 only supports loopback CW_ADDR")
 	}
 	dir := os.Getenv("CW_DATA_DIR")
 	if dir == "" {
@@ -54,4 +73,3 @@ func main() {
 		log.Fatal(err)
 	}
 }
-

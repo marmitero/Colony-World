@@ -70,6 +70,8 @@ type CombatView struct {
 	HealEvent   int              `json:"heal_event"`
 	Heal        int              `json:"heal"`
 	RespawnMS   int64            `json:"respawn_ms"`
+
+	MobsComplete bool `json:"mobs_complete,omitempty"`
 }
 type InventoryView struct {
 	Items      []auth.ItemStack `json:"items"`

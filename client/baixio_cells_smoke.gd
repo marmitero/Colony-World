@@ -32,7 +32,26 @@ func run()->void:
 	ok=ok and world.visual_cell_roots.has(north_cell) and not world.visual_cell_roots.has(bridge_cell)
 	ok=ok and world.visual_cell_roots.size()<world.visual_cells.size()
 	world.update_visual_cells(Vector2.ZERO)
-	ok=ok and world.visual_cell_roots.is_empty() and is_instance_valid(distant_ground) and is_instance_valid(distant_creek)
+	ok=ok and not world.visual_cell_roots.has(north_cell) and not world.visual_cell_roots.has(bridge_cell)
+	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2.ZERO))
+	ok=ok and is_instance_valid(distant_ground) and is_instance_valid(distant_creek)
+	for floor_name in ["forest_forest_floor","prado_floor","rust_floor","corredor_floor","forjaponte_floor"]:
+		ok=ok and world.public_root.has_node(floor_name+"_distant")
+	world.update_visual_cells(Vector2(-48,-3),true)
+	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(-58,-3)))
+	ok=ok and world.visual_cell_roots.has(world.visual_cell_key(Vector2(-37,-3)))
+	world.apply_combat({"mobs_complete":true,"mobs":[{"id":"creature_004","hp":10,"max_hp":10,"event":0,"state":"idle","x":-60,"z":-3,"species":"slime","name":"Teste","level":1}]})
+	ok=ok and world.mob_states.has("creature_004") and world.mob_nodes["creature_004"].visible
+	world.apply_combat({"hp":100})
+	ok=ok and world.mob_states.has("creature_004")
+	world.apply_combat({"mobs_complete":true})
+	ok=ok and world.mob_states.is_empty() and not world.mob_nodes["creature_004"].visible
+	world.apply_gather({"nodes_complete":true,"nodes":[{"id":"resource_023","name":"Teste","charges":0,"capacity":6,"remaining_ms":1000}]})
+	ok=ok and world.resource_depleted["resource_023"].visible
+	world.apply_gather({"event":1})
+	ok=ok and world.resource_states.has("resource_023")
+	world.apply_gather({"nodes_complete":true})
+	ok=ok and world.resource_states.is_empty() and not world.resource_depleted["resource_023"].visible
 	world.show_instance("test_horizon")
 	ok=ok and not world.region_env.fog_enabled and not world.public_root.visible
 	world.show_instance("")

@@ -96,18 +96,22 @@ func _ready()->void:
 	var offset:Array=region_geometry["forest_offset"]
 	forest_offset=Vector2(offset[0],offset[1])
 	layout=JSON.parse_string(FileAccess.get_file_as_string("res://world/bravamar.json"))
+	var city_placements:Array=layout["placements"]
+	layout["placements"]=[]
+	for placement in city_placements:
+		add_public_placement(placement)
 	var forest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/forest.json"))
 	for m in forest["meshes"]:
 		m["id"]="forest_"+m["id"]
 		for v in m["vertices"]:
 			v[0]=maxf(float(v[0]),float(region_geometry["prado_boundary_x"])-forest_offset.x)+forest_offset.x
 			v[2]+=forest_offset.y
-		layout["meshes"].append(m)
+		add_public_surface(m)
 	for p in forest["placements"]:
 		p["x"]+=forest_offset.x
 		p["z"]+=forest_offset.y
 		p["region"]="bosque"
-		layout["placements"].append(p)
+		add_public_placement(p)
 	var east:Array=region_geometry["rust_offset"]
 	rust_offset=Vector2(east[0],east[1])
 	var rust:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/rust.json"))
@@ -115,12 +119,12 @@ func _ready()->void:
 		for v in m["vertices"]:
 			v[0]+=rust_offset.x
 			v[2]+=rust_offset.y
-		layout["meshes"].append(m)
+		add_public_surface(m)
 	for p in rust["placements"]:
 		p["x"]+=rust_offset.x
 		p["z"]+=rust_offset.y
 		p["region"]="ferrugem"
-		layout["placements"].append(p)
+		add_public_placement(p)
 	var prado_origin:Array=region_geometry["prado_offset"]
 	prado_offset=Vector2(prado_origin[0],prado_origin[1])
 	var prado:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/prado.json"))
@@ -128,11 +132,11 @@ func _ready()->void:
 		for vertex in mesh["vertices"]:
 			vertex[0]+=prado_offset.x
 			vertex[2]+=prado_offset.y
-		layout["meshes"].append(mesh)
+		add_public_surface(mesh)
 	for placement in prado["placements"]:
 		placement["x"]+=prado_offset.x
 		placement["z"]+=prado_offset.y
-		layout["placements"].append(placement)
+		add_public_placement(placement)
 	for district in region_geometry.get("northwest",[]):
 		var origin:Array=district["origin"]
 		var district_layout:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+".json"))
@@ -140,24 +144,11 @@ func _ready()->void:
 			for v in mesh["vertices"]:
 				v[0]+=origin[0]
 				v[2]+=origin[1]
-			var mesh_id:=String(mesh["id"])
-			if district["id"]=="baixio":
-				if mesh_id.begins_with("baixio_floor") or mesh_id=="baixio_riacho":
-					layout["meshes"].append(distant_patch(mesh))
-					index_cell_surface(mesh)
-					continue
-				if mesh_id.begins_with("baixio_trilha_norte"):
-					index_cell_surface(mesh)
-					continue
-			layout["meshes"].append(mesh)
+			add_public_surface(mesh)
 		for placement in district_layout["placements"]:
 			placement["x"]+=origin[0]
 			placement["z"]+=origin[1]
-			if district["id"]=="baixio" and placement["kind"]=="prop" and placement["asset"]!="fence":
-				var key:=visual_cell_key(Vector2(placement["x"],placement["z"]))
-				visual_cell(key)["props"].append(placement)
-			else:
-				layout["placements"].append(placement)
+			add_public_placement(placement)
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
@@ -205,7 +196,10 @@ func _ready()->void:
 		if p["kind"]=="creature":
 			mob_nodes[p["id"]]=model
 			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,1.6,0),Color("#e5c9a2"),25)
-			mob_markers[p["id"]]=markers[-1]
+			mob_markers[p["id"]]=markers.pop_back()
+			model.hide()
+			model.process_mode=Node.PROCESS_MODE_DISABLED
+			mob_markers[p["id"]].hide()
 			for item in model.find_children("*","AnimationPlayer",true,false):
 				var ap:=item as AnimationPlayer
 				for clip in ap.get_animation_list():
@@ -226,7 +220,9 @@ func _ready()->void:
 				exhausted.hide()
 				resource_depleted[p["id"]]=exhausted
 			add_marker(p["label"],model.position+Vector3(0,1.1,0),Color("#c3e6a2"),20)
-			resource_markers[p["id"]]=markers[-1]
+			resource_markers[p["id"]]=markers.pop_back()
+			model.hide()
+			resource_markers[p["id"]].hide()
 		elif p["kind"]=="landmark":
 			add_marker(p["label"],model.position+Vector3(0,3,0),Color("#f4e3a7"),26)
 		if p["kind"]=="npc":
@@ -319,7 +315,7 @@ func _ready()->void:
 		player_marker=mark
 		focus=player.position
 		setup_pilot_dust()
-		if instance_id=="" and map_id=="baixio":
+		if instance_id=="":
 			update_visual_cells(Vector2(focus.x,focus.z),true)
 	camera=Camera3D.new()
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
@@ -339,6 +335,24 @@ func _ready()->void:
 	add_child(target_ring)
 	target_ring.hide()
 	print("CW_P05_WORLD_READY placements=",instances," npc=",anchors.size()," exits=",layout["exits"].size())
+
+func add_public_surface(mesh:Dictionary)->void:
+	var id:=String(mesh["id"])
+	if id.ends_with("_floor") or id.begins_with("baixio_floor_norte_") or id=="baixio_riacho":
+		layout["meshes"].append(distant_patch(mesh))
+		index_cell_surface(mesh)
+	elif id.begins_with("baixio_trilha_norte"):
+		index_cell_surface(mesh)
+	else:
+		layout["meshes"].append(mesh)
+
+func add_public_placement(placement:Dictionary)->void:
+	var kind:=String(placement["kind"])
+	if kind=="decor" or (kind=="prop" and placement["asset"]!="fence"):
+		var key:=visual_cell_key(Vector2(placement["x"],placement["z"]))
+		visual_cell(key)["props"].append(placement)
+	else:
+		layout["placements"].append(placement)
 
 func visual_cell_key(point:Vector2)->Vector2i:
 	return Vector2i(floori(point.x/CELL_SIZE),floori(point.y/CELL_SIZE))
@@ -402,7 +416,7 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 	for key in pending:
 		if not visual_cell_roots.has(key):
 			var root:=Node3D.new()
-			root.name="Baixio_%d_%d"%[key.x,key.y]
+			root.name="Cell_%d_%d"%[key.x,key.y]
 			public_root.add_child(root)
 			visual_cell_roots[key]=root
 		var cell:Dictionary=visual_cells[key]
@@ -469,7 +483,7 @@ func set_low_effects(value:bool)->void:
 	elif is_instance_valid(pilot_dust):
 		pilot_dust.show()
 
-# The Baixio floor and creek are authored as rectangular grids. Retain a
+# Regional floors and the Baixio creek are authored as rectangular grids. Retain a
 # two-triangle silhouette below each grid, independent of the detailed cells.
 func distant_patch(source:Dictionary)->Dictionary:
 	var low:=Vector2(INF,INF)
@@ -664,9 +678,9 @@ func _process(delta:float)->void:
 				npc_markers[id].visible=labels_enabled and npc_markers[id].position.distance_to(player.position)<22
 	for id in peer_nodes:
 		peer_nodes[id].set_labels(labels_enabled and (not is_instance_valid(player) or peer_nodes[id].position.distance_to(player.position)<27))
-	for id in mob_nodes:
+	for id in mob_states:
 		var node:Node3D=mob_nodes[id]
-		if mob_states.has(id):
+		if is_instance_valid(node):
 			var m:Dictionary=mob_states[id]
 			node.position.x=lerpf(node.position.x,float(m["x"]),minf(delta*12,1))
 			node.position.z=lerpf(node.position.z,float(m["z"]),minf(delta*12,1))
@@ -684,7 +698,7 @@ func _process(delta:float)->void:
 			target_ring.position=Vector3(chosen.position.x,.08,chosen.position.z)
 	if is_instance_valid(player):
 		if refresh_labels:
-			for id in resource_markers:
+			for id in resource_states:
 				var n:Node3D=resource_nodes[id]
 				resource_markers[id].visible=labels_enabled and player.position.distance_to(n.position)<15
 		focus=focus.lerp(player.position,minf(delta*9,1))
@@ -782,7 +796,22 @@ func set_quest_targets(targets:Array)->void:
 func apply_combat(data:Dictionary)->void:
 	if data.is_empty():return
 	combat=data
-	for m in data.get("mobs",[]):
+	var nearby:Array=data.get("mobs",[])
+	if data.get("mobs_complete",false):
+		var seen:Dictionary={}
+		for m in nearby:seen[m["id"]]=true
+		for id in mob_states.keys():
+			if seen.has(id):continue
+			mob_states.erase(id)
+			mob_events.erase(id)
+			mob_anim_until.erase(id)
+			mob_nodes[id].hide()
+			mob_nodes[id].process_mode=Node.PROCESS_MODE_DISABLED
+			mob_markers[id].hide()
+			if id==selected_mob:
+				selected_mob=""
+				if is_instance_valid(player):player.cancel_auto_attack()
+	for m in nearby:
 		var id:String=m["id"]
 		if not mob_nodes.has(id):continue
 		var node:Node3D=mob_nodes[id]
@@ -790,9 +819,10 @@ func apply_combat(data:Dictionary)->void:
 		var old:Dictionary=mob_states.get(id,{})
 		var was_dead:bool=not old.is_empty() and int(old.get("hp",1))<=0
 		var dead:bool=int(m["hp"])<=0
+		node.process_mode=Node.PROCESS_MODE_INHERIT
 		if not dead:
 			node.show()
-			if was_dead:
+			if was_dead or old.is_empty():
 				node.rotation.x=0
 				mark.show()
 				node.position.x=m["x"]
@@ -800,7 +830,7 @@ func apply_combat(data:Dictionary)->void:
 		if old.is_empty() or int(m["event"])!=int(mob_events.get(id,-1)):
 			mob_events[id]=m["event"]
 			var action:String=m["state"]
-			if action in ["hit","attack","dead"]:
+			if not old.is_empty() and action in ["hit","attack","dead"]:
 				mob_anim_until[id]=Time.get_ticks_msec()+850
 				mob_clip(node,m["species"],action)
 				if action in ["hit","dead"] and int(m["hit"])>0:
@@ -914,7 +944,17 @@ func mob_heading(m:Dictionary)->float:
 func apply_gather(data:Dictionary)->void:
 	if data.is_empty():return
 	gathering=data
-	for r in data.get("nodes",[]):
+	var nearby:Array=data.get("nodes",[])
+	if data.get("nodes_complete",false):
+		var seen:Dictionary={}
+		for r in nearby:seen[r["id"]]=true
+		for id in resource_states.keys():
+			if seen.has(id):continue
+			resource_states.erase(id)
+			resource_nodes[id].hide()
+			resource_markers[id].hide()
+			if resource_depleted.has(id):resource_depleted[id].hide()
+	for r in nearby:
 		var id:String=r["id"]
 		if not resource_nodes.has(id):continue
 		resource_states[id]=r

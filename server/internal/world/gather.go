@@ -60,6 +60,8 @@ type GatherView struct {
 	Quantity    int            `json:"quantity"`
 	RewardXP    int            `json:"reward_xp"`
 	Notice      string         `json:"notice"`
+
+	NodesComplete bool `json:"nodes_complete,omitempty"`
 }
 type gatherEvent struct {
 	event, quantity, xp int

@@ -117,3 +117,8 @@ Health e hello informam `phase=P1.11`. Os IDs de região novos são `corredor`, 
 ### P1.12 — Ofícios da Estrada
 
 Health e hello informam `phase=P1.12`. O diário pode retornar `economy_objective` e `economy_focus`, com `economy_step` e o identificador da especialização em `progress`. Bruna apresenta as ações `economy_focus_bread` e `economy_focus_infusion` após a Estrada da Ferraria. As rotas existentes de produção e consumo registram o avanço no mesmo salvamento da transação.
+
+
+## P2.0 — Interesse por proximidade
+
+O campo `phase` de `/healthz` e `/v1/hello` passa a `P2.0`. O formato de persistência e a versão 1 do protocolo continuam válidos. Nas projeções de mundo, `combat.mobs_complete` e `gather.nodes_complete` indicam que as respectivas listas representam todo o conjunto próximo, mesmo quando a lista vazia é omitida no JSON. Em uma resposta compacta sem o indicador, o cliente conserva a última lista recebida. Uma mudança de região ou instância força o envio dos dois conjuntos atuais. A residência recebe conjuntos externos vazios.

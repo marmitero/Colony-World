@@ -214,4 +214,8 @@ Após a Estrada da Ferraria, Bruna apresenta as especializações de Preparo e o
 
 ## P1.13 — Auditoria e demonstração
 
-[Simulação econômica, inventário de assets, regressão e roteiro de desempenho](docs/p1/P1.13.md). A medição no Windows alvo fica para a validação da demonstração pelo launcher.
+[Simulação econômica, inventário de assets, regressão e roteiro de desempenho](docs/p1/P1.13.md). A execução foi validada pelo usuário no Windows.
+
+## P2.0 — Base técnica do mundo aberto
+
+[Carregamento por células, fronteiras, interesse de rede e validação de backups](docs/p2/P2.0.md).
