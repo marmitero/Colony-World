@@ -12,6 +12,9 @@ const Player=preload("res://world/player.gd")
 const RemoteAvatar=preload("res://world/remote_avatar.gd")
 var peer_nodes:Dictionary={}
 var pvp_targets:Dictionary={}
+const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
+var naval:Dictionary={}
+var coastal_boat:Node3D
 var player:CharacterBody3D
 var state:Dictionary={}
 var session_token:String=""
@@ -312,6 +315,15 @@ func _ready()->void:
 	add_child(public_root)
 	for node in public_children:
 		node.reparent(public_root)
+	var quay_marker:=Label3D.new()
+	quay_marker.text="ESTALEIRO DE PORTO JUNCO  ·  H"
+	quay_marker.font_size=38
+	quay_marker.pixel_size=.012
+	quay_marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	quay_marker.modulate=Color("#f4deb0")
+	quay_marker.visibility_range_end=32.0
+	quay_marker.position=Vector3(-375,2.25,1017.8)
+	public_root.add_child(quay_marker)
 	for recipe in JSON.parse_string(FileAccess.get_file_as_string("res://world/buildings.json")):
 		building_catalog[recipe["id"]]=recipe
 	show_instance(state.get("instance",""))
@@ -322,6 +334,7 @@ func _ready()->void:
 		add_child(player)
 		inventory=state.get("inventory",{})
 		gathering=state.get("gather",{})
+		apply_naval(state.get("naval",{}))
 		player.setup(self,selected,state,session_token)
 		apply_combat(state.get("combat",{}))
 		apply_gather(gathering)
@@ -1139,6 +1152,22 @@ func region_at(x:float,z:float)->String:
 	return "bravamar"
 
 
+func apply_naval(data:Dictionary)->void:
+	naval=data
+	var boat:Dictionary=data.get("boat",{})
+	if boat.is_empty() or instance_id!="":
+		if is_instance_valid(coastal_boat):coastal_boat.queue_free()
+		coastal_boat=null
+		return
+	if not is_instance_valid(coastal_boat):
+		coastal_boat=CoastalBoat.new()
+		public_root.add_child(coastal_boat)
+		coastal_boat.setup(palette.low)
+	coastal_boat.apply(boat)
+
+func crew_seat(index:int,fallback:Vector3)->Vector3:
+	return coastal_boat.seat(index) if is_instance_valid(coastal_boat) else fallback
+
 func apply_peers(peers:Array)->void:
 	pvp_targets.clear()
 	var seen:Dictionary={}
@@ -1152,6 +1181,7 @@ func apply_peers(peers:Array)->void:
 		if not peer_nodes.has(id):
 			var remote:=RemoteAvatar.new()
 			remote.ground_height=ground_at
+			remote.seat_position=crew_seat
 			add_child(remote)
 			remote.setup(data)
 			peer_nodes[id]=remote

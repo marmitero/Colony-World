@@ -1,6 +1,6 @@
 # P2.4.2 — Rios, margens e litoral
 
-Entrega para validação antes da expansão naval. O Baixio da Ferraria é o primeiro percurso de referência. A linguagem visual combina margens de terra úmida, juncos em grupos e superfícies de água que acompanham o relevo.
+Validada e aprovada pelo usuário em 03/12/2026. O Baixio da Ferraria é o primeiro percurso de referência. A linguagem visual combina margens de terra úmida, juncos em grupos e superfícies de água que acompanham o relevo.
 
 | Ambiente | Comportamento | Onde conferir |
 |---|---|---|
@@ -32,4 +32,4 @@ A amostra ainda teve picos de primeira carga e a memória estática cresceu em r
 
 ## Próximas etapas
 
-A P3 continua futura. A navegação, o mar aberto e o contorno completo das ilhas fazem parte dessa expansão. O [roadmap de otimização](../ROADMAP_OTIMIZACAO.md) segue após o polimento e a P3.
+O [piloto costeiro P3.1](../p3/P3.1.md) usa este acabamento como referência para água, relevo e vegetação. O mar aberto e o arquipélago ficam para a P3.2. O [roadmap de otimização](../ROADMAP_OTIMIZACAO.md) segue após o polimento e a P3.

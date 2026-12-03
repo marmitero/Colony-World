@@ -13,7 +13,7 @@ import (
 )
 
 const ProtocolVersion = 1
-const Phase = "P2.4.2"
+const Phase = "P3.1"
 
 type Health struct {
 	Service         string `json:"service"`
@@ -313,6 +313,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		gather.Stop(c.ID, "Coleta encerrada.")
 		refiner.Stop(c.ID, "Refino encerrado.")
 		combat.Leave(c.ID)
+		movement.LeaveBoat(c.ID)
 		movement.MoveToResidenceRegistrar(c.ID)
 		writeState(w, r, combat.State(next))
 	})
@@ -443,6 +444,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 			delete(creative, bearer(r))
 			combat.Leave(c.ID)
+			movement.LeaveBoat(c.ID)
 			movement.ExitResidence(c.ID)
 			if err := save(true); err != nil {
 				authError(w, err)
@@ -484,6 +486,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 				gather.Stop(c.ID, "Sessão encerrada.")
 				refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 				combat.Leave(c.ID)
+				movement.LeaveBoat(c.ID)
 				movement.ExitResidence(c.ID)
 				if err := save(true); err != nil {
 					authError(w, err)
@@ -522,6 +525,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
 		delete(creative, bearer(r))
 		combat.Leave(c.ID)
+		movement.LeaveBoat(c.ID)
 		movement.ExitResidence(c.ID)
 		if err := save(true); err != nil {
 			authError(w, err)
@@ -596,6 +600,49 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			pos = combat.State(next)
 		}
 		writeState(w, r, pos, input.Compact, rewarded || done)
+	})
+	mux.HandleFunc("POST /v1/world/naval", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Op       string `json:"op"`
+			Item     string `json:"item"`
+			Quantity int    `json:"quantity"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, err := s.Selected(bearer(r))
+		if err != nil {
+			authError(w, err)
+			return
+		}
+		fail := func() { write(w, 409, map[string]string{"error": "naval_unavailable"}) }
+		if combat.State(c).Combat.Dead {
+			fail()
+			return
+		}
+		if input.Op == "load" || input.Op == "unload" {
+			if movement.BoatAction(c.ID, "cargo") != nil {
+				fail()
+				return
+			}
+			c, err = s.TransferBoatCargo(bearer(r), c.ID, input.Item, input.Quantity, input.Op == "load")
+			if err != nil {
+				if errors.Is(err, auth.ErrInventory) {
+					fail()
+				} else {
+					authError(w, err)
+				}
+				return
+			}
+		} else if movement.BoatAction(c.ID, input.Op) != nil || input.Op == "cargo" {
+			fail()
+			return
+		}
+		gather.Stop(c.ID, "Coleta encerrada no cais.")
+		refiner.Stop(c.ID, "Refino cancelado; materiais preservados.")
+		writeState(w, r, combat.State(c))
 	})
 	mux.HandleFunc("POST /v1/world/attack", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {

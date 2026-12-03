@@ -13,7 +13,7 @@ func (s *Service) EnterResidence(id, owner string) Position {
 	if !ok {
 		v = s.initial(id)
 	}
-	if v.Instance != "" {
+	if v.Instance != "" || v.Boat != "" {
 		return v.Position
 	}
 	previous := v.Position
@@ -40,6 +40,9 @@ func (s *Service) DurablePosition(id string) Position {
 	v, ok := s.states[id]
 	if !ok {
 		v = s.initial(id)
+	}
+	if v.Boat != "" {
+		return Position{X: boatBerthX, Z: boatPierZ, Map: "porto_junco", Zone: "safe", CharacterID: id}
 	}
 	if v.returnPosition != nil {
 		return *v.returnPosition

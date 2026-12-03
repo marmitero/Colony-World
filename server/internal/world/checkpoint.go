@@ -30,6 +30,7 @@ const currentGeographyRevision = 1
 const legacyRustOriginX = 95.0
 
 type checkpoint struct {
+	Boat                 CoastalBoat            `json:"boat"`
 	GeographyRevision    int                    `json:"geography_revision,omitempty"`
 	Version              int                    `json:"version"`
 	ArchitectureRevision int                    `json:"architecture_revision,omitempty"`
@@ -41,6 +42,13 @@ type checkpoint struct {
 // Only durable facts are saved. Presence, aggro, leases, transient events and patrol goals are rebuilt.
 func (c *Combat) Checkpoint(g *Gather) []byte {
 	d := checkpoint{Version: 1, ArchitectureRevision: 3, GeographyRevision: currentGeographyRevision, Players: map[string]savedPlayer{}, DeadMobs: []savedMob{}, Nodes: []savedNode{}}
+	c.movement.mu.Lock()
+	d.Boat = c.movement.boat
+	c.movement.mu.Unlock()
+	d.Boat.Seats = [3]string{}
+	if d.Boat.Owner != "" {
+		d.Boat.X, d.Boat.Z, d.Boat.Heading, d.Boat.Moored = boatBerthX, boatBerthZ, 0, true
+	}
 	for id, e := range c.players {
 		d.Players[id] = savedPlayer{c.movement.DurablePosition(id), e.hp, e.maxHP, e.energy, e.deadAt, e.nextAttack, e.nextSkill}
 	}
@@ -68,6 +76,14 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 	if json.Unmarshal(data, &d) != nil || d.Version != 1 || d.GeographyRevision < 0 || d.GeographyRevision > currentGeographyRevision || d.Players == nil {
 		return errors.New("invalid world checkpoint")
 	}
+	if d.Boat.Owner != "" {
+		if d.Boat.Condition < 0 || d.Boat.Condition > 100 {
+			return errors.New("invalid boat condition")
+		}
+		d.Boat.X, d.Boat.Z, d.Boat.Heading, d.Boat.Moored, d.Boat.Seats = boatBerthX, boatBerthZ, 0, true, [3]string{}
+	}
+	c.movement.boat = d.Boat
+	c.movement.boatActivity = c.movement.now()
 	now := c.now()
 	for id, p := range d.Players {
 		if d.GeographyRevision == 0 {

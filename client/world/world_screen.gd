@@ -100,6 +100,9 @@ var inventory_use:Button
 var inventory_equipped:Label
 var inventory_selection:=""
 var inventory_signature:=""
+var naval_panel:PanelContainer
+var naval_content:VBoxContainer
+var naval_signature:=""
 var item_catalog:Dictionary={}
 var item_order:Array=[]
 var icon_atlas:Texture2D
@@ -484,6 +487,8 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	village.target_changed.connect(update_combat)
 	village.player.auto_changed.connect(update_combat)
 	village.player.action_feedback.connect(show_item_feedback)
+	build_naval(small)
+	village.player.state_changed.connect(update_naval)
 	village.npc_requested.connect(interact)
 	village.gather_requested.connect(start_gather)
 	quest_http=HTTPRequest.new()
@@ -676,6 +681,11 @@ func choose_map_destination(point:Vector2)->void:
 	village.player.walk_to(point)
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(naval_panel) and naval_panel.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_H,KEY_ESCAPE]:
+			close_naval()
+			get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(map_panel) and map_panel.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_M,KEY_ESCAPE]:
 			close_map()
@@ -768,6 +778,9 @@ func _input(event:InputEvent)->void:
 		if event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SLASH] and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible and not settings_panel.visible:
 			open_command(event.keycode==KEY_SLASH)
 			get_viewport().set_input_as_handled()
+		elif event.keycode==KEY_H and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible and not settings_panel.visible and not residence_panel.visible:
+			open_naval()
+			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_K and not village.dialog_open and not inventory_panel.visible and not journal_panel.visible and not attribute_panel.visible:
 			open_farm()
 			get_viewport().set_input_as_handled()
@@ -828,6 +841,135 @@ func _input(event:InputEvent)->void:
 		elif event.keycode==KEY_J and not village.dialog_open and not attribute_panel.visible:
 			toggle_journal()
 			get_viewport().set_input_as_handled()
+
+func build_naval(style:StyleBoxFlat)->void:
+	naval_panel=hud_panel(style,Control.PRESET_CENTER_RIGHT)
+	naval_panel.offset_left=-328
+	naval_panel.offset_right=-18
+	naval_panel.offset_top=-175
+	naval_panel.grow_vertical=Control.GROW_DIRECTION_BOTH
+	naval_content=VBoxContainer.new()
+	naval_content.add_theme_constant_override("separation",7)
+	naval_panel.add_child(naval_content)
+	naval_panel.hide()
+
+func open_naval()->void:
+	if village.player.dead:return
+	if village.player.boat_id=="" and village.player.authority.distance_to(Vector2(-375,1017.8))>2.6:
+		notify_hud("Vá até a ponta do cais de Porto Junco para navegar.")
+		return
+	village.release_mouse()
+	village.player.cancel_destination()
+	village.player.cancel_auto_attack()
+	village.player.cancel_gather()
+	village.player.interaction_locked=true
+	village.enabled=false
+	naval_signature=""
+	naval_panel.show()
+	update_naval()
+
+func close_naval()->void:
+	naval_panel.hide()
+	village.player.interaction_locked=false
+	village.enabled=true
+
+func naval_action(op:String,item:String="",amount:int=0)->void:
+	if op in ["board","depart","disembark","moor","recover"]:close_naval()
+	village.player.action("/v1/world/naval",{"op":op,"item":item,"quantity":amount})
+
+func naval_button(text:String,op:String,enabled:bool=true)->void:
+	var button:=hud_button(text,"")
+	button.disabled=not enabled
+	button.pressed.connect(func():naval_action(op))
+	naval_content.add_child(button)
+
+func update_naval()->void:
+	if not is_instance_valid(naval_panel) or not naval_panel.visible:return
+	var boat:Dictionary=village.naval.get("boat",{})
+	var boat_id:=String(village.player.boat_id)
+	var cargo:Array=village.naval.get("cargo",[]) if village.naval.get("cargo") is Array else []
+	var bag:Array=village.inventory.get("items",[])
+	var condition:=floori(float(boat.get("condition",100)))
+	var near_berth:bool=village.player.authority.distance_to(Vector2(-375,1023))<=6.0
+	var signature:=str(boat.get("owner",""),boat.get("moored",true),boat.get("open",false),boat.get("seats",[]),boat_id,condition,near_berth,village.naval.get("available",false),cargo,bag)
+	if signature==naval_signature:return
+	naval_signature=signature
+	for child in naval_content.get_children():
+		naval_content.remove_child(child)
+		child.queue_free()
+	var title:=Label.new()
+	title.text="PORTO JUNCO  ·  NAVEGAÇÃO"
+	title.add_theme_color_override("font_color",Color("#ead7a3"))
+	naval_content.add_child(title)
+	var status:=Label.new()
+	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size.x=260
+	naval_content.add_child(status)
+	var owner:bool=boat.get("owner","")==village.player.character.get("id","")
+	var moored:bool=boat.get("moored",false)
+	if boat.is_empty():
+		status.text="Bote do estaleiro disponível para uma saída costeira."
+		naval_button("Reservar bote","commission")
+	else:
+		var occupied:=0
+		for sailor in boat.get("seats",[]):
+			if sailor!="":occupied+=1
+		status.text="%s   ·   %d/3 lugares   ·   Casco %d%%"%["Atracado" if moored else "Em águas costeiras",occupied,condition]
+		if boat_id!="":
+			if moored:
+				naval_button("Desembarcar","disembark")
+				if owner:naval_button("Soltar amarras","depart",condition>=15)
+			elif owner:
+				status.text+="
+WASD para navegar. Aproxime-se da ponta do cais para atracar."
+				naval_button("Atracar","moor",near_berth)
+				naval_button("Pedir reboque ao cais","recover")
+			else:
+				status.text+="
+O piloto conduz a embarcação."
+		elif moored:
+			var seats:Array=boat.get("seats",["","",""])
+			naval_button("Embarcar","board",owner or (boat.get("open",false) and (seats[1]=="" or seats[2]=="")))
+			if not owner and village.naval.get("available",false):naval_button("Reservar bote liberado","commission")
+			if owner:
+				naval_button("Fechar embarque a visitantes" if boat.get("open",false) else "Permitir até dois passageiros","permissions")
+				if condition<100:naval_button("Fazer manutenção do casco","repair")
+				var total:=0
+				for stack in cargo:total+=int(stack["quantity"])
+				var hold:=Label.new()
+				hold.text="Porão de materiais   ·   %d/30"%total
+				naval_content.add_child(hold)
+				naval_cargo_row("Carregar","load",bag)
+				naval_cargo_row("Retirar","unload",cargo)
+				naval_button("Devolver bote ao estaleiro","stow",occupied==0)
+		else:
+			status.text+="
+Aguarde o retorno ao cais."
+	var close:=hud_button("Fechar  ·  H","")
+	close.pressed.connect(close_naval)
+	naval_content.add_child(close)
+
+func naval_cargo_row(label:String,op:String,stacks:Array)->void:
+	var row:=HBoxContainer.new()
+	var picker:=OptionButton.new()
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for stack:Dictionary in stacks:
+		var id:=String(stack["item_id"])
+		var item:Dictionary=item_catalog.get(id,{})
+		if item.get("kind","")!="material" or item.get("bound",false):continue
+		picker.add_item("%s ×%d"%[item.get("name",id),int(stack["quantity"])])
+		picker.set_item_metadata(picker.item_count-1,id)
+	if picker.item_count==0:return
+	row.add_child(picker)
+	var amount:=SpinBox.new()
+	amount.min_value=1
+	amount.max_value=30
+	amount.value=1
+	row.add_child(amount)
+	var button:=hud_button(label,"")
+	button.pressed.connect(func():naval_action(op,str(picker.get_selected_metadata()),int(amount.value)))
+	row.add_child(button)
+	naval_content.add_child(row)
 
 func toggle_journal()->void:
 	if village.dialog_open or attribute_panel.visible or inventory_panel.visible:return

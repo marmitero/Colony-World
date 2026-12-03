@@ -36,8 +36,11 @@ func setup(data:Dictionary)->void:
 	initialized=true
 	visual.rotation.y=heading
 var ground_height:Callable
+var seat_position:Callable
+var seat:=-1
 
 func apply(data:Dictionary)->void:
+	seat=int(data.get("boat_seat",0)) if data.get("boat_id","")!="" else -1
 	var point:=Vector2(data["x"],data["z"])
 	var next:=Vector3(point.x,ground_height.call(point) if ground_height.is_valid() else 0.0,point.y)
 	var now:=Time.get_ticks_msec()
@@ -85,6 +88,10 @@ func set_labels(enabled:bool)->void:
 func _process(delta:float)->void:
 	if not is_instance_valid(visual):return
 	var moving:=false
+	if seat>=0 and seat_position.is_valid():
+		position=seat_position.call(seat,destination)
+		AvatarVisual.play(visual,"Idle")
+		return
 	if not dead and segment_elapsed<segment_duration:
 		segment_elapsed=minf(segment_elapsed+delta,segment_duration)
 		position=segment_start.lerp(destination,segment_elapsed/segment_duration)

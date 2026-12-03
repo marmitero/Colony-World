@@ -12,6 +12,8 @@ const InterestRadius = 65.0
 
 // Peer contains solely public avatar state, never credentials, inventory or account identity.
 type Peer struct {
+	Boat        string          `json:"boat_id,omitempty"`
+	Seat        int             `json:"boat_seat,omitempty"`
 	CharacterID string          `json:"character_id"`
 	Name        string          `json:"name"`
 	Appearance  auth.Appearance `json:"appearance"`
@@ -81,7 +83,7 @@ func (c *Combat) peers(id string, p Position) []Peer {
 			continue
 		}
 		e := c.players[other]
-		peer := Peer{CharacterID: other, Name: q.ch.Name, Appearance: q.ch.Appearance, Level: q.ch.Level, X: at.X, Z: at.Z, Heading: q.heading, Motion: q.motion, Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent}
+		peer := Peer{Boat: at.Boat, Seat: at.Seat, CharacterID: other, Name: q.ch.Name, Appearance: q.ch.Appearance, Level: q.ch.Level, X: at.X, Z: at.Z, Heading: q.heading, Motion: q.motion, Dead: e.hp <= 0, AttackEvent: e.attackEvent, HurtEvent: e.hurtEvent}
 		if localArea != "" && localArea == c.movement.pvpArea(at) {
 			peer.Arena = localArea == "arena"
 			peer.PvP, peer.HP, peer.MaxHP = true, int(math.Ceil(e.hp)), e.maxHP

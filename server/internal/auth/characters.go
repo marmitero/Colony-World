@@ -33,6 +33,7 @@ type ItemStack struct {
 	Quantity int    `json:"quantity"`
 }
 type Character struct {
+	BoatCargo     []ItemStack           `json:"boat_cargo,omitempty"`
 	Market        MarketWallet          `json:"market,omitempty"`
 	Buffs         map[string]Buff       `json:"buffs,omitempty"`
 	Residence     *Residence            `json:"residence,omitempty"`

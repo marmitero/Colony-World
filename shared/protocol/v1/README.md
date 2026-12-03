@@ -146,3 +146,7 @@ Health e hello anunciam `phase=P2.4.1`. As posições de rede e os saves continu
 ## P2.4.2 — Hidrografia
 
 Health e hello anunciam `phase=P2.4.2`. Os catálogos de colisão passam a compartilhar perfis de rios, lagoas e costa entre cliente e servidor, com janelas de passagem nas pontes e no cais. As posições de rede e os saves continuam em X/Z. A correnteza e as ondas são efeitos visuais.
+
+## P3.1 — Navegação costeira
+
+Health e hello anunciam `phase=P3.1`. `POST /v1/world/naval` recebe `op` e, para carga, `item` e `quantity`. O servidor define o barco, a vaga, as permissões, os assentos e os limites da água. Estado completo e movimento compacto incluem `boat_id`, `boat_seat` e `naval` por proximidade. A carga no bloco `naval` pertence apenas ao personagem autenticado.

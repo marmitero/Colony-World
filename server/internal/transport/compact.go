@@ -13,6 +13,7 @@ type cadence struct {
 	region, instance    string
 }
 type compactView struct {
+	Naval     *world.NavalView `json:"naval,omitempty"`
 	Farm      *[]auth.FarmView `json:"farm,omitempty"`
 	Creative  bool             `json:"creative"`
 	Buildings *[]auth.Building `json:"buildings,omitempty"`
@@ -38,7 +39,7 @@ func (c compactCadence) view(key string, st world.Snapshot, now time.Time, force
 	force = force || st.Map != prev.region || st.Instance != prev.instance
 	prev.last = now
 	prev.region, prev.instance = st.Map, st.Instance
-	result := compactView{nil, st.Creative, nil, st.Position, st.Combat, nil, st.Gather, st.Peers, st.Careers, st.Refine, st.CraftCD, true}
+	result := compactView{st.Naval, nil, st.Creative, nil, st.Position, st.Combat, nil, st.Gather, st.Peers, st.Careers, st.Refine, st.CraftCD, true}
 	if force || now.Sub(prev.mobs) >= 200*time.Millisecond {
 		prev.mobs = now
 	} else {

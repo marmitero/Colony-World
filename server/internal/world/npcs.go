@@ -43,7 +43,7 @@ func (s *Service) NearNPC(character string, n NPC) bool {
 	if region == "" {
 		region = "bravamar"
 	}
-	return p.Instance == "" && p.Map == region && math.Hypot(p.X-n.X, p.Z-n.Z) <= InteractionDistance
+	return p.Boat == "" && p.Instance == "" && p.Map == region && math.Hypot(p.X-n.X, p.Z-n.Z) <= InteractionDistance
 }
 
 func (s *Service) NearAnyNPC(character string, ids ...string) bool {

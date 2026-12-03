@@ -45,6 +45,8 @@ var creative:=false
 var running:=false
 var authority:=Vector2.ZERO
 var zone:="safe"
+var boat_id:=""
+var boat_seat:=0
 var online:=true
 var retry_at:=0
 var retry_delay:=1000
@@ -134,6 +136,9 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 		break
 	position=Vector3(state["x"],world.ground_at(Vector2(state["x"],state["z"])),state["z"])
 	authority=Vector2(position.x,position.z)
+	boat_id=state.get("boat_id","")
+	boat_seat=int(state.get("boat_seat",0))
+	if boat_id!="":position=world.crew_seat(boat_seat,position)
 	zone=state.get("zone","safe")
 	creative=state.get("creative",false)
 	http=HTTPRequest.new()
@@ -261,17 +266,22 @@ func _physics_process(delta:float)->void:
 	var step:=desired*speed*(accepted_ms/1000.0)
 	var p:=Vector2(position.x,position.z)
 	var next:=p+step
-	if not walkable(next):
-		if walkable(Vector2(next.x,p.y)):next.y=p.y
-		elif walkable(Vector2(p.x,next.y)):next.x=p.x
-		else:next=p
-	var valid_step:=next-p
-	velocity=Vector3(valid_step.x,0,valid_step.y)/maxf(delta,.001)
-	move_and_slide()
-	position.y=world.ground_at(Vector2(position.x,position.z))
-	visual.position=visual.position.lerp(Vector3.ZERO,minf(delta*12.0,1.0))
-	ground_visual()
-	var actual:=Vector2(position.x-prev.x,position.z-prev.z)
+	if boat_id!="":
+		position=world.crew_seat(boat_seat,position)
+		visual.position=Vector3.ZERO
+		velocity=Vector3.ZERO
+	else:
+		if not walkable(next):
+			if walkable(Vector2(next.x,p.y)):next.y=p.y
+			elif walkable(Vector2(p.x,next.y)):next.x=p.x
+			else:next=p
+		var valid_step:=next-p
+		velocity=Vector3(valid_step.x,0,valid_step.y)/maxf(delta,.001)
+		move_and_slide()
+		position.y=world.ground_at(Vector2(position.x,position.z))
+		visual.position=visual.position.lerp(Vector3.ZERO,minf(delta*12.0,1.0))
+		ground_visual()
+	var actual:=Vector2(position.x-prev.x,position.z-prev.z) if boat_id=="" else Vector2.ZERO
 	if target is Vector2 and accepted_ms>.001:
 		var remaining:=Vector2(position.x,position.z).distance_to(walk_path[0])
 		if remaining<route_best_distance-.04:
@@ -320,6 +330,7 @@ func _physics_process(delta:float)->void:
 		send()
 
 func ground_visual()->void:
+	if boat_id!="":return
 	var displayed:=position+visual.position
 	visual.position.y=world.ground_at(Vector2(displayed.x,displayed.z))-position.y
 
@@ -384,7 +395,7 @@ func action(path:String,body:Dictionary)->void:
 		queued_path=path
 		queued_body=body
 		return
-	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn","/v1/world/residence","/v1/world/building","/v1/world/dev/residence"]:
+	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn","/v1/world/residence","/v1/world/building","/v1/world/dev/residence","/v1/world/naval"]:
 		pending_steps.clear()
 		pending_ms=0.0
 	request_action=path
@@ -407,6 +418,10 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 			state_changed.emit()
 			return
 		action_feedback.emit("Comando de teste indisponível. Inicie pelo jogar.bat com personagem vivo.")
+		state_changed.emit()
+		return
+	if action_path=="/v1/world/naval" and code==409:
+		action_feedback.emit("Manobra indisponível. Confira o cais, a tripulação ou o porão.")
 		state_changed.emit()
 		return
 	if action_path=="/v1/world/contracts" and code==409:
@@ -480,27 +495,35 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	authority=Vector2(data["x"],data["z"])
 	zone=data.get("zone","safe")
 	world.apply_combat(data.get("combat",{}))
+	var next_boat:=String(data.get("boat_id",""))
+	var changed_boat:=next_boat!=boat_id
+	boat_id=next_boat
+	boat_seat=int(data.get("boat_seat",0))
+	world.apply_naval(data.get("naval",{}))
 	world.apply_peers(data.get("peers",[]))
 	received+=1
 	if data.get("compact",false):compact_replies+=1
 	# A response acknowledges only sent inputs. Replay unsent input on the
 	# authoritative position instead of comparing it to a newer client frame.
 	var previous_display:=position+visual.position
-	var hard:bool=changed_instance or action_path=="/v1/world/dev/residence" or action_path=="/v1/world/respawn" or action_path=="reconnect" or dead
+	var hard:bool=changed_boat or changed_instance or action_path=="/v1/world/dev/residence" or action_path=="/v1/world/respawn" or action_path=="reconnect" or dead
 	if hard:
 		pending_steps.clear()
 		pending_ms=0.0
-	var predicted:=authority if hard else replay_pending(authority)
-	position=Vector3(predicted.x,world.ground_at(predicted),predicted.y)
+	var predicted:=authority if hard or boat_id!="" else replay_pending(authority)
+	if boat_id!="":
+		position=world.crew_seat(boat_seat,position)
+	else:
+		position=Vector3(predicted.x,world.ground_at(predicted),predicted.y)
 	var correction:=previous_display-position
-	if hard or correction.length()>2.4:
-		if not hard:hard_corrections+=1
+	if hard or boat_id!="" or correction.length()>2.4:
+		if not hard and boat_id=="":hard_corrections+=1
 		visual.position=Vector3.ZERO
 	else:
 		if correction.length()>.05:reconciliations+=1
 		visual.position=correction
 	ground_visual()
-	if changed_instance or action_path in ["/v1/world/dev/residence","/v1/world/respawn"]:
+	if changed_boat or changed_instance or action_path in ["/v1/world/dev/residence","/v1/world/respawn"]:
 		cancel_destination()
 		cancel_auto_attack()
 		world.set_focus(position,world.zoom)
@@ -558,6 +581,7 @@ func apply_combat(data:Dictionary)->void:
 	hurt_event=data.get("hurt_event",0)
 
 func start_auto_attack(id:String,kind:String="basic")->void:
+	if boat_id!="":return
 	cancel_gather()
 	var targets:Dictionary=world.combat_targets()
 	if dead or interaction_locked or not targets.has(id):return
@@ -598,6 +622,7 @@ func cancel_destination()->void:
 	route_best_distance=INF
 
 func walk_to(destination:Vector2,retry:bool=false)->void:
+	if boat_id!="":return
 	if dead or interaction_locked:return
 	if not walkable(destination):
 		action_feedback.emit("Escolha um destino em terreno acessível.")
@@ -718,6 +743,7 @@ func show_equipped_weapon()->void:
 
 
 func start_gather(id:String,continuous:bool)->void:
+	if boat_id!="":return
 	if dead or interaction_locked or gathering_requested or id=="":return
 	cancel_auto_attack()
 	cancel_destination()

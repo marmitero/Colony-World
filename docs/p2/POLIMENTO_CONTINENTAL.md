@@ -43,4 +43,4 @@ O smoke test `outdoor_visual_smoke.gd` verifica a altura da malha, a caminhada e
 
 ## Sequência após o aceite
 
-A **P3.1** fica para o piloto costeiro de cais e barcos. A **P3.2** fica para a travessia de mar aberto e o arquipélago, quando a navegação costeira estiver validada. A rodada de [otimização](../ROADMAP_OTIMIZACAO.md) usa o resultado das duas etapas navais e deste polimento como linha de base.
+A [P3.1](../p3/P3.1.md) aplica o acabamento costeiro aprovado na [P2.4.2](HIDROGRAFIA.md) ao piloto de cais e barcos. A **P3.2** fica para a travessia de mar aberto e o arquipélago, quando a navegação costeira estiver validada. A rodada de [otimização](../ROADMAP_OTIMIZACAO.md) usa o resultado das duas etapas navais e deste polimento como linha de base.

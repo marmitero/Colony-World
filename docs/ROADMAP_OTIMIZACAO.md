@@ -1,6 +1,6 @@
 # Colony World — Otimização após o polimento e a P3
 
-A rodada de otimização começa após o aceite visual e a conclusão da P3.1 e da P3.2. A referência visual inicial está no [relatório do polimento continental](p2/POLIMENTO_CONTINENTAL.md). A medição do primeiro barco com tripulação, feita durante a P3, complementará essa referência.
+A rodada de otimização começa após o aceite visual e a conclusão da P3.1 e da P3.2. A referência visual inicial está no [relatório do polimento continental](p2/POLIMENTO_CONTINENTAL.md). A [medição do primeiro barco com tripulação](p3/P3.1.md#medição-visual-inicial) complementa essa referência.
 
 | Ordem | Trabalho | Como validar |
 |---|---|---|

@@ -16,6 +16,9 @@ func (s *Service) inArena(p Position) bool {
 }
 
 func (s *Service) pvpArea(p Position) string {
+	if p.Boat != "" {
+		return ""
+	}
 	if p.Instance != "" {
 		return ""
 	}

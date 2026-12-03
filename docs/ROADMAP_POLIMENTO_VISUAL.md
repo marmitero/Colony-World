@@ -2,7 +2,7 @@
 
 **Revisão documental de 02/12/2026.** Este é um backlog independente. O trabalho ativo continua sendo a expansão mapa a mapa, com carregamento por células desde o piloto do Baixio da Ferraria. O polimento amplo entra depois que o carregamento e a travessia do piloto tiverem uma linha de base. Uma célula experimental com arte representativa pode então medir o custo real de materiais, vegetação, sombras e partículas antes de replicar o visual pelas regiões. A costa da ilha e a navegação pertencem às etapas próprias do mapa.
 
-A sequência visual foi antecipada para antes da P3. A [entrega continental](p2/POLIMENTO_CONTINENTAL.md) registra os resultados, o perfil leve e a medição do piloto. A P3.1 e a P3.2 seguem previstas para depois desse aceite. O [roadmap de otimização](ROADMAP_OTIMIZACAO.md) cobre a rodada posterior ao polimento e à expansão naval.
+A sequência visual foi antecipada para antes da P3. A [entrega continental](p2/POLIMENTO_CONTINENTAL.md) registra os resultados, o perfil leve e a medição do piloto. O acabamento de [rios, margens e litoral](p2/HIDROGRAFIA.md) foi aprovado em 03/12/2026 e vira referência para as próximas etapas. O [piloto costeiro P3.1](p3/P3.1.md) é o primeiro a aplicá-lo. O [roadmap de otimização](ROADMAP_OTIMIZACAO.md) cobre a rodada posterior ao polimento e à expansão naval.
 
 ## Compatibilidade com o projeto
 

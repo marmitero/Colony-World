@@ -71,6 +71,8 @@ type Geometry struct {
 	Boxes  []Box          `json:"boxes"`
 }
 type Position struct {
+	Boat        string  `json:"boat_id,omitempty"`
+	Seat        int     `json:"boat_seat,omitempty"`
 	Instance    string  `json:"instance,omitempty"`
 	Map         string  `json:"map"`
 	X           float64 `json:"x"`
@@ -101,6 +103,8 @@ type entry struct {
 	returnPosition *Position
 }
 type Service struct {
+	boat               CoastalBoat
+	boatActivity       time.Time
 	mu                 sync.Mutex
 	geom               Geometry
 	prado              Geometry
@@ -218,7 +222,7 @@ func (s *Service) moveWithFactor(id string, in Input, factor float64) (Position,
 		}
 		v.credit = math.Min(.06, math.Max(0, available))
 	}
-	if v.Instance != "" {
+	if v.Instance != "" || v.Boat != "" {
 		s.states[id] = v
 		return v.Position, nil
 	}
@@ -242,6 +246,10 @@ func (s *Service) classify(v *Position) {
 	}
 }
 func (s *Service) applyMotion(v *entry, dx, dz float64, run bool, dt, factor float64) {
+	if v.Boat != "" {
+		s.sail(v, dx, dz, dt)
+		return
+	}
 	if dt <= 0 || dx == 0 && dz == 0 {
 		return
 	}
