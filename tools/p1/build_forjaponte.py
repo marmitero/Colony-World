@@ -14,6 +14,15 @@ def mirror(name,data):
  for folder in (c,s):save(folder/name,data)
 world=read(c/"regions.json")
 world["northwest"]=[dict(id=k,title=t,origin=o,bounds=b) for k,t,o,b,*_ in regions]
+# Keep the original corridor, coordinates and identifiers. The new terraces
+# occupy previously unused space north of the pass.
+baixio_extensions=[
+ [-340,-290,-121,-99],
+ [-380,-250,-162,-121],
+ [-490,-90,-401,-162],
+ [-460,-120,-463,-401],
+]
+next(region for region in world["northwest"] if region["id"]=="baixio")["extensions"]=baixio_extensions
 mirror("regions.json",world)
 resources=[item for item in read(c/"resources.json") if not item["id"].startswith(("corredor_","baixio_"))]
 mobs=[item for item in read(s/"mobs.json") if not item["id"].startswith(("corredor_","baixio_"))]
@@ -24,21 +33,23 @@ for key,title,(ox,oz),bounds,road,color in regions:
  rng=random.Random(key)
  def surface(name,v,f,tint):
   meshes.append(dict(id=key+"_"+name,color=tint,variation=True,vertices=v,faces=f))
- def grid(name,xa,xb,za,zb,height,tint):
-  xs=sorted({xa,xb,*range(math.ceil(xa),math.ceil(xb),4)})
-  zs=sorted({za,zb,*range(math.ceil(za),math.ceil(zb),4)})
+ def grid(name,xa,xb,za,zb,height,tint,step=4):
+  xs=sorted({xa,xb,*range(math.ceil(xa),math.ceil(xb),step)})
+  zs=sorted({za,zb,*range(math.ceil(za),math.ceil(zb),step)})
   v=[[x,height,z] for z in zs for x in xs]; f=[]
   for iz in range(len(zs)-1):
    for ix in range(len(xs)-1):
     i=iz*len(xs)+ix; j=i+len(xs)
     f.extend([[i,i+1,j+1],[i,j+1,j]])
   surface(name,v,f,tint)
- def strip(name,points,tint,half=2.3,height=.025):
+ def strip(name,points,tint,half=2.3,height=.025,clamp=True):
   v=[];f=[]
   for i,(x,z) in enumerate(points):
    a,b=points[max(0,i-1)],points[min(len(points)-1,i+1)]
    dx,dz=b[0]-a[0],b[1]-a[1];length=math.hypot(dx,dz)
-   v.extend([[max(x0,min(x1,x-dz/length*half)),height,z+dx/length*half],[max(x0,min(x1,x+dz/length*half)),height,z-dx/length*half]])
+   left,right=x-dz/length*half,x+dz/length*half
+   if clamp:left,right=max(x0,min(x1,left)),max(x0,min(x1,right))
+   v.extend([[left,height,z+dx/length*half],[right,height,z-dx/length*half]])
    if i:f.extend([[2*i-2,2*i-1,2*i],[2*i-1,2*i+1,2*i]])
   surface(name,v,f,tint)
  def place(asset,x,z,label="",kind="prop",source="",scale=1,solid=None,r=0,y=0):
@@ -115,6 +126,42 @@ for key,title,(ox,oz),bounds,road,color in regions:
     x,z=round(rng.uniform(x0+2,x1-2),2),round(rng.uniform(low+2,high-2),2)
     if abs(x)<7 or any(abs(z-crossing)<4 for crossing,_ in crossings) or any(math.dist((x,z),(p["x"],p["z"]))<4 for p in items):continue
     place(rng.choice(["grass","bush","flowers","rock","tree"]),x,z,scale=round(rng.uniform(.65,1.15),2))
+  for i,(xa,xb,za,zb) in enumerate(baixio_extensions):
+   grid(f"floor_norte_{i}",xa-ox,xb-ox,za-oz,zb-oz,0,color,8)
+
+  def northern_trail(name,points):
+   # Short segments keep a visual cell from owning a long stretch of trail.
+   sampled=[points[0]]
+   for (x,z),(nx,nz) in zip(points,points[1:]):
+    count=math.ceil(math.dist((x,z),(nx,nz))/8)
+    sampled.extend((x+(nx-x)*i/count,z+(nz-z)*i/count) for i in range(1,count+1))
+   strip(name,[(x-ox,z-oz) for x,z in sampled],"#ac9b76",1.7,clamp=False)
+
+  northern_trail("trilha_norte_oeste",[(-298,-89),(-300,-120),(-321,-151),(-346,-184),(-381,-212),(-418,-249),(-430,-286),(-395,-320),(-358,-355),(-324,-385),(-300,-427)])
+  northern_trail("trilha_norte_leste",[(-321,-151),(-278,-178),(-235,-203),(-193,-218),(-156,-248),(-170,-288),(-206,-326),(-249,-359),(-295,-383),(-316,-399)])
+
+  for x,z,asset,label in [
+   (-312,-112,"cart","Trilhas do Baixio"),
+   (-425,-277,"arch","Pedreira Alta"),
+   (-153,-250,"gazebo","Posto dos Mineiros"),
+   (-300,-435,"well","Marco da Nascente"),
+  ]:
+   place(asset,x-ox,z-oz,label,"landmark")
+  for x,z in [(-437,-267),(-412,-292),(-452,-296),(-393,-236),(-175,-260),(-183,-212),(-147,-284),(-213,-315),(-311,-443),(-280,-425),(-338,-405)]:
+   node("boulder","rust","Pedra da ferraria","rust_stone","pickaxe",x-ox,z-oz,2,.65,(.5,.5,1))
+  for x,z in [(-449,-280),(-418,-312),(-395,-255),(-153,-278),(-184,-246),(-267,-427)]:
+   mob("rust_raider","rust","Salteador do Baixio",9,x-ox,z-oz)
+  for cx,cz in [(-419,-280),(-161,-251),(-302,-428),(-347,-187),(-375,-340),(-235,-335),(-258,-223),(-433,-366),(-125,-340)]:
+   for _ in range(20):
+    x,z=round(cx-ox+rng.uniform(-24,24),2),round(cz-oz+rng.uniform(-18,18),2)
+    if not any(xa+2<x+ox<xb-2 and za+2<z+oz<zb-2 for xa,xb,za,zb in baixio_extensions):continue
+    if any(math.dist((x,z),(p["x"],p["z"]))<4 for p in items):continue
+    place(rng.choice(["grass","bush","flowers","rock","tree"]),x,z,scale=round(rng.uniform(.65,1.15),2))
+
+ if key=="baixio":
+  x0=min(x0,min(b[0] for b in baixio_extensions)-ox)
+  x1=max(x1,max(b[1] for b in baixio_extensions)-ox)
+  z0=min(z0,min(b[2] for b in baixio_extensions)-oz)
  save(c/(key+".json"),dict(meshes=meshes,placements=items))
  mirror(key+"_collision.json",dict(version=1,spawn=[2,6],bounds=[x0,x1,z0],max_z=z1,radius=.32,arena=dict(center=[0,0],radius=-1),piers=[],boxes=boxes))
 save(s/"mobs.json",mobs);mirror("resources.json",resources);mirror("npcs.json",npcs)

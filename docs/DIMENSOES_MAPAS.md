@@ -8,7 +8,7 @@ Medidas no plano horizontal, com 1 unidade do mundo igual a 1 metro. X é a larg
 | Bosque do Orvalho | 95 m | 89 m | −142,5 a −47,5 | −47,5 a 41,5 |
 | Prado das Cercas | 95 m | 89 m | −237,5 a −142,5 | −47,5 a 41,5 |
 | Corredor do Prado | 52,5 m | 67 m | −290 a −237,5 | −47 a 20 |
-| Baixio da Ferraria | 50 m | 136 m | −340 a −290 | −99 a 37 |
+| Baixio da Ferraria | 400 m | 500 m | −490 a −90 | −463 a 37 |
 | Forjaponte | 62 m | 66 m | −402 a −340 | −76 a −10 |
 | Desfiladeiro Ferrugem | 95 m | 89 m | 47,5 a 142,5 | −47,5 a 41,5 |
 
@@ -17,3 +17,5 @@ Em Bravamar, o limite sul acompanha a costa e o máximo inclui a ponta caminháv
 ## Ampliação do Baixio
 
 O Baixio passou de 50 × 67 m para 50 × 136 m. O Pátio da Pedreira e o Abrigo da Várzea dão destino às novas trilhas, com rochas para coleta e grupos de salteadores afastados da estrada principal. Duas pontes laterais cruzam o riacho. O alinhamento da estrada e as entradas pelo Corredor do Prado e por Forjaponte mantêm as coordenadas anteriores.
+
+A expansão norte levou o envelope do Baixio a 400 × 500 m. O contorno recortado cobre cerca de 0,130 km². Confira a [descrição do novo setor](p1/BAIXIO_CELULAS.md#expansão-do-baixio).

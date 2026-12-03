@@ -20,6 +20,13 @@ func run()->void:
 	ok=ok and world.visual_cell_roots.has(bridge_cell) and not world.visual_cell_roots.has(bank_cell)
 	world.update_visual_cells(far_bank,true)
 	ok=ok and world.visual_cell_roots.has(bank_cell) and world.visual_cell_roots.has(bridge_cell)
+	var north:=Vector2(-300,-430)
+	var north_cell:=world.visual_cell_key(north)
+	world.update_visual_cells(north,true)
+	ok=ok and world.region_at(north.x,north.y)=="baixio"
+	ok=ok and world.region_at(-410,-120)!="baixio" and world.region_at(-345,-31)=="forjaponte"
+	ok=ok and world.visual_cell_roots.has(north_cell) and not world.visual_cell_roots.has(bridge_cell)
+	ok=ok and world.visual_cell_roots.size()<world.visual_cells.size()
 	world.update_visual_cells(Vector2.ZERO)
 	ok=ok and world.visual_cell_roots.is_empty()
 	for frame in range(240):

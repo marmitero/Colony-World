@@ -161,9 +161,36 @@ func TestBaixioExpandedBanksAndCrossings(t *testing.T) {
 			t.Fatalf("creek walkable outside the bridges at z=%.2f", z)
 		}
 	}
-	for _, z := range []float64{-99.1, 37.1} {
+	for _, z := range []float64{-463.1, 37.1} {
 		if s.Region(-330, z) == "baixio" || s.Walkable(-330, z) {
 			t.Fatalf("outer edge open at z=%.2f", z)
+		}
+	}
+}
+
+func TestBaixioNorthernExpansion(t *testing.T) {
+	s := New()
+	for z := -90.0; z >= -462; z -= .25 {
+		if s.Region(-300, z) != "baixio" || !s.Walkable(-300, z) {
+			t.Fatalf("north passage blocked at z=%.2f", z)
+		}
+	}
+	for _, x := range []float64{-489, -91} {
+		if s.Region(x, -320) != "baixio" || !s.Walkable(x, -320) {
+			t.Fatalf("expanded bank blocked at x=%.2f", x)
+		}
+	}
+	for _, p := range [][2]float64{{-491, -320}, {-89, -320}, {-410, -120}, {-300, -464}} {
+		if s.Region(p[0], p[1]) == "baixio" || s.Walkable(p[0], p[1]) {
+			t.Fatalf("point outside silhouette is walkable: %v", p)
+		}
+	}
+	for _, p := range []struct {
+		x, z   float64
+		region string
+	}{{-345, -31, "forjaponte"}, {-285, -16, "corredor"}} {
+		if got := s.Region(p.x, p.z); got != p.region {
+			t.Fatalf("neighbor overwritten: got %s, want %s", got, p.region)
 		}
 	}
 }

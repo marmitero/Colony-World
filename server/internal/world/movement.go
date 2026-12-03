@@ -32,9 +32,10 @@ var baixioData []byte
 var forjaponteData []byte
 
 type NorthwestRegion struct {
-	ID     string     `json:"id"`
-	Origin [2]float64 `json:"origin"`
-	Bounds [4]float64 `json:"bounds"`
+	ID         string       `json:"id"`
+	Origin     [2]float64   `json:"origin"`
+	Bounds     [4]float64   `json:"bounds"`
+	Extensions [][4]float64 `json:"extensions,omitempty"`
 }
 
 //go:embed regions.json
@@ -305,12 +306,20 @@ func (g Geometry) Walkable(x, z float64) bool {
 	return true
 }
 
+func withinRegionBounds(b [4]float64, x, z float64) bool {
+	return x >= b[0] && x < b[1] && z >= b[2] && z <= b[3]
+}
+
 // Region is descriptive only; movement never changes coordinates on crossing.
 func (s *Service) Region(x, z float64) string {
 	for _, region := range s.regions.Northwest {
-		b := region.Bounds
-		if x >= b[0] && x < b[1] && z >= b[2] && z <= b[3] {
+		if withinRegionBounds(region.Bounds, x, z) {
 			return region.ID
+		}
+		for _, bounds := range region.Extensions {
+			if withinRegionBounds(bounds, x, z) {
+				return region.ID
+			}
 		}
 	}
 	if x < s.regions.PradoBoundaryX {

@@ -140,7 +140,7 @@ func _ready()->void:
 			for v in mesh["vertices"]:
 				v[0]+=origin[0]
 				v[2]+=origin[1]
-			if district["id"]=="baixio" and mesh["id"] in ["baixio_floor","baixio_riacho"]:
+			if district["id"]=="baixio" and (String(mesh["id"]).begins_with("baixio_floor") or mesh["id"]=="baixio_riacho" or String(mesh["id"]).begins_with("baixio_trilha_norte")):
 				index_cell_surface(mesh)
 			else:
 				layout["meshes"].append(mesh)
@@ -911,10 +911,14 @@ func nearest_resource()->String:
 	return result
 
 
+func within_region_bounds(bounds:Array,x:float,z:float)->bool:
+	return x>=float(bounds[0]) and x<float(bounds[1]) and z>=float(bounds[2]) and z<=float(bounds[3])
+
 func region_at(x:float,z:float)->String:
 	for district in region_geometry.get("northwest",[]):
-		var b:Array=district["bounds"]
-		if x>=float(b[0]) and x<float(b[1]) and z>=float(b[2]) and z<=float(b[3]):return district["id"]
+		if within_region_bounds(district["bounds"],x,z):return district["id"]
+		for bounds in district.get("extensions",[]):
+			if within_region_bounds(bounds,x,z):return district["id"]
 	if x<float(region_geometry["prado_boundary_x"]):return "prado"
 	if x<float(region_geometry["boundary_x"]):return "bosque"
 	if x>float(region_geometry["rust_boundary_x"]):return "ferrugem"
