@@ -9,6 +9,7 @@ uniform bool fine_ripples = true;
 uniform int profile = 0; // Legacy, river, sea, pond and ocean.
 uniform float flow_rate = 0.0;
 uniform float sea_level = -.58;
+uniform vec4 sheltered_cove = vec4(0.0);
 #include "res://world/visual/coast_distance.gdshaderinc"
 varying vec3 water_world;
 
@@ -24,11 +25,16 @@ float noise_2d(vec2 p) {
 	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
 }
 
+float cove_shelter(vec2 position) {
+	vec2 local = (position-sheltered_cove.xy)/max(vec2(1.0),sheltered_cove.zw);
+	return 1.0-smoothstep(.54,1.02,length(local));
+}
+
 void vertex() {
 	water_world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	vec2 p = water_world.xz;
 	float coast_fade = profile==2 ? smoothstep(.5,5.0,UV2.x) : 1.0;
-	if (profile==4) { coast_fade = smoothstep(1.0,9.0,shore_distance(p)); }
+	if (profile==4) { coast_fade = smoothstep(1.0,9.0,shore_distance(p))*mix(1.0,.18,cove_shelter(p)); }
 	if (profile==1 && use_coast) {
 		float estuary = smoothstep(-4.0,2.6,shore_distance(p));
 		VERTEX.y = mix(VERTEX.y,sea_level+.012,estuary);
@@ -41,6 +47,8 @@ void fragment() {
 	vec2 p = water_world.xz;
 	float bank = profile==4 ? max(0.0, shore_distance(p)) : profile==0 ? 5.0 : max(0.0,UV2.x);
 	float depth = profile==4 ? 7.0*smoothstep(-1.7,18.0,bank) : profile==0 ? 1.3 : max(0.0,UV2.y);
+	float shelter = profile==4 ? cove_shelter(p) : 0.0;
+	depth *= mix(1.0,.47,shelter);
 	vec2 detail_uv = profile==1 ? vec2(UV.x-TIME*flow_rate,UV.y) : p;
 	float a;
 	float b;
@@ -54,7 +62,7 @@ void fragment() {
 	float ripple = .60*sin(a)+.40*sin(b);
 	if (fine_ripples) ripple += .14*sin(dot(detail_uv,vec2(3.7,-5.8))+TIME*.22+b);
 	vec3 wave_normal = mat3(VIEW_MATRIX)*vec3(.075*cos(a),0,.092*cos(b));
-	vec3 disturbed = normalize(NORMAL+wave_normal);
+	vec3 disturbed = normalize(NORMAL+wave_normal*mix(1.0,.24,shelter));
 	float fresnel = pow(1.0-clamp(dot(disturbed,VIEW),0.0,1.0),3.0);
 	float surface_glint = smoothstep(.75,.99,ripple)*(.20+.18*fresnel);
 
@@ -64,10 +72,11 @@ void fragment() {
 	float stone = smoothstep(.61,.90,noise_2d(p*5.8)) * .18;
 	vec3 bed = mix(vec3(.103,.091,.053),vec3(.26,.22,.129),sediment)+stone*vec3(.6,.55,.40);
 	vec3 water = mix(deep_color.rgb,glow_color.rgb,.18+.12*ripple+.32*fresnel);
+	water = mix(water,vec3(.085,.28,.26),shelter*.44);
 	vec3 tint = mix(water,bed,attenuation*(.90-.47*fresnel));
 	float caustic = smoothstep(.67,.98,sin(a+b)*.51+.54*sin(1.53*b-a));
 	tint += vec3(.12,.145,.096)*caustic*attenuation*.52;
-	tint += vec3(.18,.23,.23)*surface_glint;
+	tint += vec3(.18,.23,.23)*surface_glint*mix(1.0,.38,shelter);
 
 	float foam = 0.0;
 	if (profile==2 || profile==4) {
@@ -91,8 +100,8 @@ void fragment() {
 		tint = mix(tint,vec3(.17,.32,.32),mix_tide);
 		foam *= 1.0-mix_tide;
 	}
-	ALBEDO=mix(tint,vec3(.63,.74,.69),foam*.68);
+	ALBEDO=mix(tint,vec3(.63,.74,.69),foam*.68*mix(1.0,.36,shelter));
 	NORMAL=disturbed;
-	ROUGHNESS=mix(.31,.66,foam);
+	ROUGHNESS=mix(.31,.66,foam)+.09*shelter;
 	SPECULAR=.22;
 }

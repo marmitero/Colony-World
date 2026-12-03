@@ -16,6 +16,7 @@ const Shoreline=preload("res://world/visual/shoreline.gd")
 var shoreline:=Shoreline.new()
 const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
 var naval:Dictionary={}
+var coastal_regions:Array[Dictionary]=[]
 var voyage:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/voyage.json"))
 var coastal_boat:Node3D
 var player:CharacterBody3D
@@ -154,6 +155,10 @@ func _ready()->void:
 		placement["z"]+=prado_offset.y
 		add_public_placement(placement)
 	for district in region_geometry.get("districts",[]):
+		if district.has("coastal_land"):
+			var outline:=PackedVector2Array()
+			for p in district["coastal_land"]:outline.append(Vector2(p[0],p[1]))
+			coastal_regions.append({"id":district["id"],"outline":outline,"bounds":district["coastal_bounds"]})
 		var origin:Array=district["origin"]
 		var geometry:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/"+String(district["id"])+"_collision.json"))
 		for profile in geometry.get("waters",[]):
@@ -417,7 +422,7 @@ func prepare_surfaces()->void:
 			for v in mesh["vertices"]:extent=extent.expand(Vector2(v[0],v[2]))
 			mesh["boards"]=1 if extent.size.x>extent.size.y else 2
 		if not ground_mesh and not id.begins_with("gable_") and not id.begins_with("dock_post"):
-			if not water and not deck:terrain.conform(mesh,id.begins_with("farol_vigilia_"))
+			if not water and not deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail")
 			if mesh.get("hydro","")!="ocean":terrain.index(mesh,terrain.planted if water else terrain.overlays)
 		if ground_mesh:
 			layout["meshes"].append(distant_patch(mesh))
@@ -1167,6 +1172,9 @@ func region_at(x:float,z:float)->String:
 		if within_region_bounds(district["bounds"],x,z):return district["id"]
 		for bounds in district.get("extensions",[]):
 			if within_region_bounds(bounds,x,z):return district["id"]
+	for region in coastal_regions:
+		if within_region_bounds(region["bounds"],x,z) and Geometry2D.is_point_in_polygon(Vector2(x,z),region["outline"]):
+			return region["id"]
 	if x<float(region_geometry["prado_boundary_x"]):return "prado"
 	if x<float(region_geometry["boundary_x"]):return "bosque"
 	if x>=float(region_geometry["rust_boundary_x"]):return "ferrugem"

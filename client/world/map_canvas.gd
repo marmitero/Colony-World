@@ -37,11 +37,18 @@ func setup(village:Node3D, mini:bool)->void:
 			["Desfiladeiro Ferrugem","rust_offset",Color("#8c6250")]]:
 		var origin:Array=geo[entry[1]]
 		add_region(entry[0],[origin[0]-47.5,origin[0]+47.5,origin[1]-44.5,origin[1]+44.5],entry[2])
-	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d"),"varzea":Color("#638c92"),"charco":Color("#506f83"),"porto_junco":Color("#708952"),"costa_mares":Color("#6895a3"),"mata_sal":Color("#598591"),"vigilia_alta":Color("#77905c"),"passagem_cedros":Color("#789ca9"),"farol_vigilia":Color("#799260")}
+	var tints:={"corredor":Color("#737d51"),"baixio":Color("#7e7855"),"forjaponte":Color("#88936d"),"recanto":Color("#a7935d"),"varzea":Color("#768c60"),"charco":Color("#506f83"),"porto_junco":Color("#708952"),"costa_mares":Color("#6895a3"),"mata_sal":Color("#598591"),"vigilia_alta":Color("#77905c"),"passagem_cedros":Color("#789ca9"),"farol_vigilia":Color("#799260")}
 	for district in geo.get("districts",[]):
 		var name:=String(district["title"]).split(" · ")[0]
 		var tint:Color=Color("#ac5757") if district.get("pvp",false) else tints.get(district["id"],Color("#7a815b"))
 		add_region(name,district["bounds"],tint)
+		if district.has("coastal_land"):
+			var outline:=PackedVector2Array()
+			for p in district["coastal_land"]:outline.append(Vector2(p[0],p[1]))
+			var b:Array=district["coastal_bounds"]
+			var footprint:=Rect2(Vector2(b[0],b[2]),Vector2(b[1]-b[0],b[3]-b[2]))
+			bounds=bounds.merge(footprint)
+			regions.append({"name":name,"rect":footprint,"tint":tint,"outline":outline,"pieces":[outline]})
 		for section in district.get("extensions",[]):
 			add_region(name,section,tint)
 	for surface in village.layout["meshes"]:

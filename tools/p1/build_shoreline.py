@@ -55,7 +55,8 @@ def continental_floor(regions):
     for name, (ox, oz) in areas.items():
         layout = read(CLIENT, name)
         footprint = union_all([
-            MultiPoint([(v[0] + ox, v[2] + oz) for v in m["vertices"]]).convex_hull
+            Polygon([(x+ox,z+oz) for x,z in m["coastal_outline"]]) if "coastal_outline" in m
+            else MultiPoint([(v[0] + ox, v[2] + oz) for v in m["vertices"]]).convex_hull
             for m in layout["meshes"]
             if m["id"] == "terrain" or m["id"].endswith("_floor") or m["id"].startswith("baixio_floor_norte_")
         ], grid_size=.01)
@@ -75,6 +76,16 @@ def continental_floor(regions):
     rounding = base.buffer(21, quad_segs=7).buffer(-12, quad_segs=7)
     rippled = [vary_shoreline(orient(p)) for p in get_parts(rounding) if p.area > 40]
     coast = union_all(rippled).union(base.buffer(2.0, quad_segs=4))
+    # Preserve the enclosed water between the two walkable banks. The
+    # mainland closing radius would otherwise divide it at the narrow neck.
+    if any(d.get("coastal_land") for d in regions["districts"] if d["id"]=="varzea"):
+        origin = Point(-118, 409)
+        for component in get_parts(base):
+            for ring in component.interiors:
+                pocket = Polygon(ring)
+                if pocket.covers(origin):
+                    pool = pocket.buffer(-3.3, quad_segs=6).buffer(2.1, quad_segs=6)
+                    coast = coast.difference(pool)
     # Reserve the old channel alongside the Bravamar deck.
     for wet in preserved:
         coast = coast.difference(wet)

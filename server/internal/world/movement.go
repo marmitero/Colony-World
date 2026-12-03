@@ -26,11 +26,13 @@ var pradoData []byte
 var districtCollisions embed.FS
 
 type District struct {
-	PvP        bool         `json:"pvp,omitempty"`
-	ID         string       `json:"id"`
-	Origin     [2]float64   `json:"origin"`
-	Bounds     [4]float64   `json:"bounds"`
-	Extensions [][4]float64 `json:"extensions,omitempty"`
+	CoastalLand   [][2]float64 `json:"coastal_land,omitempty"`
+	CoastalBounds [4]float64   `json:"coastal_bounds,omitempty"`
+	PvP           bool         `json:"pvp,omitempty"`
+	ID            string       `json:"id"`
+	Origin        [2]float64   `json:"origin"`
+	Bounds        [4]float64   `json:"bounds"`
+	Extensions    [][4]float64 `json:"extensions,omitempty"`
 }
 
 //go:embed regions.json
@@ -348,6 +350,13 @@ func (s *Service) Region(x, z float64) string {
 		}
 		for _, bounds := range region.Extensions {
 			if withinRegionBounds(bounds, x, z) {
+				return region.ID
+			}
+		}
+	}
+	for _, region := range s.regions.Districts {
+		if len(region.CoastalLand) > 2 && withinRegionBounds(region.CoastalBounds, x, z) {
+			if inside, _ := polygonPosition(x, z, region.CoastalLand); inside {
 				return region.ID
 			}
 		}

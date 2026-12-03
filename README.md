@@ -239,7 +239,7 @@ Rota segura do sudeste validada e aprovada pelo usuário em 03/12/2026. [Documen
 
 ## P3.2 — Carta de Alto-Mar e Farol da Vigília
 
-Primeiro lote insular disponível para validação. [Rota marítima, licença naval, cidade segura e teste local](docs/p3/P3.2.md). [Revisão visual de praias, rios e litoral](docs/p3/LITORAL.md).
+Primeiro lote insular disponível para validação. [Rota marítima, licença naval, cidade segura e teste local](docs/p3/P3.2.md). [Revisão visual de praias, rios e litoral, incluindo a Enseada dos Salgueiros](docs/p3/LITORAL.md).
 
 ## P3.1 — Navegação costeira de Porto Junco
 

@@ -44,6 +44,7 @@ func attach(parent:Node3D,low:bool)->void:
 	material.set_shader_parameter("glow_color",OCEAN_LIGHT)
 	material.set_shader_parameter("wave_height",.105)
 	material.set_shader_parameter("profile",4)
+	material.set_shader_parameter("sheltered_cove",Vector4(-121.0,415.0,77.0,70.0))
 	material.set_shader_parameter("fine_ripples",not low)
 	ocean=MeshInstance3D.new()
 	ocean.name="Oceano"
