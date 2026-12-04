@@ -239,7 +239,7 @@ Rota segura do sudeste validada e aprovada pelo usuário em 03/12/2026. [Documen
 
 ## P3.2 — Carta de Alto-Mar e Farol da Vigília
 
-Primeiro lote insular disponível para validação. [Rota marítima, licença naval, cidade segura e teste local](docs/p3/P3.2.md). [Margens caminháveis, litoral e Enseada dos Salgueiros](docs/p3/LITORAL.md).
+Navegação livre aprovada pelo usuário em 04/12/2026. [Carta náutica, licença naval, Farol da Vigília e teste local](docs/p3/P3.2.md). [Margens caminháveis, litoral e Enseada dos Salgueiros](docs/p3/LITORAL.md).
 
 ### Polimento da água e da madeira
 
