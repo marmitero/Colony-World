@@ -2148,7 +2148,7 @@ func build_command_ui(style:StyleBoxFlat)->void:
 	command_panel.add_child(box)
 	box.add_child(app.label("CHAT LOCAL · COMANDOS DE TESTE",13,Color("#ead2a3")))
 	command_input=LineEdit.new()
-	command_input.placeholder_text="/residence ou /creative"
+	command_input.placeholder_text="/residence, /creative ou /barco"
 	command_input.custom_minimum_size.x=440
 	box.add_child(command_input)
 	command_input.text_submitted.connect(submit_command)
@@ -2174,12 +2174,15 @@ func close_command()->void:
 
 func submit_command(value:String)->void:
 	close_command()
-	if value.strip_edges().to_lower()=="/residence":
-		village.player.action("/v1/world/dev/residence",{})
-	elif value.strip_edges().to_lower()=="/creative":
-		village.player.action("/v1/world/dev/creative",{})
-	else:
-		notify_hud("Comando desconhecido. Use /residence ou /creative.")
+	match value.strip_edges().to_lower():
+		"/residence":
+			village.player.action("/v1/world/dev/residence",{})
+		"/creative":
+			village.player.action("/v1/world/dev/creative",{})
+		"/barco":
+			village.player.action(village.player.DEV_BOAT_PATH,{})
+		_:
+			notify_hud("Comando desconhecido. Use /residence, /creative ou /barco.")
 
 
 func farm_kind(b:Dictionary)->String:

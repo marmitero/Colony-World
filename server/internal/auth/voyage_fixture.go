@@ -32,12 +32,7 @@ func SeedVoyageFixture(dir string) ([]Character, error) {
 		if _, err := s.ChangeCharacter(login.Token, id, "select"); err != nil {
 			return nil, err
 		}
-		ch, err := s.mutateProgress(login.Token, id, func(c *Character, p *Progression) error {
-			c.Level = VoyageLevel
-			p.Points = 5 * (VoyageLevel - 1)
-			c.Tutorial = &TutorialProgress{Phase: "not_started", Visits: []string{}, VoyageStage: 3, PortoDiscovered: true, CoastSupplies: coastSuppliesDone}
-			return nil
-		})
+		ch, err := s.PrepareVoyageTest(login.Token, id)
 		if err != nil {
 			return nil, err
 		}

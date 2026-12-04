@@ -173,6 +173,13 @@ func (s *Service) BoatAction(id, op string, license ...bool) error {
 	return nil
 }
 
+// MoveToVoyageQuay places a local test character at Porto Junco's boarding point.
+func (s *Service) MoveToVoyageQuay(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.states[id] = entry{Position: boatLanding(id, berthByID("junco")), last: s.now()}
+}
+
 func (s *Service) landSailor(id string) {
 	v := s.states[id]
 	if v.Boat == "" {

@@ -150,9 +150,9 @@ try {
         }
 
         $env:CW_ADDR = "127.0.0.1:3000"
-        # Auxiliary local residential tests; server defaults to disabled.
+        # Auxiliary local residence and voyage tests; server defaults to disabled.
         $env:CW_RESIDENCE_TEST = "1"
-        Write-Host "Comandos locais: Enter, /residence ou /creative, Enter."
+        Write-Host "Comandos locais: Enter, /residence, /creative ou /barco, Enter."
         if (-not $env:CW_DATA_DIR) { $env:CW_DATA_DIR = Join-Path $env:LOCALAPPDATA "ColonyWorld\dev" }
         Write-Host "Dados de conta local: $env:CW_DATA_DIR"
         $ownProcess = Start-Process -FilePath $exe -WorkingDirectory $server -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $build "server.out.log") -RedirectStandardError (Join-Path $build "server.err.log")

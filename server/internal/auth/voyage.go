@@ -6,6 +6,22 @@ func (c Character) VoyageLicensed() bool {
 	return c.Level >= VoyageLevel && c.Tutorial != nil && c.Tutorial.VoyageStage == 3 && c.Tutorial.PortoDiscovered && c.Tutorial.CoastSupplies == coastSuppliesDone
 }
 
+// PrepareVoyageTest is used by the opt-in local development command and QA fixtures.
+func (s *Service) PrepareVoyageTest(token, id string) (Character, error) {
+	return s.mutateProgress(token, id, func(c *Character, p *Progression) error {
+		if c.Level < VoyageLevel {
+			p.Points += 5 * (VoyageLevel - c.Level)
+			c.Level = VoyageLevel
+		}
+		progress := initialTutorial(c.Tutorial)
+		progress.PortoDiscovered = true
+		progress.CoastSupplies = coastSuppliesDone
+		progress.VoyageStage = 3
+		c.Tutorial = &progress
+		return nil
+	})
+}
+
 func interactVoyage(c *Character, p *TutorialProgress, d *TutorialDialogue, npc, action string) error {
 	if npc == "farol_mestre" {
 		if !c.VoyageLicensed() {

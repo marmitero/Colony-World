@@ -14,6 +14,7 @@ var world:Node3D
 var http:HTTPRequest
 var busy:=false
 const MAX_PENDING_MS:=400.0
+const DEV_BOAT_PATH:="/v1/world/dev/boat"
 var pending_steps:Array[Dictionary]=[]
 var pending_ms:=0.0
 var inflight_ms:=0.0
@@ -424,7 +425,7 @@ func action(path:String,body:Dictionary)->void:
 		queued_path=path
 		queued_body=body
 		return
-	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn","/v1/world/residence","/v1/world/building","/v1/world/dev/residence","/v1/world/naval"]:
+	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn","/v1/world/residence","/v1/world/building","/v1/world/dev/residence",DEV_BOAT_PATH,"/v1/world/naval"]:
 		pending_steps.clear()
 		pending_ms=0.0
 	request_action=path
@@ -441,6 +442,14 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var action_path:=request_action
 	request_action=""
 	if action_path=="/v1/world/gather":gathering_requested=false
+	if action_path==DEV_BOAT_PATH and code in [404,405,409]:
+		var rejection:Variant=JSON.parse_string(body.get_string_from_utf8())
+		if rejection is Dictionary and rejection.get("error")=="travel_unavailable":
+			action_feedback.emit("Use /barco em terra, com o personagem vivo e fora de uma zona PvP.")
+		else:
+			action_feedback.emit("Comando /barco indisponível. Feche o jogo e abra a versão atualizada pelo launcher local.")
+		state_changed.emit()
+		return
 	if action_path in ["/v1/world/dev/residence","/v1/world/dev/creative"] and code in [404,405,409]:
 		if code in [404,405]:
 			action_feedback.emit("Comando indisponível nesta versão do servidor. Feche o jogo e inicie a versão P1.7 pelo jogar.bat.")
@@ -535,7 +544,8 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	# A response acknowledges only sent inputs. Replay unsent input on the
 	# authoritative position instead of comparing it to a newer client frame.
 	var previous_display:=position+visual.position
-	var hard:bool=changed_boat or changed_instance or action_path=="/v1/world/dev/residence" or action_path=="/v1/world/respawn" or action_path=="reconnect" or dead
+	var repositioned:=action_path in ["/v1/world/dev/residence",DEV_BOAT_PATH,"/v1/world/respawn"]
+	var hard:bool=changed_boat or changed_instance or repositioned or action_path=="reconnect" or dead
 	if hard:
 		pending_steps.clear()
 		pending_ms=0.0
@@ -552,7 +562,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		if correction.length()>.05:reconciliations+=1
 		visual.position=correction
 	ground_visual()
-	if changed_boat or changed_instance or action_path in ["/v1/world/dev/residence","/v1/world/respawn"]:
+	if changed_boat or changed_instance or repositioned:
 		cancel_destination()
 		cancel_auto_attack()
 		world.set_focus(position,world.zoom)
@@ -561,6 +571,8 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		action_feedback.emit("Modo criativo ATIVADO · sem custo ou XP." if creative else "Modo criativo DESATIVADO.")
 	elif action_path=="/v1/world/dev/residence":
 		action_feedback.emit("Teste de residência preparado. Abra R ou fale com Sela.")
+	elif action_path==DEV_BOAT_PATH:
+		action_feedback.emit("Teste naval pronto. Pressione H no cais de Porto Junco.")
 	elif action_path=="/v1/world/contracts":
 		contract_response.emit(data,true)
 	elif action_path=="/v1/world/market":

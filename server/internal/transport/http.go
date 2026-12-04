@@ -35,7 +35,7 @@ func NewHandler(s *auth.Service) http.Handler {
 	return h
 }
 func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
-	devResidence := len(development) > 0 && development[0]
+	localDevelopment := len(development) > 0 && development[0]
 	creative := map[string]string{}
 	mux := http.NewServeMux()
 	movement := world.New()
@@ -64,7 +64,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			authError(w, err)
 			return
 		}
-		st.Creative = devResidence && creative[bearer(r)] == ch.ID
+		st.Creative = localDevelopment && creative[bearer(r)] == ch.ID
 		v := gather.View(ch, bearer(r))
 		st.Gather = &v
 		rv := refiner.View(ch.ID, bearer(r))
@@ -187,7 +187,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			reject()
 			return
 		}
-		next, e := s.FarmAction(bearer(r), c.ID, in.Op, in.Product, in.BuildingID, devResidence && creative[bearer(r)] == c.ID)
+		next, e := s.FarmAction(bearer(r), c.ID, in.Op, in.Product, in.BuildingID, localDevelopment && creative[bearer(r)] == c.ID)
 		if e != nil {
 			if errors.Is(e, auth.ErrFarm) {
 				reject()
@@ -226,7 +226,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 				reject()
 				return
 			}
-			next, e = s.Build(bearer(r), c.ID, in.Building, devResidence && creative[bearer(r)] == c.ID)
+			next, e = s.Build(bearer(r), c.ID, in.Building, localDevelopment && creative[bearer(r)] == c.ID)
 		case "edit":
 			// Look up the real recipe; never trust a replacement recipe from the client.
 			found := false
@@ -271,7 +271,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			authError(w, e)
 			return
 		}
-		if !devResidence {
+		if !localDevelopment {
 			write(w, 409, map[string]string{"error": "development_disabled"})
 			return
 		}
@@ -296,7 +296,7 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 			authError(w, e)
 			return
 		}
-		if !devResidence {
+		if !localDevelopment {
 			write(w, 409, map[string]string{"error": "development_disabled"})
 			return
 		}
@@ -315,6 +315,38 @@ func OpenHandler(s *auth.Service, development ...bool) (http.Handler, error) {
 		combat.Leave(c.ID)
 		movement.LeaveBoat(c.ID)
 		movement.MoveToResidenceRegistrar(c.ID)
+		writeState(w, r, combat.State(next))
+	})
+	mux.HandleFunc("POST /v1/world/dev/boat", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{}
+		if !decode(w, r, &in) {
+			return
+		}
+		worldMu.Lock()
+		defer worldMu.Unlock()
+		c, e := s.Selected(bearer(r))
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		if !localDevelopment {
+			write(w, 409, map[string]string{"error": "development_disabled"})
+			return
+		}
+		state := combat.State(c)
+		if state.Combat.Dead || state.Zone == "arena" || state.Zone == "pvp" || state.Boat != "" {
+			write(w, 409, map[string]string{"error": "travel_unavailable"})
+			return
+		}
+		next, e := s.PrepareVoyageTest(bearer(r), c.ID)
+		if e != nil {
+			authError(w, e)
+			return
+		}
+		gather.Stop(c.ID, "Coleta encerrada.")
+		refiner.Stop(c.ID, "Refino encerrado.")
+		combat.Leave(c.ID)
+		movement.MoveToVoyageQuay(c.ID)
 		writeState(w, r, combat.State(next))
 	})
 	mux.HandleFunc("POST /v1/world/residence", func(w http.ResponseWriter, r *http.Request) {
