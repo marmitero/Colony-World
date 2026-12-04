@@ -54,6 +54,8 @@ O céu do mundo aberto usa uma textura panorâmica em uma cúpula que acompanha 
 
 ## Água e madeiramento do Porto de Bravamar
 
+**Aprovado pelo usuário em 04/12/2026.** Bravamar é a referência do [padrão visual de água e madeira](../ROADMAP_POLIMENTO_VISUAL.md#padrão-de-água-e-madeira) para novas áreas e para o polimento dos mapas existentes.
+
 ![Porto de Bravamar antes e depois, com o novo piso em vista elevada e o perfil leve abaixo](porto-bravamar-polimento.jpg)
 
 Na primeira linha, a vista ao nível da água mostra a versão anterior à esquerda e a nova à direita. Abaixo ficam a vista elevada do cais e a mesma vista baixa no perfil leve.
@@ -64,4 +66,4 @@ O madeiramento de Bravamar segue a planta do cais e o piso de circulação exist
 
 Para validar, caminhe pelas duas partes do cais de Bravamar, olhe para a água em primeira ou terceira pessoa e alterne os efeitos gráficos de normal para leve. Confira também as passagens de madeira no Baixio e o embarque em Porto Junco. Os testes automatizados cobrem o piso do cais, a desativação dos reflexos do cenário no perfil leve, hidrografia, margem e travessia.
 
-A comparação em Godot 4.7.2 Compatibility no Linux usa o renderizador por software Mesa llvmpipe e uma vista estática ao nível da água em 913 × 540. No perfil normal, mediana e p95 foram de 139 e 161 ms antes e 147 e 267 ms depois. No leve, passaram de 117 e 138 ms para 126 e 132 ms. O custo dos quadros que atualizam a vista espelhada é maior. A validação visual e de desempenho em Windows fica pendente.
+A comparação em Godot 4.7.2 Compatibility no Linux usa o renderizador por software Mesa llvmpipe e uma vista estática ao nível da água em 913 × 540. No perfil normal, mediana e p95 foram de 139 e 161 ms antes e 147 e 267 ms depois. No leve, passaram de 117 e 138 ms para 126 e 132 ms. O custo dos quadros que atualizam a vista espelhada é maior. A aprovação visual do usuário encerra a etapa. A medição de desempenho em Windows fica pendente.

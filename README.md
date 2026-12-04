@@ -241,6 +241,10 @@ Rota segura do sudeste validada e aprovada pelo usuário em 03/12/2026. [Documen
 
 Primeiro lote insular disponível para validação. [Rota marítima, licença naval, cidade segura e teste local](docs/p3/P3.2.md). [Margens caminháveis, litoral e Enseada dos Salgueiros](docs/p3/LITORAL.md).
 
+### Polimento da água e da madeira
+
+O Porto de Bravamar foi aprovado pelo usuário em 04/12/2026 e virou referência visual para estruturas de madeira e áreas com água. [Entrega e comparativo](docs/p3/LITORAL.md#água-e-madeiramento-do-porto-de-bravamar) · [Padrão de arte e aplicação por região](docs/ROADMAP_POLIMENTO_VISUAL.md#padrão-de-água-e-madeira).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).

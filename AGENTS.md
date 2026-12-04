@@ -9,6 +9,8 @@ Godot 4.7.2 + GDScript para cliente PC; Go para serviço autoritativo e PostgreS
 ## Arte — regra de ouro
 Fantasia medieval low-poly 3D; Quaternius é família principal, não misturar estilos realistas, voxel, pixel art ou proporções chibi muito extremas. Usar formas orgânicas e silhuetas legíveis, não substituir arte por primitivas geométricas como entrega final. Primitivas podem ser terreno/colisor/proxy explicitamente marcado. Paleta terrosa e verde, metal fosco, acentos regionais. Iluminação coerente; sem bloom exagerado. Equipamento NÃO altera corpo ou roupa do jogador. Armas e ferramentas visíveis somente durante ação; sockets independentes. Avatares neutros sem classe fixa. NPCs devem ter identidade; bosses desenho, tamanho, clipes e mecânicas próprios. Não usar somente recolor/zoom para espécie ou chefe.
 
+Adotar o [padrão de água e madeira de Bravamar](docs/ROADMAP_POLIMENTO_VISUAL.md#padrão-de-água-e-madeira) em novas áreas e nas revisões dos mapas existentes. Validar o acabamento e a travessia com os perfis Normal e Leve no modo Compatibility.
+
 ## Gestão de assets
 - assets/source/ é imutável; preservar ZIP, SHA, autor, URL e licença. Nunca editar dentro do original.
 - docs/p00/asset_catalog.csv é inventário de candidatos, não lista de assets aprovados. Confirmar arquivo específico, licença interna e eventuais componentes terceiros. CC0 página + evidência interna quando disponível; fontes separadas. Nenhum asset de origem desconhecida.

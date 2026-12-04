@@ -20,6 +20,20 @@ As compatibilidades abaixo são documentais. A seleção final de versão e os r
 | ProtonScatter | MIT no plugin | Gerar decoração no editor e guardar o resultado por célula |
 | waterways-net | MIT no repositório | Experimentar em projeto .NET separado e avaliar exportar a geometria do riacho |
 
+## Padrão de água e madeira
+
+O acabamento do [Porto de Bravamar](p3/LITORAL.md#água-e-madeiramento-do-porto-de-bravamar), aprovado em 04/12/2026, é a referência para áreas novas e para revisar trechos existentes. Preserve a identidade de cada região pela cor, pelo grau de desgaste e pela intensidade do movimento.
+
+| Elemento | Direção de arte |
+|---|---|
+| Mar e litoral | Azul mais profundo longe da margem, sedimento visível nos rasos, ondas em mais de uma escala e espuma fina seguindo a praia. Nas enseadas abrigadas, reduzir o balanço e a espuma. |
+| Rios, lagoas e brejos | Nos rios, alinhar ondulações e espuma à correnteza e ao traçado do leito. Em água parada, usar ondulações menores. Dar profundidade pela variação entre a borda rasa e o centro. |
+| Reflexos | No Normal, usar reflexos locais de construções, barcos e estacas onde houver vista útil, com captura de baixa resolução e frequência limitada. No Leve, usar o panorama do céu. Conferir ambos em Compatibility. |
+| Cais, pontes e deques | Tábuas com espessura e juntas desencontradas, veios no comprimento, nós e anéis no corte. Chanfrar bordas visíveis de vigas e estacas e escurecer a madeira molhada na linha d’água. Alinhar a altura do piso com o percurso e os acessos existentes. |
+| Demais estruturas de madeira | Reutilizar cores, veios e variação de desgaste em vigas, cercas, passadiços e peças de construções. Orientar a textura conforme o corte de cada peça e concentrar os detalhes nas áreas próximas da câmera. |
+
+Nas próximas revisões de região, inventariar águas e estruturas que ainda usam o acabamento antigo. Usar Bravamar para comparar o material e adaptar ao lugar antes de replicar. Priorizar primeiro cais, margens e pontes no percurso do jogador. Ao concluir cada lote, conferir a linha d’água, a câmera baixa, o piso caminhável e a passagem entre células nos dois perfis. Reutilizar o shader de água e o material de madeira do cliente onde a malha já der suporte.
+
 ## Inventário e aplicação
 
 ### 1. Cyclops Level Builder
