@@ -72,6 +72,13 @@ func (s shoreAccess) area(x, z float64) string {
 	if id == 0 || id > len(s.IDs) {
 		return ""
 	}
+	if !s.containsLand(x, z) {
+		return ""
+	}
+	return s.IDs[id-1]
+}
+
+func (s shoreAccess) containsLand(x, z float64) bool {
 	inside := false
 	for _, edge := range s.rows[int(math.Floor(z/shoreRow))] {
 		a, b := edge[0], edge[1]
@@ -79,8 +86,5 @@ func (s shoreAccess) area(x, z float64) string {
 			inside = !inside
 		}
 	}
-	if !inside {
-		return ""
-	}
-	return s.IDs[id-1]
+	return inside
 }

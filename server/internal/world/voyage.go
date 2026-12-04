@@ -19,10 +19,8 @@ type berth struct {
 }
 
 var voyage = func() (v struct {
-	Waypoints [][2]float64 `json:"waypoints"`
-	HalfWidth float64      `json:"half_width"`
-	Island    string       `json:"island"`
-	Piers     []berth      `json:"piers"`
+	Bounds [4]float64 `json:"bounds"`
+	Piers  []berth    `json:"piers"`
 }) {
 	if err := json.Unmarshal(voyageData, &v); err != nil {
 		panic(err)
@@ -79,33 +77,33 @@ func polygonPosition(x, z float64, outline [][2]float64) (bool, float64) {
 	return inside, clearance
 }
 
-func (s *Service) voyageWater(x, z float64) bool {
-	if x < -470 || (x < 1700 && z < 1123) {
-		if z >= 1100 && x >= -475 && x <= -275 {
-			// Seam between the authored coastal shelf and open water.
-		} else if z >= 1092 && z < 1100 && x >= -471 && x <= -275 {
-			return true
-		} else {
-			return s.boatWater(x, z)
-		}
-	}
-	for _, d := range s.regions.Districts {
-		if d.ID != voyage.Island {
-			continue
-		}
-		if x >= d.Bounds[0]-16 && x <= d.Bounds[1]+16 && z >= d.Bounds[2]-16 && z <= d.Bounds[3]+16 {
-			inside, clearance := polygonPosition(x-d.Origin[0], z-d.Origin[1], s.districts[d.ID].Boundary)
-			if inside || clearance < 9 {
-				return false
-			}
-		}
-	}
-	if x > 1960 && x < 1980 && z < -383.1 {
+const hullClearance = 1.35
+
+// The chart covers the continental coast and the archipelago on every side.
+func (s *Service) boatWater(x, z float64) bool {
+	if !withinRegionBounds(voyage.Bounds, x, z) {
 		return false
 	}
-	for i, a := range voyage.Waypoints[:len(voyage.Waypoints)-1] {
-		if segmentDistance(x, z, a, voyage.Waypoints[i+1]) <= voyage.HalfWidth {
-			return true
+	for _, offset := range [][2]float64{{0, 0}, {hullClearance, 0}, {-hullClearance, 0}, {0, hullClearance}, {0, -hullClearance}} {
+		if !s.waterAt(x+offset[0], z+offset[1]) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Service) waterAt(x, z float64) bool {
+	if !publicShore.containsLand(x, z) {
+		// Piers can be walkable even where they extend past the shoreline.
+		return !s.Walkable(x, z)
+	}
+	// A tidal mouth can extend outside its district before it joins the
+	// ocean. Read its world placement instead of relying on region ownership.
+	for _, district := range s.regions.Districts {
+		for _, water := range s.districts[district.ID].Waters {
+			if water.Tidal && water.blocks(x-district.Origin[0], z-district.Origin[1], 0) {
+				return true
+			}
 		}
 	}
 	return false

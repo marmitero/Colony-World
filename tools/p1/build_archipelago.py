@@ -96,8 +96,7 @@ def main():
     geometry=dict(version=1,spawn=[130,-451],bounds=[0,260,-620],max_z=-365,radius=.34,piers=[pier_box],boxes=boxes,boundary=outline)
     mirror(CITY+"_collision",geometry)
 
-    route = [[-375,1023],[-375,1110],[-340,1230],[1500,1230],[1825,1110],[1910,870],[1930,170],[1970,-382.8]]
-    voyage=dict(waypoints=route,half_width=80,island=CITY,piers=[
+    voyage=dict(bounds=[-1500,2400,-1000,1500],piers=[
         dict(id="junco",region="porto_junco",quay=[-375,1017.8],berth=[-375,1023],heading=0,name="Porto Junco"),
         dict(id="vigilia",region=CITY,quay=[1970,-388.5],berth=[1970,-382.8],heading=math.pi,name="Farol da Vigília"),
     ])

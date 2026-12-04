@@ -10,7 +10,7 @@ var regions:Array[Dictionary]=[]
 var landmarks:Array[Dictionary]=[]
 var waters:Array[PackedVector2Array]=[]
 var tidal_waters:Array[PackedVector2Array]=[]
-var voyage_route:=PackedVector2Array()
+var chart_bounds:=Rect2()
 var coast_outlines:Array[PackedVector2Array]=[]
 var coast_holes:Array[PackedVector2Array]=[]
 var bounds:=Rect2()
@@ -65,10 +65,8 @@ func setup(village:Node3D, mini:bool)->void:
 	for placement in village.layout["placements"]:
 		if placement["kind"]=="landmark" and placement.get("label","")!="":
 			landmarks.append({"at":Vector2(placement["x"],placement["z"]),"name":placement["label"]})
-	for point in world.voyage["waypoints"]:
-		var waypoint:=Vector2(point[0],point[1])
-		voyage_route.append(waypoint)
-		bounds=bounds.expand(waypoint)
+	var sea:Array=world.voyage["bounds"]
+	chart_bounds=Rect2(Vector2(sea[0],sea[2]),Vector2(sea[1]-sea[0],sea[3]-sea[2]))
 	for dock in world.voyage["piers"]:
 		landmarks.append({"at":Vector2(dock["quay"][0],dock["quay"][1]),"name":dock["name"]})
 	bounds=bounds.grow(20)
@@ -93,8 +91,11 @@ func paint_polygon(outline:PackedVector2Array,tint:Color,visible_area:PackedVect
 		for point in clipped:screen.append(screen_of(point))
 		draw_colored_polygon(screen,tint)
 
+func charting()->bool:
+	return is_instance_valid(world.player) and world.player.boat_id!=""
+
 func recenter()->void:
-	center=bounds.get_center()
+	center=(chart_bounds if charting() else bounds).get_center()
 	zoom=1.0
 	dragging=false
 	queue_redraw()
@@ -102,7 +103,8 @@ func recenter()->void:
 func map_scale()->float:
 	if miniature:return 2.2
 	if world.instance_id!="":return minf(size.x,size.y)/36.0*zoom
-	return maxf(.02,minf(size.x/bounds.size.x,size.y/bounds.size.y))*zoom
+	var extent:=chart_bounds.size if charting() else bounds.size
+	return maxf(.02,minf(size.x/extent.x,size.y/extent.y))*zoom
 
 func screen_of(point:Vector2)->Vector2:
 	return (point-center)*map_scale()+size*.5
@@ -139,12 +141,8 @@ func _draw()->void:
 		for hole in coast_holes:paint_polygon(hole,SEA_TINT,clip)
 		for water in waters:paint_polygon(water,Color("#416c74"),clip)
 		for water in tidal_waters:paint_polygon(water,SEA_TINT,clip)
-		if world.naval.get("licensed",false) and voyage_route.size()>1:
-			var route_points:=PackedVector2Array()
-			for point in voyage_route:route_points.append(screen_of(point))
-			draw_polyline(route_points,Color("#d9b369"),1.7,true)
-			for pin in route_points:
-				if view.has_point(pin):draw_circle(pin,2.8,Color("#f2d49b"),true,-1,true)
+		if charting():
+			draw_rect(Rect2(screen_of(chart_bounds.position),chart_bounds.size*map_scale()),Color("#c7ae6d"),false,1.5)
 		if not miniature:
 			for name in names:
 				var rect:Rect2=names[name]

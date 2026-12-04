@@ -9,6 +9,7 @@ import (
 type WaterProfile struct {
 	Axis      string       `json:"axis"`
 	Mode      string       `json:"mode"`
+	Tidal     bool         `json:"tidal"`
 	Sections  [][4]float64 `json:"sections"`
 	Crossings [][]float64  `json:"crossings"`
 }

@@ -24,7 +24,11 @@ func run()->void:
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)
-	ok=ok and chart.voyage_route[0].distance_to(chart.voyage_route[-1])>2500
+	ok=ok and not chart.charting()
+	player.boat_id="pilot"
+	chart.recenter()
+	ok=ok and chart.charting() and chart.center==chart.chart_bounds.get_center()
+	ok=ok and chart.chart_bounds.has_point(Vector2(-1335,-775)) and chart.chart_bounds.has_point(Vector2(2220,1180))
 	var land_seen:=false
 	for region in chart.regions:
 		if region.has("outline"):
@@ -38,5 +42,5 @@ func run()->void:
 	world.queue_free()
 	await process_frame
 	if ok:print("CW_VOYAGE_OK")
-	else:push_error("CW_VOYAGE island quay, path and map must agree with the shared voyage geometry")
+	else:push_error("CW_VOYAGE island quay, navigation bounds and map must agree with the shared voyage geometry")
 	quit(0 if ok else 1)

@@ -46,8 +46,8 @@ func TestCoastalPilotCrewAndRecovery(t *testing.T) {
 		}
 	}
 	p := s.State("captain")
-	if p.Z > 1095 || p.Z < 1094 || s.State("crew").Z != p.Z || s.boat.Condition >= 100 {
-		t.Fatal("bounded navigation, crew or wear", p, s.boat)
+	if p.Z < 1100 || s.State("crew").Z != p.Z || s.boat.Condition >= 100 {
+		t.Fatal("free coastal navigation, crew or wear", p, s.boat)
 	}
 	if pos, _ := s.Move("crew", Input{DZ: -1}); pos.Z != p.Z {
 		t.Fatal("passenger moved boat")

@@ -14,8 +14,8 @@ func TestExpeditionSailsToIslandAndBack(t *testing.T) {
 	s.now = func() time.Time { return now }
 	junco, island := voyage.Piers[0], voyage.Piers[1]
 	for _, dock := range voyage.Piers {
-		if !s.Walkable(dock.Quay[0], dock.Quay[1]) || s.Walkable(dock.Berth[0], dock.Berth[1]) || !s.voyageWater(dock.Berth[0], dock.Berth[1]) {
-			t.Fatalf("invalid quay/berth %s walk=%v water=%v", dock.ID, s.Walkable(dock.Quay[0], dock.Quay[1]), s.voyageWater(dock.Berth[0], dock.Berth[1]))
+		if !s.Walkable(dock.Quay[0], dock.Quay[1]) || s.Walkable(dock.Berth[0], dock.Berth[1]) || !s.boatWater(dock.Berth[0], dock.Berth[1]) {
+			t.Fatalf("invalid quay/berth %s walk=%v water=%v", dock.ID, s.Walkable(dock.Quay[0], dock.Quay[1]), s.boatWater(dock.Berth[0], dock.Berth[1]))
 		}
 	}
 	for z := -448.0; z <= -389.0; z += .5 {
@@ -65,7 +65,9 @@ func TestExpeditionSailsToIslandAndBack(t *testing.T) {
 			}
 		}
 	}
-	follow(voyage.Waypoints)
+	// Approach the back of the island before circling to its quay.
+	follow([][2]float64{{-375, 1180}, {2220, 1180}, {2220, -670},
+		{1780, -670}, {1780, -370}, {1970, -370}, island.Berth})
 	check("pilot", "moor", true, true)
 	if s.boat.Dock != island.ID || s.DurablePosition("pilot").Map != island.Region {
 		t.Fatal("did not establish the new recovery quay")
@@ -94,14 +96,61 @@ func TestExpeditionSailsToIslandAndBack(t *testing.T) {
 	s.states["pilot"] = entry{Position: boatLanding("pilot", island), last: now}
 	check("pilot", "board", true, true)
 	check("pilot", "depart", true, true)
-	reverse := append([][2]float64(nil), voyage.Waypoints...)
-	for i, j := 0, len(reverse)-1; i < j; i, j = i+1, j-1 {
-		reverse[i], reverse[j] = reverse[j], reverse[i]
-	}
-	follow(reverse)
+	// Return across the north and west of the continent by a different route.
+	follow([][2]float64{{1740, -365}, {1740, -775}, {-1335, -775},
+		{-1335, 1200}, {-375, 1200}, junco.Berth})
 	check("pilot", "moor", true, true)
 	check("pilot", "disembark", true, true)
 	if s.State("pilot").Map != junco.Region {
 		t.Fatal("could not return to the mainland")
+	}
+}
+
+func TestOpenWaterRespectsLandAndChartEdges(t *testing.T) {
+	s := New()
+	for _, test := range []struct {
+		x, z  float64
+		water bool
+	}{
+		{-1370, -750, true}, // west of the mainland
+		{1450, -770, true},  // north of the mainland
+		{2290, -560, true},  // east of the island
+		{-375, 1310, true},  // beyond the former southern corridor
+		{-250, 224.4, true}, // inside the tidal channel
+		{64, 226, true},     // Várzea channel near its eastern mouth
+		{-189, 224, false},  // bridge across the channel
+		{-250, 212, false},  // bank
+		{0, 0, false},       // mainland
+		{1970, -449, false}, // Farol da Vigília
+		{1970, -388, false}, // the pier deck
+		{2500, 1400, false}, // beyond the chart
+	} {
+		if s.boatWater(test.x, test.z) != test.water {
+			t.Errorf("navigation at (%v, %v): want water=%v", test.x, test.z, test.water)
+		}
+	}
+}
+
+func TestOpenMouthConnectsChannelToSea(t *testing.T) {
+	s := New()
+	for x := 62.0; x <= 90; x += .25 {
+		if !s.boatWater(x, 225) {
+			t.Fatalf("barrier across the eastern mouth at x=%v", x)
+		}
+	}
+	for x := -365.0; x <= -325; x += .25 {
+		if !s.boatWater(x, 222.7) {
+			t.Fatalf("barrier across the western mouth at x=%v", x)
+		}
+	}
+}
+
+func TestBoatCannotCrossLowBridgeInOneInput(t *testing.T) {
+	s := New()
+	s.boat = CoastalBoat{Owner: "pilot", Seats: [3]string{"pilot"}, Expedition: true, Condition: 100, X: -196, Z: 224}
+	v := entry{Position: Position{CharacterID: "pilot", Boat: "pilot", X: -196, Z: 224}}
+	s.sail(&v, 1, 0, 1.0)
+	if v.X <= -196 || v.X >= -192 || s.boat.X != v.X {
+		t.Fatalf("boat crossed the bridge or failed to advance to it: %+v", v.Position)
 	}
 }

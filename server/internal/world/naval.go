@@ -219,27 +219,6 @@ func (s *Service) moorBoat(target berth) {
 	}
 }
 
-// The berth aligns with the existing Porto Junco quay. The basin is a subset
-// of the authored sea profile, with hull clearance from coast and quay.
-func (s *Service) boatWater(x, z float64) bool {
-	if x < -471 || x > -275 || z < boatBerthZ || z > 1095 {
-		return false
-	}
-	g := s.districts["porto_junco"]
-	for _, d := range s.regions.Districts {
-		if d.ID != "porto_junco" {
-			continue
-		}
-		for _, w := range g.Waters {
-			if w.Mode == "sea" {
-				// Test landward of the stern, including the local quay corridor.
-				return w.blocks(x-d.Origin[0], z-d.Origin[1]-3.3, 0)
-			}
-		}
-	}
-	return false
-}
-
 func (s *Service) sail(v *entry, dx, dz, dt float64) {
 	b := &s.boat
 	if b.Moored || b.Seats[0] != v.CharacterID || dt <= 0 || (dx == 0 && dz == 0) {
@@ -259,16 +238,23 @@ func (s *Service) sail(v *entry, dx, dz, dt float64) {
 	if b.Condition < 15 {
 		speed *= .55
 	}
-	x, z := b.X+dx*dt*speed/n, b.Z+dz*dt*speed/n
-	if publicShore.area(x, z) != "" || (b.Expedition && !s.voyageWater(x, z)) || (!b.Expedition && !s.boatWater(x, z)) {
+	travel := dt * speed / n
+	steps := max(1, int(math.Ceil(math.Hypot(dx, dz)*travel/.7)))
+	stepX, stepZ := dx*travel/float64(steps), dz*travel/float64(steps)
+	x, z := b.X, b.Z
+	for i := 0; i < steps; i++ {
+		nextX, nextZ := x+stepX, z+stepZ
+		if !s.boatWater(nextX, nextZ) {
+			break
+		}
+		x, z = nextX, nextZ
+	}
+	if x == b.X && z == b.Z {
 		return
 	}
 	b.Condition = math.Max(0, b.Condition-distance(b.X, b.Z, x, z)*mapWear(b.Expedition))
 	b.X, b.Z, b.Heading = x, z, math.Atan2(dx, dz)
-	v.X, v.Z = x, z
-	if b.Expedition {
-		v.Map = "alto_mar"
-	}
+	v.X, v.Z, v.Map = x, z, "alto_mar"
 	for _, id := range b.Seats[1:] {
 		if id == "" {
 			continue

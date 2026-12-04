@@ -46,6 +46,7 @@ const MapCanvas=preload("res://world/map_canvas.gd")
 var public_map_bounds:=Rect2()
 var minimap_panel:PanelContainer
 var map_panel:PanelContainer
+var map_hint:Label
 var big_map:Control
 var location_hud:PanelContainer
 var action_hud:PanelContainer
@@ -519,7 +520,7 @@ func update_status()->void:
 		if village.instance_id!=village.selected.get("id"):close_construction()
 		else:refresh_construction(false)
 	region_title.text="RESIDÊNCIA · TERRENO PRIVADO" if village.map_id=="residence" else "DESFILADEIRO FERRUGEM · 10–15" if village.map_id=="ferrugem" else "PRADO DAS CERCAS · 5–9" if village.map_id=="prado" else "BOSQUE DO ORVALHO · 1–5" if village.map_id=="bosque" else "BRAVAMAR · VILA INICIAL"
-	if village.map_id=="alto_mar":region_title.text="ALTO-MAR · ROTA DO FAROL"
+	if village.map_id=="alto_mar":region_title.text="ALTO-MAR · NAVEGAÇÃO LIVRE"
 	if previous_region!=village.map_id:
 		previous_region=village.map_id
 		if is_instance_valid(world_audio):world_audio.set_region("bosque" if previous_region=="residence" else previous_region)
@@ -660,7 +661,8 @@ func build_maps(style:StyleBoxFlat)->void:
 	clip.add_child(big_map)
 	big_map.setup(village,false)
 	big_map.destination_chosen.connect(choose_map_destination)
-	body.add_child(app.label("Clique para ir · Roda para zoom · Arraste com o botão direito",13,Color("#d2cba2")))
+	map_hint=app.label("",13,Color("#d2cba2"))
+	body.add_child(map_hint)
 	map_panel.hide()
 
 func position_minimap()->void:
@@ -669,6 +671,7 @@ func position_minimap()->void:
 		minimap_panel.offset_bottom=minimap_panel.offset_top+minimap_panel.get_combined_minimum_size().y
 
 func reset_map_view()->void:
+	map_hint.text="Navegue com WASD · Linha dourada indica o limite da carta · Roda para zoom" if big_map.charting() else "Clique para ir · Roda para zoom · Arraste com o botão direito"
 	big_map.recenter()
 	if village.instance_id!="":big_map.center=Vector2.ZERO
 
@@ -677,6 +680,7 @@ func close_map()->void:
 	village.map_open=false
 
 func choose_map_destination(point:Vector2)->void:
+	if big_map.charting():return
 	if village.dialog_open or village.build_mode or village.player.interaction_locked or village.player.dead:return
 	close_map()
 	village.player.walk_to(point)
