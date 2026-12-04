@@ -2,6 +2,10 @@
 
 MMORPG 3D de fantasia medieval orientado à economia, profissões e cooperação. Projeto em pré-produção; Aurevia é o nome provisório do GDD.
 
+## Prévia do Porto de Bravamar
+
+Nesta branch de validação, extraia o ZIP e abra `jogar.bat` por duplo clique. Ele executa os arquivos dessa pasta diretamente, inclusive se uma tentativa anterior tiver baixado a `main` para o cache. Se o ZIP já estiver extraído, basta substituir o `jogar.bat` pelo arquivo atualizado desta branch. [Comparação visual e roteiro](docs/p3/LITORAL.md#água-e-madeiramento-do-porto-de-bravamar).
+
 ## Documentação
 
 - [GDD, inventário de assets e balanceamento](docs/MMORPG_GDD_Assets_Balanceamento.md)
