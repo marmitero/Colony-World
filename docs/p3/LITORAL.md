@@ -70,6 +70,8 @@ A comparação em Godot 4.7.2 Compatibility no Linux usa o renderizador por soft
 
 ## Foz de maré da Várzea dos Salgueiros
 
+**Aprovada pelo usuário em 04/12/2026.**
+
 ![Foz leste da Várzea antes e depois, vista de cima e da margem](varzea-foz-mare.jpg)
 
 A água do canal baixou 22 cm até a cota do mar. O canal e o oceano usam a mesma superfície. Nas duas bocas, a ondulação marítima dá lugar gradualmente à corrente que entra pela foz. As cristas laterais avançam para as margens, espalham espuma ao quebrar e deixam uma ondulação menor no retorno.
