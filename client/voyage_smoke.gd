@@ -21,6 +21,14 @@ func run()->void:
 		ok=ok and player.walkable(Vector2(1970,z))
 	ok=ok and not player.walkable(Vector2(1970,-382.8))
 	ok=ok and world.ground_at(Vector2(1970,-390))>.38 and world.ground_at(Vector2(1970,-450))>1.0
+	var west_start:=Vector2(1920,-485)
+	var west_end:=Vector2(1860,-485)
+	ok=ok and world.region_at(west_start.x,west_start.y)=="farol_vigilia"
+	ok=ok and world.region_at(west_end.x,west_end.y)=="ancoradouro_nevoa"
+	for x in range(1860,1920):
+		var at:=Vector2(x,-485)
+		ok=ok and player.walkable(at) and world.ground_at(at)>.5
+	ok=ok and world.anchors.has("ancoradouro_nevoa_resgatador")
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)
@@ -42,5 +50,5 @@ func run()->void:
 	world.queue_free()
 	await process_frame
 	if ok:print("CW_VOYAGE_OK")
-	else:push_error("CW_VOYAGE island quay, navigation bounds and map must agree with the shared voyage geometry")
+	else:push_error("CW_VOYAGE island quay, western trail and map must agree with the shared voyage geometry")
 	quit(0 if ok else 1)

@@ -67,7 +67,7 @@ func TestExpeditionSailsToIslandAndBack(t *testing.T) {
 	}
 	// Approach the back of the island before circling to its quay.
 	follow([][2]float64{{-375, 1180}, {2220, 1180}, {2220, -670},
-		{1780, -670}, {1780, -370}, {1970, -370}, island.Berth})
+		{1615, -670}, {1615, -370}, {1970, -370}, island.Berth})
 	check("pilot", "moor", true, true)
 	if s.boat.Dock != island.ID || s.DurablePosition("pilot").Map != island.Region {
 		t.Fatal("did not establish the new recovery quay")
@@ -97,7 +97,7 @@ func TestExpeditionSailsToIslandAndBack(t *testing.T) {
 	check("pilot", "board", true, true)
 	check("pilot", "depart", true, true)
 	// Return across the north and west of the continent by a different route.
-	follow([][2]float64{{1740, -365}, {1740, -775}, {-1335, -775},
+	follow([][2]float64{{1615, -365}, {1615, -775}, {-1335, -775},
 		{-1335, 1200}, {-375, 1200}, junco.Berth})
 	check("pilot", "moor", true, true)
 	check("pilot", "disembark", true, true)

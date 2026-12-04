@@ -102,8 +102,9 @@ def main():
     ])
     mirror("voyage",voyage)
     regions=read(CLIENT,"regions")
+    west = next((d["bounds"][1] for d in regions["districts"] if d["id"]=="ancoradouro_nevoa"), X0)
     regions["districts"]=[d for d in regions["districts"] if d["id"]!=CITY]+[
-        dict(id=CITY,origin=[X0,0],bounds=[X0,2100,-620,-365],title="Farol da Vigília · 45–50",zone="safe")]
+        dict(id=CITY,origin=[X0,0],bounds=[west,2100,-620,-365],title="Farol da Vigília · 45–50",zone="safe")]
     mirror("regions",regions)
     npcs=read(CLIENT,"npcs")
     npcs=[npc for npc in npcs if npc.get("region")!=CITY]

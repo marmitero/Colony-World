@@ -50,7 +50,7 @@ def continental_floor(regions, owners):
         "prado": regions["prado_offset"],
         "rust": regions["rust_offset"],
     }
-    areas.update({d["id"]: d["origin"] for d in regions["districts"] if d["id"] != "farol_vigilia"})
+    areas.update({d["id"]: d["origin"] for d in regions["districts"] if d["id"] != "farol_vigilia" and not d.get("island_part")})
     raw, preserved = [], []
     for name, (ox, oz) in areas.items():
         layout = read(CLIENT, name)
@@ -223,7 +223,18 @@ def main():
     mainland = continental_floor(regions, owners)
     island = island_floor()
     owners.append(("farol_vigilia",island))
-    coasts = mainland + [island]
+    island_parts = [island]
+    for district in regions["districts"]:
+        if not district.get("island_part"):
+            continue
+        ox, oz = district["origin"]
+        layout = read(CLIENT,district["id"])
+        outline = next(m["coastal_outline"] for m in layout["meshes"] if "coastal_outline" in m)
+        part = Polygon([(x+ox,z+oz) for x,z in outline])
+        owners.append((district["id"],part))
+        island_parts.append(part)
+    connected = [orient(p) for p in get_parts(union_all(island_parts,grid_size=.01))]
+    coasts = mainland + connected
     outlines = [
         [[round(x, 2), round(z, 2)] for x, z in poly.exterior.coords[:-1]]
         for poly in coasts

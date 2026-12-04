@@ -17,6 +17,7 @@ const TRACKS={
 	"recanto":preload("res://world/audio/bosque.ogg"),
 	"encosta":preload("res://world/audio/bosque.ogg"),
 	"muralha":preload("res://world/audio/ferrugem.ogg"),
+	"ancoradouro_nevoa":preload("res://world/audio/ferrugem.ogg"),
 	"ferrugem":preload("res://world/audio/ferrugem.ogg")
 }
 const EFFECTS={

@@ -48,7 +48,8 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 | **[P2.4.2](p2/HIDROGRAFIA.md)** | Rios, margens e litoral aprovados em 03/12/2026. Referência visual para os próximos mapas e etapas navais. |
 | **[P3.1](p3/P3.1.md)** | Piloto de Porto Junco validado e aprovado em 03/12/2026. Navegação costeira, tripulação, permissões, carga, manutenção e recuperação. |
 | **[P3.2 · primeiro lote](p3/P3.2.md)** | Carta de Alto-Mar, travessia pelo oceano e primeiro porto seguro C5, Farol da Vigília. Navegação livre aprovada em 04/12/2026. |
-| **P3.2 · lotes seguintes** | Abre I01–I09 em lotes, a começar pelo Ancoradouro da Névoa, após validar a ida e a volta de C5. |
+| **[I01 · Ancoradouro da Névoa](p3/I01.md)** | Saída oeste do Farol, primeira região PvP da ilha, com destroços, coleta e resgate. Prévia disponível para validação. |
+| **P3.2 · lotes seguintes** | I02–I09 seguem no planejamento da expansão insular. |
 | **[Otimização após a P3](ROADMAP_OTIMIZACAO.md)** | Após o polimento e a expansão naval, medir o mundo completo e aplicar as melhorias priorizadas por dados. |
 
 ## Decisões a confirmar

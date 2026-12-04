@@ -9,6 +9,7 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	SalvageStage      int      `json:"salvage_stage,omitempty"`
 	VoyageStage       int      `json:"voyage_stage,omitempty"`
 	IslandDiscovered  bool     `json:"island_discovered,omitempty"`
 	VigiliaDiscovered bool     `json:"vigilia_discovered,omitempty"`
@@ -26,6 +27,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked  bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	SalvageObjective string           `json:"salvage_objective,omitempty"`
 	VoyageObjective  string           `json:"voyage_objective,omitempty"`
 	CedarObjective   string           `json:"cedar_objective,omitempty"`
 	CoastObjective   string           `json:"coast_objective,omitempty"`
@@ -155,6 +157,12 @@ func view(p TutorialProgress) QuestView {
 	case cedarSurveyDone:
 		q.CedarObjective = "Rui arquivou o relato da pesquisadora."
 	}
+	switch p.SalvageStage {
+	case salvageActive:
+		q.SalvageObjective = "Mostre três troncos de pinho a Tadeu do Resgate. Procure a madeira de naufrágio perto das balsas encalhadas."
+	case salvageDone:
+		q.SalvageObjective = "Tadeu do Resgate conferiu a madeira e registrou a tripulação no Ancoradouro."
+	}
 	switch p.VoyageStage {
 	case 1:
 		q.VoyageObjective = "Carta de Alto-Mar · leve a carta a Délia, na Costa das Marés."
@@ -162,7 +170,7 @@ func view(p TutorialProgress) QuestView {
 		q.VoyageObjective = "Carta de Alto-Mar · entregue a carta conferida a Mélia."
 	case 3:
 		if !p.IslandDiscovered {
-			q.VoyageObjective = "Carta de Alto-Mar · aparelhe a embarcação, siga a rota do mapa e apresente-se a Maitê."
+			q.VoyageObjective = "Carta de Alto-Mar · aparelhe a embarcação, navegue até o Farol da Vigília e apresente-se a Maitê."
 		}
 	}
 	return q
@@ -215,6 +223,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "encosta_inspetora" || npc == "encosta_vigia" {
 		if err := interactAshRoute(&p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "ancoradouro_nevoa_resgatador" {
+		if err := interactSalvage(c, &p, &d, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if npc == "porto_estaleira" || npc == "costa_guia" || npc == "farol_mestre" {

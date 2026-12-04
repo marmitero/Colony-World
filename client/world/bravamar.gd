@@ -457,7 +457,7 @@ func prepare_surfaces()->Array[Rect2]:
 			if deck:mesh["boards"]=1 if extent.size.x>extent.size.y else 2
 			else:port_footprints.append(extent)
 		if not ground_mesh and not id.begins_with("gable_"):
-			if not water and not deck and not original_bravo_deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail")
+			if not water and not deck and not original_bravo_deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail" or id.begins_with("ancoradouro_nevoa_trail_"))
 			if mesh.get("hydro","")!="ocean":terrain.index(mesh,terrain.planted if water else terrain.overlays)
 		if original_bravo_deck:continue # Keep the authored walk height beneath the new timber mesh.
 		if ground_mesh:
@@ -883,6 +883,9 @@ func _process(delta:float)->void:
 		var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4e5bf") if map_id=="prado" else Color("#e4cabb")
 		region_sun.light_color=region_sun.light_color.lerp(light_target,minf(1,delta*1.8))
 		region_env.ambient_light_color=region_env.ambient_light_color.lerp(ambient_target,minf(1,delta*1.8))
+		var foggy:=map_id=="ancoradouro_nevoa"
+		region_env.fog_depth_begin=lerpf(region_env.fog_depth_begin,25.0 if foggy else 48.0,minf(1,delta*1.5))
+		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,86.0 if foggy else 105.0,minf(1,delta*1.5))
 		if refresh_labels:
 			for marker in markers:
 				marker.visible=labels_enabled and marker.position.distance_to(player.position)<34

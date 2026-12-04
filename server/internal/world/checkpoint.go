@@ -26,7 +26,7 @@ type savedNode struct {
 	Ready   time.Time `json:"ready"`
 }
 
-const currentGeographyRevision = 1
+const currentGeographyRevision = 2
 const legacyRustOriginX = 95.0
 
 type checkpoint struct {
@@ -98,6 +98,13 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 			} else if p.Position.Map == "bravamar" && p.Position.X == legacyRustOriginX-47.5 {
 				p.Position.X = math.Nextafter(p.Position.X, 0)
 			}
+		}
+		if d.GeographyRevision < 2 && p.Position.Map == "farol_vigilia" &&
+			c.movement.Region(p.Position.X, p.Position.Z) == "ancoradouro_nevoa" {
+			// A safe logout on the old western slope must not reopen in PvP.
+			g, origin := c.movement.regionSurface("farol_vigilia")
+			p.Position.X, p.Position.Z = origin[0]+g.Spawn[0], origin[1]+g.Spawn[1]
+			c.movement.classify(&p.Position)
 		}
 		if id == "" || p.Position.CharacterID != id || p.MaxHP < 1 || p.HP < 0 || p.HP > float64(p.MaxHP) || p.Energy < 0 || math.IsNaN(p.HP) || c.movement.Region(p.Position.X, p.Position.Z) != p.Position.Map {
 			return errors.New("invalid saved player")
