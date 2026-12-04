@@ -41,6 +41,26 @@ func run()->void:
 		"player must use the bridges") and ok
 	ok=check(world.terrain.ground(Vector2(-374,1017))<-.65 and world.terrain.ground(Vector2(-375,1036))<-1.0 and player.walkable(Vector2(-375,1014)) and not player.walkable(Vector2(-375,1022)),
 		"coastal bed and pier access") and ok
+	var channel:Dictionary
+	for profile in world.terrain.hydro.profiles:
+		if profile["id"]=="varzea_curso":
+			channel=profile
+			break
+	var tidal_data:=sea_material.get_shader_parameter("tidal_channel") as ImageTexture
+	ok=check(not channel.is_empty() and is_equal_approx(float(channel["level"]),world.shoreline.level)
+		and tidal_data!=null and not world.public_root.has_node("varzea_curso"),
+		"the tidal channel and ocean must share a single surface at sea level") and ok
+	ok=check(map.tidal_waters.size()==1 and not Geometry2D.triangulate_polygon(map.tidal_waters[0]).is_empty(),
+		"both mouths need a continuous outline in the map") and ok
+	var middle:=Vector2(51,223.6)
+	var north_shelf:=Vector2(51,218.7)
+	var south_shelf:=Vector2(51,228.5)
+	ok=check(world.terrain.ground(middle)<world.shoreline.level-2.0
+		and world.terrain.ground(north_shelf)>world.terrain.ground(middle)+1.2
+		and world.terrain.ground(south_shelf)>world.terrain.ground(middle)+1.2,
+		"the tidal bed must be deeper in the center, with a shallow shelf on each bank") and ok
+	ok=check(not player.walkable(middle) and player.walkable(Vector2(51,231))
+		and player.walkable(Vector2(-189,224)),"the banks and bridge must keep their walk access") and ok
 	world.update_visual_cells(dry,true)
 	var reeds:=false
 	for cell in world.visual_cell_roots.values():

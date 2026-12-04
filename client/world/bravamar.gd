@@ -335,6 +335,10 @@ func _ready()->void:
 	public_root.name="PublicWorld"
 	add_child(public_root)
 	shoreline.attach(public_root,palette.low)
+	for channel in terrain.hydro.profiles:
+		if channel.get("tidal",false):
+			shoreline.bind_tidal_channel(channel)
+			break
 	public_root.add_child(TimberPier.build(shoreline.level,port_footprints))
 	for beach in shoreline.apron_meshes():
 		terrain.index(beach,terrain.beaches,false,shoreline.level)
@@ -682,6 +686,8 @@ func distant_patch(source:Dictionary)->Dictionary:
 	}
 
 func make_surface(data:Dictionary,parent:Node3D=null)->void:
+	# The tidal outline still lives in the layout for vegetation and the map.
+	if data.get("tidal",false):return
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base:=Color(data["color"])

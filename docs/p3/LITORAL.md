@@ -67,3 +67,13 @@ O madeiramento de Bravamar segue a planta do cais e o piso de circulação exist
 Para validar, caminhe pelas duas partes do cais de Bravamar, olhe para a água em primeira ou terceira pessoa e alterne os efeitos gráficos de normal para leve. Confira também as passagens de madeira no Baixio e o embarque em Porto Junco. Os testes automatizados cobrem o piso do cais, a desativação dos reflexos do cenário no perfil leve, hidrografia, margem e travessia.
 
 A comparação em Godot 4.7.2 Compatibility no Linux usa o renderizador por software Mesa llvmpipe e uma vista estática ao nível da água em 913 × 540. No perfil normal, mediana e p95 foram de 139 e 161 ms antes e 147 e 267 ms depois. No leve, passaram de 117 e 138 ms para 126 e 132 ms. O custo dos quadros que atualizam a vista espelhada é maior. A aprovação visual do usuário encerra a etapa. A medição de desempenho em Windows fica pendente.
+
+## Foz de maré da Várzea dos Salgueiros
+
+![Foz leste da Várzea antes e depois, vista de cima e da margem](varzea-foz-mare.jpg)
+
+A água do canal baixou 22 cm até a cota do mar. O canal e o oceano usam a mesma superfície. Nas duas bocas, a ondulação marítima dá lugar gradualmente à corrente que entra pela foz. As cristas laterais avançam para as margens, espalham espuma ao quebrar e deixam uma ondulação menor no retorno.
+
+O leito tem uma faixa rasa de sedimento de cada lado e um centro mais fundo. O minimapa usa a mesma cor do mar dentro do canal. A forma em planta, o bloqueio na água e a faixa atravessável da ponte seguem os contornos anteriores. A geometria e o material usam os perfis gerados por `python tools/p1/build_hydrology.py`.
+
+Para conferir, siga a margem do canal até a costa leste da Várzea. Olhe da praia em terceira pessoa e, depois, de cima. Acompanhe a espuma ao longo das duas bordas e compare com a boca oeste, no outro extremo do mesmo canal. A água e a espuma animada aparecem nos perfis Normal e Leve. Os testes de hidrografia, costa e enseada passaram no Godot. As imagens foram renderizadas no modo Compatibility em Linux.

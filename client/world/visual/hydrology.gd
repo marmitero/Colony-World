@@ -78,6 +78,11 @@ func carve(world:Vector2,height:float,nearby:Array)->float:
 		var distance:=shape.x-p.y if sea else absf(p.y-shape.x)-shape.y
 		if distance>(3.25 if sea else 4.6):continue
 		var elevation:=float(channel["level"])
+		if channel.get("tidal",false) and distance<0.0:
+			# A broader shallow shelf leads into the central trench.
+			var depth:=shape.z*tidal_depth_fraction(-distance,shape.y)
+			result=minf(result,elevation-depth)
+			continue
 		if distance<0:
 			var depth_progress:=smoothstep(0.0,6.8 if sea else shape.y,-distance)
 			result=minf(result,elevation-shape.z*depth_progress)
@@ -89,6 +94,10 @@ func carve(world:Vector2,height:float,nearby:Array)->float:
 					bank_width=lerpf(.98,bank_width,smoothstep(0.0,1.4,maxf(float(crossing[0])-p.x,p.x-float(crossing[1]))))
 			result=minf(result,lerpf(height,lerpf(elevation,height,smoothstep(0.0,bank_width,distance)),strength))
 	return result
+
+static func tidal_depth_fraction(inset:float,width:float)->float:
+	var shelf:=minf(1.1,width*.28)
+	return .16*smoothstep(0.0,shelf,inset)+.84*smoothstep(shelf,width,inset)
 
 func bake_mesh(channel:Dictionary)->Dictionary:
 	var origin:Vector2=channel["origin"]
@@ -137,7 +146,7 @@ func bake_mesh(channel:Dictionary)->Dictionary:
 		if right[i]!=outline[-1] and right[i]!=outline[0]:outline.append(right[i])
 	if right[0]!=outline[0] and right[0]!=outline[-1]:outline.append(right[0])
 	return {"id":channel["id"],"vertices":vertices,"faces":faces,"color":"#285a60",
-		"variation":false,"water":true,"hydro":channel["mode"],"current":channel["current"],"water_uv":texcoords,"water_outline":outline}
+		"variation":false,"water":true,"hydro":channel["mode"],"current":channel["current"],"water_uv":texcoords,"water_outline":outline, "tidal":channel.get("tidal",false)}
 
 func reeds()->Array[Vector3]:
 	var points:Array[Vector3]=[]

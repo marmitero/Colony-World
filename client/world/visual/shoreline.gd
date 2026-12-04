@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Hydrology=preload("res://world/visual/hydrology.gd")
 const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
 const DayPanorama=preload("res://world/visual/day_sky.png")
 const DistanceField=preload("res://world/shore_distance.png")
@@ -57,6 +58,25 @@ func attach(parent:Node3D,low:bool)->void:
 	ocean.material_override=material
 	ocean.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ocean)
+
+func bind_tidal_channel(channel:Dictionary)->void:
+	# Pack the cross-sections for the single ocean surface at one sample per meter.
+	var sections:Array=channel["sections"]
+	var from:=float(sections.front()[0])
+	var to:=float(sections.back()[0])
+	var count:=ceili(to-from)+1
+	var origin:Vector2=channel["origin"]
+	var bounds:=Vector2(INF,-INF)
+	var samples:=Image.create_empty(count,1,false,Image.FORMAT_RGBAF)
+	for i in range(count):
+		var shape:=Hydrology.section(channel,lerpf(from,to,float(i)/(count-1)))
+		var center:=shape.x+origin.y
+		samples.set_pixel(i,0,Color(center,shape.y,shape.z,1.0))
+		bounds.x=minf(bounds.x,center-shape.y)
+		bounds.y=maxf(bounds.y,center+shape.y)
+	material.set_shader_parameter("tidal_bounds",Vector4(from+origin.x,to+origin.x,bounds.x,bounds.y))
+	material.set_shader_parameter("tidal_texel",1.0/count)
+	material.set_shader_parameter("tidal_channel",ImageTexture.create_from_image(samples))
 
 func focus(at:Vector2)->void:
 	var origin:=(at/12.0).floor()*12.0

@@ -16,6 +16,9 @@ uniform sampler2D reflection_frame : source_color, filter_linear, repeat_disable
 uniform vec3 reflection_eye;
 uniform mat4 reflection_projection;
 uniform vec4 sheltered_cove = vec4(0.0);
+uniform vec4 tidal_bounds = vec4(0.0); // First/last X and min/max Z.
+uniform float tidal_texel = 0.0;
+uniform sampler2D tidal_channel : filter_linear, repeat_disable;
 #include "res://world/visual/coast_distance.gdshaderinc"
 varying vec3 water_world;
 
@@ -36,11 +39,31 @@ float cove_shelter(vec2 position) {
 	return 1.0-smoothstep(.54,1.02,length(local));
 }
 
+vec3 tidal_section(vec2 p) {
+	if (p.x <= tidal_bounds.x || p.x >= tidal_bounds.y ||
+		p.y < tidal_bounds.z || p.y > tidal_bounds.w) { return vec3(0.0); }
+	float station = (p.x-tidal_bounds.x)/(tidal_bounds.y-tidal_bounds.x);
+	float u = mix(tidal_texel*.5,1.0-tidal_texel*.5,station);
+	return textureLod(tidal_channel,vec2(u,.5),0.0).rgb;
+}
+
+float tidal_influence(float bank, float coast) {
+	return smoothstep(0.0,.38,bank)*(1.0-smoothstep(-6.5,3.2,coast));
+}
+
 void vertex() {
 	water_world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	vec2 p = water_world.xz;
 	float coast_fade = profile==2 ? smoothstep(.5,5.0,UV2.x) : 1.0;
-	if (profile==4) { coast_fade = smoothstep(1.0,9.0,shore_distance(p))*mix(1.0,.18,cove_shelter(p)); }
+	if (profile==4) {
+		float coast = shore_distance(p);
+		coast_fade = smoothstep(1.0,9.0,coast)*mix(1.0,.18,cove_shelter(p));
+		vec3 section = tidal_section(p);
+		if (section.y>0.0) {
+			float inset = section.y-abs(p.y-section.x);
+			coast_fade = max(coast_fade,.30*tidal_influence(inset,coast));
+		}
+	}
 	if (profile==1 && use_coast) {
 		float estuary = smoothstep(-4.0,2.6,shore_distance(p));
 		VERTEX.y = mix(VERTEX.y,sea_level+.012,estuary);
@@ -52,10 +75,20 @@ void vertex() {
 
 void fragment() {
 	vec2 p = water_world.xz;
-	float bank = profile==4 ? max(0.0, shore_distance(p)) : profile==0 ? 5.0 : max(0.0,UV2.x);
+	float coast = profile==4 ? shore_distance(p) : 0.0;
+	float bank = profile==4 ? max(0.0,coast) : profile==0 ? 5.0 : max(0.0,UV2.x);
 	float depth = profile==4 ? 7.0*smoothstep(-1.7,18.0,bank) : profile==0 ? 1.3 : max(0.0,UV2.y);
 	float shelter = profile==4 ? cove_shelter(p) : 0.0;
 	depth *= mix(1.0,.47,shelter);
+	vec3 section = profile==4 ? tidal_section(p) : vec3(0.0);
+	float channel_bank = section.y-abs(p.y-section.x);
+	float tide = tidal_influence(channel_bank,coast);
+	if (tide>0.0) {
+		float shelf = min(1.1,section.y*.28);
+		float channel_depth = section.z*(.16*smoothstep(0.0,shelf,channel_bank)
+			+.84*smoothstep(shelf,section.y,channel_bank));
+		depth = mix(depth,channel_depth,tide);
+	}
 	vec2 detail_uv = profile==1 ? vec2(UV.x-TIME*flow_rate,UV.y) : p;
 	float a;
 	float b;
@@ -75,6 +108,31 @@ void fragment() {
 		slope += vec2(.047,-.061)*capillary;
 		ripple += .16*sin(cross_ripple);
 	}
+	float bank_impact = 0.0;
+	if (tide>0.0) {
+		// A front enters each mouth and fades toward the middle. Side crests
+		// travel toward the banks, with a smaller rebound into the channel.
+		float west = p.x-tidal_bounds.x;
+		float east = tidal_bounds.y-p.x;
+		float from_west = smoothstep(-44.0,44.0,east-west);
+		float travel = mix(east,west,from_west);
+		float texture_drift = p.x+TIME*mix(.76,-.76,from_west);
+		float phase = travel*.68-TIME*1.55+noise_2d(vec2(texture_drift*.22,p.y*.27))*1.08;
+		float incident = phase+channel_bank*3.9+TIME*3.1;
+		float rebound = phase-channel_bank*4.7+TIME*3.0;
+		float bank_zone = 1.0-smoothstep(.30,2.2,channel_bank);
+		float flowing = .72*sin(phase)+.28*sin(phase*1.7+(p.y-section.x)*.84);
+		ripple = mix(ripple,flowing,tide*.76);
+		vec2 current_slope = vec2(mix(-1.0,1.0,from_west)*.073*cos(phase),
+			sign(p.y-section.x)*bank_zone*(.10*cos(incident)+.032*cos(rebound)));
+		slope = mix(slope,current_slope,tide*.76);
+		float runup = .26+.32*(.5+.5*sin(phase+TIME*1.08));
+		float crest = smoothstep(.32,.88,sin(incident)+.18*sin(rebound));
+		float foam_breakup = .44+.56*smoothstep(.24,.78,noise_2d(vec2(texture_drift*1.24,channel_bank*5.5)));
+		float wash = 1.0-smoothstep(runup,runup+1.15,channel_bank);
+		float wet_edge = 1.0-smoothstep(.06,.25,channel_bank);
+		bank_impact = (wash*crest*1.10+wet_edge*.23)*foam_breakup;
+	}
 	slope *= mix(1.0,.28,shelter);
 	vec3 disturbed = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.0,slope.y));
 	float fresnel = pow(1.0-clamp(dot(disturbed,VIEW),0.0,1.0),3.6);
@@ -86,6 +144,7 @@ void fragment() {
 	float stone = smoothstep(.61,.90,noise_2d(p*5.8)) * .18;
 	vec3 bed = mix(vec3(.103,.091,.053),vec3(.26,.22,.129),sediment)+stone*vec3(.6,.55,.40);
 	vec3 water = mix(deep_color.rgb,glow_color.rgb,.15+.14*ripple+.15*fresnel);
+	water = mix(water,water*vec3(1.09,1.17,1.06),tide*.60);
 	water = mix(water,vec3(.085,.28,.26),shelter*.44);
 	vec3 tint = mix(water,bed,attenuation*(.90-.47*fresnel));
 	float caustic = smoothstep(.67,.98,sin(a+b)*.51+.54*sin(1.53*b-a));
@@ -98,6 +157,9 @@ void fragment() {
 		float beach_rim = 1.0-smoothstep(.08,1.95,bank);
 		float breaking = smoothstep(.55,1.6,bank)*(1.0-smoothstep(2.5,6.1,bank));
 		foam = (beach_rim*.83+breaking*.72)*smoothstep(.28,.94,swell+.46*noise_2d(p*.74+TIME*.1));
+		// Keep open-sea breakers on the beach and bend the foam into the channel.
+		float opening = smoothstep(0.0,.70,channel_bank)*(1.0-smoothstep(1.0,5.0,coast));
+		foam = max(foam*(1.0-opening),clamp(bank_impact*tide,0.0,1.0));
 	} else if (profile==1) {
 		float flecks = noise_2d(detail_uv*vec2(2.2,5.2));
 		float channel_centre = smoothstep(.13,.95,bank);

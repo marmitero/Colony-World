@@ -36,7 +36,10 @@ WATERS = {
                       [-24.6,22.1,5.02,1.1],[-22.5,22.1,5.25,1.18],[-19.7,21.9,4.7,1.01],
                       [-17.3,22,3.48,.83],[-15.5,21.85,1.9,.42],[-14.5,22,0,0]],current=0)],
     "baixio": [water("baixio_riacho", "z", "river", -.30, BAIXIO, [(-46.3,-41.7),(1.7,6.3),(42.7,47.3)], .71)],
-    "varzea": [water("varzea_curso", "x", "river", -.36, [[-16,221.8,6.8,2.3],*VARZEA,[416,222.8,8.15,3.0]], [(145,151)], .61)],
+    "varzea": [dict(water("varzea_curso", "x", "river", -.58,
+        [[station, center, width, depth + .45]
+         for station, center, width, depth in [[-16,221.8,6.8,2.3], *VARZEA, [416,222.8,8.15,3.0]]],
+        [(145,151)], .61), tidal=True)],
     "charco": [
         water("charco_curso", "x", "river", -.25, CHARCO, [(202,208)], .25),
         water("charco_lagoa_oeste", "x", "pond", -.2, [[34,682,0,0],[43,683,10,1.25],[58,684,14,1.75],

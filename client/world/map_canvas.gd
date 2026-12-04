@@ -9,6 +9,7 @@ var world:Node3D
 var regions:Array[Dictionary]=[]
 var landmarks:Array[Dictionary]=[]
 var waters:Array[PackedVector2Array]=[]
+var tidal_waters:Array[PackedVector2Array]=[]
 var voyage_route:=PackedVector2Array()
 var coast_outlines:Array[PackedVector2Array]=[]
 var coast_holes:Array[PackedVector2Array]=[]
@@ -58,7 +59,9 @@ func setup(village:Node3D, mini:bool)->void:
 			for v in surface["vertices"]:
 				outline.append(Vector2(v[0],v[2]))
 			outline=Geometry2D.convex_hull(outline)
-		if outline.size()>2:waters.append(outline)
+		if outline.size()>2:
+			if surface.get("tidal",false):tidal_waters.append(outline)
+			else:waters.append(outline)
 	for placement in village.layout["placements"]:
 		if placement["kind"]=="landmark" and placement.get("label","")!="":
 			landmarks.append({"at":Vector2(placement["x"],placement["z"]),"name":placement["label"]})
@@ -135,6 +138,7 @@ func _draw()->void:
 				names[region["name"]]=rect
 		for hole in coast_holes:paint_polygon(hole,SEA_TINT,clip)
 		for water in waters:paint_polygon(water,Color("#416c74"),clip)
+		for water in tidal_waters:paint_polygon(water,SEA_TINT,clip)
 		if world.naval.get("licensed",false) and voyage_route.size()>1:
 			var route_points:=PackedVector2Array()
 			for point in voyage_route:route_points.append(screen_of(point))
