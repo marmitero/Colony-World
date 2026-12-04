@@ -1,9 +1,11 @@
 extends RefCounted
 
+const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
+const DayPanorama=preload("res://world/visual/day_sky.png")
 const DistanceField=preload("res://world/shore_distance.png")
 const Water=preload("res://water.gdshader")
-const OCEAN_COLOR:=Color("#25555e")
-const OCEAN_LIGHT:=Color("#518080")
+const OCEAN_COLOR:=Color("#163753")
+const OCEAN_LIGHT:=Color("#448b93")
 
 var data:Dictionary
 var level:float
@@ -39,6 +41,8 @@ func attach(parent:Node3D,low:bool)->void:
 	plane.subdivide_depth=63
 	material=ShaderMaterial.new()
 	material.shader=Water
+	material.set_shader_parameter("reflect_sky",true)
+	material.set_shader_parameter("sky_panorama",DayPanorama)
 	bind_coast(material)
 	material.set_shader_parameter("deep_color",OCEAN_COLOR)
 	material.set_shader_parameter("glow_color",OCEAN_LIGHT)
@@ -48,6 +52,7 @@ func attach(parent:Node3D,low:bool)->void:
 	material.set_shader_parameter("fine_ripples",not low)
 	ocean=MeshInstance3D.new()
 	ocean.name="Oceano"
+	ocean.layers=CoastalReflection.EXCLUDED_LAYER
 	ocean.mesh=plane
 	ocean.material_override=material
 	ocean.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

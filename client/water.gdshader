@@ -9,6 +9,12 @@ uniform bool fine_ripples = true;
 uniform int profile = 0; // Legacy, river, sea, pond and ocean.
 uniform float flow_rate = 0.0;
 uniform float sea_level = -.58;
+uniform bool reflect_sky = false;
+uniform sampler2D sky_panorama : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool reflect_scene = false;
+uniform sampler2D reflection_frame : source_color, filter_linear, repeat_disable;
+uniform vec3 reflection_eye;
+uniform mat4 reflection_projection;
 uniform vec4 sheltered_cove = vec4(0.0);
 #include "res://world/visual/coast_distance.gdshaderinc"
 varying vec3 water_world;
@@ -41,6 +47,7 @@ void vertex() {
 	}
 	VERTEX.y += coast_fade * wave_height * (
 		sin(dot(p,vec2(.18,.61))+TIME*1.31) + .40*sin(dot(p,vec2(-.29,.41))+TIME*.92+.7*sin(p.x*.23)));
+	water_world.y = (MODEL_MATRIX * vec4(VERTEX,1.0)).y;
 }
 
 void fragment() {
@@ -56,22 +63,29 @@ void fragment() {
 		a = dot(detail_uv,vec2(.85,2.9))+1.10*sin(detail_uv.x*.83)+1.1*noise_2d(detail_uv*.85);
 		b = dot(detail_uv,vec2(1.97,-4.3))+.71*sin(detail_uv.x*1.17+detail_uv.y)+1.4*noise_2d(detail_uv*1.13);
 	} else {
-		a = dot(p,vec2(.53,1.62))+TIME*1.43+.83*sin(p.x*.65)+1.25*noise_2d(p*.18);
-		b = dot(p,vec2(-.93,2.25))+TIME*1.92+.65*sin(p.y*.28)+.88*noise_2d(p*.27);
+		float swell = sin(dot(p,vec2(.18,.61))+TIME*1.31);
+		a = dot(p,vec2(.95,1.77))+TIME*1.65+.88*sin(p.x*.49)+2.60*noise_2d(p*.34);
+		b = dot(p,vec2(-1.52,2.15))+TIME*2.16+.74*sin(p.y*.43)+2.40*noise_2d(p*.41)+.62*swell;
 	}
-	float ripple = .60*sin(a)+.40*sin(b);
-	if (fine_ripples) ripple += .14*sin(dot(detail_uv,vec2(3.7,-5.8))+TIME*.22+b);
-	vec3 wave_normal = mat3(VIEW_MATRIX)*vec3(.075*cos(a),0,.092*cos(b));
-	vec3 disturbed = normalize(NORMAL+wave_normal*mix(1.0,.24,shelter));
-	float fresnel = pow(1.0-clamp(dot(disturbed,VIEW),0.0,1.0),3.0);
-	float surface_glint = smoothstep(.75,.99,ripple)*(.20+.18*fresnel);
+	float ripple = .58*sin(a)+.42*sin(b);
+	vec2 slope = vec2(.074*cos(a)-.052*cos(b),.080*cos(a)+.076*cos(b));
+	if (fine_ripples) {
+		float cross_ripple = dot(detail_uv,vec2(5.4,-7.5))+TIME*.82+1.45*sin(b)+.89*sin(a);
+		float capillary = cos(cross_ripple)*(1.0-smoothstep(26.0,66.0,length(VERTEX)));
+		slope += vec2(.047,-.061)*capillary;
+		ripple += .16*sin(cross_ripple);
+	}
+	slope *= mix(1.0,.28,shelter);
+	vec3 disturbed = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.0,slope.y));
+	float fresnel = pow(1.0-clamp(dot(disturbed,VIEW),0.0,1.0),3.6);
+	float surface_glint = smoothstep(.72,1.06,ripple)*(.09+.15*fresnel);
 
 	// Use authored bathymetry to attenuate the submerged sediment texture.
 	float attenuation = exp(-depth * ((profile==2 || profile==4) ? .73 : 1.24));
 	float sediment = noise_2d(p*2.5 + vec2(.057*sin(a),.057*cos(b)));
 	float stone = smoothstep(.61,.90,noise_2d(p*5.8)) * .18;
 	vec3 bed = mix(vec3(.103,.091,.053),vec3(.26,.22,.129),sediment)+stone*vec3(.6,.55,.40);
-	vec3 water = mix(deep_color.rgb,glow_color.rgb,.18+.12*ripple+.32*fresnel);
+	vec3 water = mix(deep_color.rgb,glow_color.rgb,.15+.14*ripple+.15*fresnel);
 	water = mix(water,vec3(.085,.28,.26),shelter*.44);
 	vec3 tint = mix(water,bed,attenuation*(.90-.47*fresnel));
 	float caustic = smoothstep(.67,.98,sin(a+b)*.51+.54*sin(1.53*b-a));
@@ -80,9 +94,9 @@ void fragment() {
 
 	float foam = 0.0;
 	if (profile==2 || profile==4) {
-		float swell = sin(bank*1.24+TIME*1.55+noise_2d(p*.06)*3.8);
-		float beach_rim = 1.0-smoothstep(.1,3.2,bank);
-		float breaking = smoothstep(.7,2.7,bank)*(1.0-smoothstep(3.8,9.2,bank));
+		float swell = sin(bank*1.65+TIME*1.42+noise_2d(p*.08)*3.5);
+		float beach_rim = 1.0-smoothstep(.08,1.95,bank);
+		float breaking = smoothstep(.55,1.6,bank)*(1.0-smoothstep(2.5,6.1,bank));
 		foam = (beach_rim*.83+breaking*.72)*smoothstep(.28,.94,swell+.46*noise_2d(p*.74+TIME*.1));
 	} else if (profile==1) {
 		float flecks = noise_2d(detail_uv*vec2(2.2,5.2));
@@ -100,8 +114,35 @@ void fragment() {
 		tint = mix(tint,vec3(.17,.32,.32),mix_tide);
 		foam *= 1.0-mix_tide;
 	}
-	ALBEDO=mix(tint,vec3(.63,.74,.69),foam*.68*mix(1.0,.36,shelter));
-	NORMAL=disturbed;
-	ROUGHNESS=mix(.31,.66,foam)+.09*shelter;
-	SPECULAR=.22;
+	bool marine = profile==2 || profile==4;
+	vec3 reflection = vec3(0.0);
+	float reflected = 0.0;
+	if (reflect_sky) {
+		vec3 direction = normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normalize(mix(NORMAL,disturbed,reflect_scene ? 1.0 : .54))));
+		vec2 sky_uv = vec2(fract(atan(direction.x,direction.z)/TAU),acos(clamp(direction.y,0.0,1.0))/PI);
+		vec3 sky = texture(sky_panorama,sky_uv).rgb;
+		reflection = sky*mix(vec3(.72,.87,.94),vec3(.61,.77,.91),float(marine));
+		reflected = (marine ? .16 : .10)+fresnel*(marine ? .64 : .43);
+		if (reflect_scene) {
+			// Sample the mirrored camera at the water plane, then bend its image with the ripples.
+			vec4 projected = reflection_projection*vec4(vec3(p.x,sea_level,p.y)-reflection_eye,1.0);
+			if (projected.w>.015) {
+				vec2 mirrored_uv = projected.xy/projected.w*vec2(.5,-.5)+.5;
+				mirrored_uv += slope*vec2(.195,.135)*(.56+.44*fresnel);
+				vec2 edge = smoothstep(vec2(.0),vec2(.065),min(mirrored_uv,1.0-mirrored_uv));
+				vec4 scene = texture(reflection_frame,mirrored_uv);
+				float in_frame = edge.x*edge.y*scene.a;
+				vec3 reflected_scene = scene.rgb/max(scene.a,.04)*vec3(.83,.90,.97);
+				reflection = mix(reflection,reflected_scene,in_frame);
+				reflected = mix(reflected,.36+.60*fresnel,in_frame*mix(1.0,.64,shelter));
+			}
+		}
+	}
+	float froth = foam*.66*mix(1.0,.36,shelter);
+	float wet_surface = reflected*(1.0-.84*froth);
+	ALBEDO = mix(tint,vec3(.68,.79,.75),froth)*(1.0-wet_surface);
+	EMISSION = reflection*wet_surface;
+	NORMAL = disturbed;
+	ROUGHNESS = mix(marine ? .16 : .28,.65,foam)+.09*shelter;
+	SPECULAR = marine ? .34 : .23;
 }

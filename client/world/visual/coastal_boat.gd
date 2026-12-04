@@ -1,5 +1,6 @@
 extends Node3D
 
+const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
 const Hull=preload("res://menu_assets/boat.glb")
 const Foam=preload("res://world/visual/boat_wake.gdshader")
 const SEATS:Array[Vector3]=[Vector3(0,.42,-1.32),Vector3(-.42,.42,.85),Vector3(.42,.42,.85)]
@@ -20,6 +21,7 @@ func setup(low:bool,level:float)->void:
 	hull.scale=Vector3(1.5,1.2,1.55)
 	add_child(hull)
 	wake=MeshInstance3D.new()
+	wake.layers=CoastalReflection.EXCLUDED_LAYER
 	var strip:=PlaneMesh.new()
 	strip.size=Vector2(8,12)
 	wake.mesh=strip

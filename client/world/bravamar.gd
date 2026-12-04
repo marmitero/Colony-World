@@ -13,6 +13,11 @@ const RemoteAvatar=preload("res://world/remote_avatar.gd")
 var peer_nodes:Dictionary={}
 var pvp_targets:Dictionary={}
 const Shoreline=preload("res://world/visual/shoreline.gd")
+const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
+const TimberPier=preload("res://world/visual/timber_pier.gd")
+
+var coastal_reflection:Node3D
+var deck_material:ShaderMaterial
 var shoreline:=Shoreline.new()
 var shore_access:=preload("res://world/visual/shore_access.gd").new()
 const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
@@ -179,7 +184,7 @@ func _ready()->void:
 			placement["x"]+=origin[0]
 			placement["z"]+=origin[1]
 			add_public_placement(placement)
-	prepare_surfaces()
+	var port_footprints:=prepare_surfaces()
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
 	var env:=Environment.new()
@@ -209,6 +214,7 @@ func _ready()->void:
 	sun.shadow_enabled=true
 	add_child(sun)
 	var first_public:=get_child_count()
+	deck_material=TimberPier.material(shoreline.level,true)
 	for m in layout["meshes"]:
 		make_surface(m)
 	for p in layout["placements"]:
@@ -329,6 +335,7 @@ func _ready()->void:
 	public_root.name="PublicWorld"
 	add_child(public_root)
 	shoreline.attach(public_root,palette.low)
+	public_root.add_child(TimberPier.build(shoreline.level,port_footprints))
 	for beach in shoreline.apron_meshes():
 		terrain.index(beach,terrain.beaches,false,shoreline.level)
 		make_surface(beach,public_root)
@@ -339,6 +346,7 @@ func _ready()->void:
 		quay_marker.text=String(dock["name"]).to_upper()+"  ·  H"
 		quay_marker.font_size=38
 		quay_marker.pixel_size=.012
+		quay_marker.layers=CoastalReflection.EXCLUDED_LAYER
 		quay_marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		quay_marker.modulate=Color("#f4deb0")
 		quay_marker.visibility_range_end=32.0
@@ -366,6 +374,7 @@ func _ready()->void:
 		mark.font_size=32
 		mark.pixel_size=.009
 		mark.modulate=Color("#d1f9d5")
+		mark.layers=CoastalReflection.EXCLUDED_LAYER
 		mark.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		mark.position=Vector3(0,2.15,0)
 		player.add_child(mark)
@@ -389,6 +398,9 @@ func _ready()->void:
 	sky_follow.update_scale=false
 	camera.add_child(sky_follow)
 	sky_follow.remote_path=sky_follow.get_path_to(sky_dome)
+	coastal_reflection=CoastalReflection.new()
+	add_child(coastal_reflection)
+	coastal_reflection.setup(shoreline.material,shoreline.level,voyage["piers"])
 	set_camera_mode(camera_mode)
 	target_ring=MeshInstance3D.new()
 	var ring_mesh:=TorusMesh.new()
@@ -409,7 +421,8 @@ func ground_at(point:Vector2)->float:
 func add_public_surface(mesh:Dictionary)->void:
 	authored_surfaces.append(mesh)
 
-func prepare_surfaces()->void:
+func prepare_surfaces()->Array[Rect2]:
+	var port_footprints:Array[Rect2]=[]
 	terrain.hydro.add_bravamar_coast(shoreline.level)
 	authored_surfaces=authored_surfaces.filter(func(m:Dictionary)->bool:
 		var id:=String(m["id"])
@@ -431,15 +444,18 @@ func prepare_surfaces()->void:
 		mesh["water"]=water
 		var road:=id.contains("trail") or id.contains("trilha") or id.contains("road")
 		mesh["road"]=road
-		var bridge:=id.contains("_deck_") or id.begins_with("baixio_ponte")
-		var deck:=bridge or id.begins_with("pier_") or id.begins_with("side_plank")
-		if bridge:
+		var deck:=id.contains("_deck_") or id.begins_with("baixio_ponte")
+		var original_bravo_deck:=id.begins_with("pier_") or id.begins_with("side_plank")
+		if id.begins_with("dock_post"):continue
+		if deck or id in ["pier_base","pier_side"]:
 			var extent:=Rect2(Vector2(mesh["vertices"][0][0],mesh["vertices"][0][2]),Vector2.ZERO)
 			for v in mesh["vertices"]:extent=extent.expand(Vector2(v[0],v[2]))
-			mesh["boards"]=1 if extent.size.x>extent.size.y else 2
-		if not ground_mesh and not id.begins_with("gable_") and not id.begins_with("dock_post"):
-			if not water and not deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail")
+			if deck:mesh["boards"]=1 if extent.size.x>extent.size.y else 2
+			else:port_footprints.append(extent)
+		if not ground_mesh and not id.begins_with("gable_"):
+			if not water and not deck and not original_bravo_deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail")
 			if mesh.get("hydro","")!="ocean":terrain.index(mesh,terrain.planted if water else terrain.overlays)
+		if original_bravo_deck:continue # Keep the authored walk height beneath the new timber mesh.
 		if ground_mesh:
 			layout["meshes"].append(distant_patch(mesh))
 			index_cell_surface(mesh)
@@ -458,6 +474,7 @@ func prepare_surfaces()->void:
 		cell["reeds"].append(Vector3(reed.x,terrain.ground(point),reed.z))
 		cell["reed_sizes"].append(reed.y)
 	authored_surfaces.clear()
+	return port_footprints
 
 func add_public_placement(placement:Dictionary)->void:
 	var kind:=String(placement["kind"])
@@ -562,6 +579,7 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 
 func setup_pilot_dust()->void:
 	pilot_dust=CPUParticles3D.new()
+	pilot_dust.layers=CoastalReflection.EXCLUDED_LAYER
 	pilot_dust.emitting=false
 	pilot_dust.amount=12
 	pilot_dust.lifetime=.45
@@ -594,6 +612,7 @@ func setup_pilot_dust()->void:
 
 func setup_air_motes()->void:
 	air_motes=CPUParticles3D.new()
+	air_motes.layers=CoastalReflection.EXCLUDED_LAYER
 	air_motes.emitting=false
 	air_motes.amount=15
 	air_motes.lifetime=4.2
@@ -700,13 +719,15 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	st.index()
 	var distant:bool=data.get("distant",false)
 	var is_water:bool=data.get("water",false)
-	var material:=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0)) if is_water else palette.ground(distant,data.get("road",false),boards>0)
+	var material:=deck_material if boards>0 else palette.ground(distant,data.get("road",false))
+	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
 	if data.get("hydro","")=="river" or (not is_water and boards==0):
 		if not material.has_meta("shore_bound"):
 			shoreline.bind_coast(material)
 			material.set_meta("shore_bound",true)
 	var node:=MeshInstance3D.new()
 	node.name=data["id"]
+	if is_water:node.layers=CoastalReflection.EXCLUDED_LAYER
 	var surface:=st.commit()
 	surface.surface_set_material(0,material)
 	node.mesh=surface
@@ -757,6 +778,7 @@ func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 
 func add_marker(text:String,pos:Vector3,color:Color,font:int,narrative:bool=false)->void:
 	var m:=Label3D.new()
+	m.layers=CoastalReflection.EXCLUDED_LAYER
 	m.text=text
 	m.font=GameFonts.narrative() if narrative else GameFonts.ui()
 	m.font_size=font
@@ -826,6 +848,7 @@ func set_focus(pos:Vector3,size_:float)->void:
 	update_camera()
 func _process(delta:float)->void:
 	if not is_instance_valid(camera):return
+	coastal_reflection.update_reflection(camera,delta,instance_id=="" and not low_effects)
 	finish_cell_asset_requests()
 	if is_instance_valid(air_motes) and is_instance_valid(player):
 		air_motes.position=player.position+Vector3(0,1.0,0)

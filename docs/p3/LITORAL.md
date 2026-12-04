@@ -51,3 +51,17 @@ Para reconstruir os contornos após alterar uma região, execute `python tools/p
 ### Céu no modo Compatibility
 
 O céu do mundo aberto usa uma textura panorâmica em uma cúpula que acompanha a câmera. A textura aparece também no perfil gráfico leve e a neblina continua aplicada ao terreno. Para regenerar o panorama, execute `python tools/p1/bake_day_sky.py` com NumPy e Pillow.
+
+## Água e madeiramento do Porto de Bravamar
+
+![Porto de Bravamar antes e depois, com o novo piso em vista elevada e o perfil leve abaixo](porto-bravamar-polimento.jpg)
+
+Na primeira linha, a vista ao nível da água mostra a versão anterior à esquerda e a nova à direita. Abaixo ficam a vista elevada do cais e a mesma vista baixa no perfil leve.
+
+A água costeira mistura azul profundo, sedimento nos rasos, ondulações em escalas diferentes e uma faixa de espuma que acompanha a praia. A imagem das casas, dos barcos e do cais é espelhada por uma câmera de baixa resolução e ondulada pelo material. A captura é limitada a arredores com a água em vista, nos portos de Bravamar, Porto Junco e Farol da Vigília, e faz até 15 atualizações por segundo. O perfil leve usa o reflexo panorâmico do céu, sem renderizar outra vista do cenário. Nos rios, o detalhe das ondulações mantém a direção da correnteza.
+
+O madeiramento de Bravamar segue a planta do cais e o piso de circulação existentes. A malha usa tábuas de espessura visível, juntas desencontradas, vigas e estacas chanfradas que descem abaixo da água. O material tem veios, nós, anéis de topo e escurecimento na altura da água. O mesmo material, em versão própria para superfícies contínuas, veste os outros deques e pontes feitos com piso de tábuas.
+
+Para validar, caminhe pelas duas partes do cais de Bravamar, olhe para a água em primeira ou terceira pessoa e alterne os efeitos gráficos de normal para leve. Confira também as passagens de madeira no Baixio e o embarque em Porto Junco. Os testes automatizados cobrem o piso do cais, a desativação dos reflexos do cenário no perfil leve, hidrografia, margem e travessia.
+
+A comparação em Godot 4.7.2 Compatibility no Linux usa o renderizador por software Mesa llvmpipe e uma vista estática ao nível da água em 913 × 540. No perfil normal, mediana e p95 foram de 139 e 161 ms antes e 147 e 267 ms depois. No leve, passaram de 117 e 138 ms para 126 e 132 ms. O custo dos quadros que atualizam a vista espelhada é maior. A validação visual e de desempenho em Windows fica pendente.

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
 const Ground=preload("res://world/visual/ground.gdshader")
 const DayPanorama=preload("res://world/visual/day_sky.png")
 const Water=preload("res://water.gdshader")
@@ -36,19 +37,19 @@ func sky_dome()->MeshInstance3D:
 	mat.disable_fog=true
 	var dome:=MeshInstance3D.new()
 	dome.name="CeuPanoramico"
+	dome.layers=CoastalReflection.EXCLUDED_LAYER
 	dome.mesh=sphere
 	dome.material_override=mat
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return dome
 
-func ground(distant:bool,road:bool,boards:bool=false)->ShaderMaterial:
-	var id:=Vector3i(int(distant),int(road),int(boards))
+func ground(distant:bool,road:bool)->ShaderMaterial:
+	var id:=Vector2i(int(distant),int(road))
 	if not ground_materials.has(id):
 		var mat:=ShaderMaterial.new()
 		mat.shader=Ground
 		mat.set_shader_parameter("detail",not low and not distant)
 		mat.set_shader_parameter("soil",.85 if road else .25)
-		mat.set_shader_parameter("boards",boards)
 		ground_materials[id]=mat
 	return ground_materials[id]
 
@@ -57,6 +58,8 @@ func water(color:Color,sea:bool=false,distant:bool=false,mode:String="",current:
 	if not water_materials.has(id):
 		var mat:=ShaderMaterial.new()
 		mat.shader=Water
+		mat.set_shader_parameter("reflect_sky",true)
+		mat.set_shader_parameter("sky_panorama",DayPanorama)
 		mat.set_shader_parameter("deep_color",color)
 		mat.set_shader_parameter("glow_color",color.lerp(Color("#81aeb0"),.48))
 		mat.set_shader_parameter("wave_height",.12 if mode in ["sea","ocean"] else .045 if sea else 0.0)
@@ -146,6 +149,7 @@ func dress_cell(parent:Node3D,surfaces:Array,terrain:RefCounted,cell:Vector2i)->
 		multimesh.set_instance_transform(i,transforms[i])
 		multimesh.set_instance_color(i,colors[i])
 	var group:=MultiMeshInstance3D.new()
+	group.layers=CoastalReflection.EXCLUDED_LAYER
 	group.name="Grama"
 	group.multimesh=multimesh
 	group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -168,6 +172,7 @@ func dress_bank(parent:Node3D,points:Array,sizes:Array,cell:Vector2i)->void:
 		plant.set_instance_transform(i,Transform3D(basis,points[i]))
 		plant.set_instance_color(i,Color("#647042").lerp(Color("#ae9b56"),rng.randf_range(.15,.75)))
 	var group:=MultiMeshInstance3D.new()
+	group.layers=CoastalReflection.EXCLUDED_LAYER
 	group.name="Juncos"
 	group.multimesh=plant
 	group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

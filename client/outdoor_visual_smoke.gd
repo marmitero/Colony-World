@@ -82,6 +82,21 @@ func run()->void:
 		ok=expect(world.sky_dome.global_position.distance_to(world.camera.global_position)<.01,
 			"sky dome must follow camera mode %s"%mode) and ok
 	ok=expect(not world.palette.foliage_materials.is_empty() and world.palette.tuft_mesh!=null,"wind materials missing") and ok
+	var pier:=world.public_root.get_node_or_null("MadeiramentoDoPorto") as MeshInstance3D
+	ok=expect(pier!=null and pier.mesh.get_aabb().position.y<world.shoreline.level
+		and world.ground_at(Vector2(7,32))>=.13,"the pier needs submerged supports and a walkable deck") and ok
+	world.camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+	world.camera.look_at_from_position(Vector3(15.5,1.05,39),Vector3(9.5,2.6,22))
+	var reflections=world.coastal_reflection
+	reflections.update_reflection(world.camera,.1,false)
+	ok=expect(reflections.capture==null,"the low preset must not allocate a reflection pass") and ok
+	reflections.update_reflection(world.camera,.1,true)
+	ok=expect(reflections.active and not reflections.mirror.get_cull_mask_value(20),
+		"the coastal capture must reflect the scene without sampling its own water") and ok
+	world.camera.position=Vector3(-318,4,-25)
+	reflections.update_reflection(world.camera,.1,true)
+	ok=expect(not reflections.active and world.shoreline.material.get_shader_parameter("reflect_sky"),
+		"open water must keep the sky beyond the pier capture range") and ok
 	var h:=world.ground_at(Vector2(-318,-25))
 	world.set_low_effects(true)
 	ok=expect(is_equal_approx(world.ground_at(Vector2(-318,-25)),h) and world.palette.low,"low preset changed ground") and ok
