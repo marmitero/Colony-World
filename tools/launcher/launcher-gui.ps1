@@ -141,7 +141,7 @@ function Write-Diagnostic($message) {
     Add-Content -LiteralPath $script:diagnostic -Value $line -Encoding UTF8
     Write-Host $line
 }
-Write-Diagnostic 'Launcher visual V3.2 iniciado.'
+Write-Diagnostic 'Launcher visual V3.3 iniciado.'
 
 function Set-Buttons($busy) {
     $check.Enabled=(-not $busy); $repair.Enabled=(-not $busy)
@@ -301,11 +301,13 @@ $timer.Add_Tick({
         $remoteLine=$all | Where-Object {$_ -match '^CW_REMOTE [0-9a-f]{8}$'} | Select-Object -Last 1
         if($remoteLine){$script:remote=$remoteLine.Substring(10)}
         Read-Version
+        $recoveryLine=$all | Where-Object {$_ -match '^CW_RECOVERY [0-9a-f]{8}$'} | Select-Object -Last 1
+        if($recoveryLine -and -not $remoteLine){$script:remote=$recoveryLine.Substring(12); Read-Version}
         $fallback=($script:mode -eq 'offline' -or ($all -match '^Atualizacao indisponivel:').Count -gt 0)
         $legacy=$all -contains 'CW_PREP legacy'
-        $status.Text=if($legacy){'Versao anterior: preparacao ao clicar em Jogar.'}elseif($fallback){'Modo local pronto para jogar.'}else{'Pronto para jogar!'}
+        $status.Text=if($legacy){'Versao anterior: preparacao ao clicar em Jogar.'}elseif($recoveryLine){'Versao de recuperacao pronta para jogar.'}elseif($fallback){'Modo local pronto para jogar.'}else{'Pronto para jogar!'}
         $file.Text=if($legacy){'Atualize para habilitar a abertura rapida.'}else{'Cliente e servidor preparados.'}
-        $total.Text=if($fallback){'GitHub: consulta nao confirmada'}else{'Total: versao pronta'}
+        $total.Text=if($recoveryLine){'API indisponivel. Recuperacao verificada.'}elseif($fallback){'GitHub: consulta nao confirmada (veja o log)'}else{'Total: versao pronta'}
         $fileBar.Style='Blocks';$totalBar.Style='Blocks'
         $fileBar.Value=100;$totalBar.Value=100
         $script:ready=$true;Set-Buttons $false

@@ -215,3 +215,60 @@ func TestMissingActiveNeverDowngrades(t *testing.T) {
 		t.Fatal("silent downgrade", got)
 	}
 }
+
+func TestRecoveryBypassesAPIAndPreservesNewerInstall(t *testing.T) {
+	old := strings.Repeat("a", 40)
+	recovery := strings.Repeat("b", 40)
+	newer := strings.Repeat("c", 40)
+	files := map[string]string{"client/project.godot": "game with /barco", "server/go.mod": "module", "tools/launch.ps1": "launcher"}
+	manifest := recoveryManifest{Commit: recovery, Ancestors: []string{old}}
+	for path, data := range files {
+		manifest.Tree = append(manifest.Tree, entry{Path: path, Type: "blob", Mode: "100644", SHA: gitBlob([]byte(data)), Size: int64(len(data))})
+	}
+	encoded, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/commits/main") {
+			http.Error(w, "rate limited", http.StatusForbidden)
+			return
+		}
+		p := strings.TrimPrefix(r.URL.Path, "/"+repo+"/"+recovery+"/")
+		data, ok := files[p]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, data)
+	}))
+	defer srv.Close()
+
+	root := t.TempDir()
+	output := &bytes.Buffer{}
+	u := updater{root: root, api: srv.URL, raw: srv.URL, http: srv.Client(), out: output, recovery: encoded}
+	for _, commit := range []string{old, newer} {
+		initial := state{Active: version{Commit: commit, Folder: commit + "-123"}}
+		for path, data := range files {
+			put(t, u.versionPath(initial.Active), path, data+" "+commit[:1])
+		}
+		if err := u.saveState(initial); err != nil {
+			t.Fatal(err)
+		}
+		path, err := u.prepare(false, false)
+		if err != nil {
+			t.Fatal(err, output.String())
+		}
+		want := recovery
+		if commit == newer {
+			want = newer
+		} else if get(t, path, "client/project.godot") != files["client/project.godot"] ||
+			!strings.Contains(output.String(), "Recuperacao verificada") ||
+			u.loadState().Previous.Commit != old {
+			t.Fatal("recovery files or previous cache missing", output.String())
+		}
+		if active := u.loadState().Active.Commit; active != want {
+			t.Fatal("unexpected active commit", active, want, output.String())
+		}
+	}
+}

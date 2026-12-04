@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha1"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -57,10 +59,20 @@ type treeInfo struct {
 	Truncated bool    `json:"truncated"`
 	Tree      []entry `json:"tree"`
 }
+type recoveryManifest struct {
+	Commit    string   `json:"commit"`
+	Ancestors []string `json:"ancestors"`
+	Tree      []entry  `json:"tree"`
+}
+
+//go:embed recovery.json
+var embeddedRecovery []byte
+
 type updater struct {
 	root, api, raw string
 	http           *http.Client
 	out            io.Writer
+	recovery       []byte
 }
 
 func allowed(p string) bool {
@@ -163,6 +175,11 @@ func (u updater) json(address string, v any) error {
 	return json.Unmarshal(b, v)
 }
 func (u updater) head() (commitInfo, error) {
+	client := *u.http
+	if client.Timeout == 0 || client.Timeout > 15*time.Second {
+		client.Timeout = 15 * time.Second
+	}
+	u.http = &client
 	var c commitInfo
 	e := u.json(u.api+"/repos/"+repo+"/commits/"+branch+fmt.Sprintf("?cw_check=%d", time.Now().UnixNano()), &c)
 	if e == nil && (!shaPattern.MatchString(c.SHA) || !shaPattern.MatchString(c.Commit.Tree.SHA)) {
@@ -293,6 +310,24 @@ func (u updater) update(s state, c commitInfo, repair bool) (state, error) {
 	if e := u.json(u.api+"/repos/"+repo+"/git/trees/"+c.Commit.Tree.SHA+"?recursive=1", &t); e != nil {
 		return s, e
 	}
+	return u.install(s, c.SHA, t)
+}
+
+func (u updater) recover(s state, repair bool) (state, error) {
+	var m recoveryManifest
+	if err := json.Unmarshal(u.recovery, &m); err != nil || !shaPattern.MatchString(m.Commit) {
+		return s, errors.New("catalogo de recuperacao invalido")
+	}
+	if s.Active.Commit == m.Commit && ready(u.versionPath(s.Active)) && !repair {
+		return s, nil
+	}
+	if s.Active.Commit != "" && s.Active.Commit != m.Commit && !slices.Contains(m.Ancestors, s.Active.Commit) {
+		return s, errors.New("recuperacao nao se aplica a versao local")
+	}
+	return u.install(s, m.Commit, treeInfo{Tree: m.Tree})
+}
+
+func (u updater) install(s state, commit string, t treeInfo) (state, error) {
 	files, e := selectEntries(t)
 	if e != nil {
 		return s, e
@@ -308,7 +343,7 @@ func (u updater) update(s state, c commitInfo, repair bool) (state, error) {
 	defer os.RemoveAll(stage)
 	var downloaded, reused int
 	var bytes int64
-	u.log("Preparando %s: %d arquivos do jogo.", c.SHA[:8], len(files))
+	u.log("Preparando %s: %d arquivos do jogo.", commit[:8], len(files))
 	for i, x := range files {
 		dst := filepath.Join(stage, filepath.FromSlash(x.Path))
 		if e = os.MkdirAll(filepath.Dir(dst), 0755); e != nil {
@@ -318,7 +353,7 @@ func (u updater) update(s state, c commitInfo, repair bool) (state, error) {
 			reused++
 		} else {
 			u.log("[%d/%d] Baixando %s", i+1, len(files), x.Path)
-			if e = u.download(dst, c.SHA, x); e != nil {
+			if e = u.download(dst, commit, x); e != nil {
 				return s, e
 			}
 			downloaded++
@@ -331,11 +366,11 @@ func (u updater) update(s state, c commitInfo, repair bool) (state, error) {
 			u.log("[%d/%d] Verificados", i+1, len(files))
 		}
 	}
-	folder := c.SHA + "-" + strings.TrimPrefix(filepath.Base(stage), "stage-")
+	folder := commit + "-" + strings.TrimPrefix(filepath.Base(stage), "stage-")
 	if !folderPattern.MatchString(folder) {
 		return s, errors.New("nome de cache invalido")
 	}
-	next := state{Active: version{c.SHA, folder}, Previous: s.Active}
+	next := state{Active: version{commit, folder}, Previous: s.Active}
 	target := u.versionPath(next.Active)
 	if e = os.Rename(stage, target); e != nil {
 		return s, e
@@ -366,6 +401,20 @@ func (u updater) prepare(repair, offline bool) (string, error) {
 				u.log("CW_REMOTE %s", c.SHA[:8])
 			}
 			s, e = u.update(s, c, repair)
+		}
+		if e != nil && len(u.recovery) != 0 {
+			u.log("Consulta ou atualizacao pela API falhou: %v", e)
+			var recoveryErr error
+			s, recoveryErr = u.recover(s, repair)
+			if recoveryErr == nil {
+				u.log("Recuperacao verificada: %s", s.Active.Commit[:8])
+				if os.Getenv("CW_LAUNCHER_GUI") == "1" {
+					u.log("CW_RECOVERY %s", s.Active.Commit[:8])
+				}
+				e = nil
+			} else {
+				u.log("Recuperacao indisponivel: %v", recoveryErr)
+			}
 		}
 		if e != nil {
 			u.log("Atualizacao indisponivel: %v. Mantendo a versao local.", e)
@@ -419,7 +468,7 @@ func run() error {
 		return e
 	}
 	defer unlock()
-	u := updater{root: abs, api: "https://api.github.com", raw: "https://raw.githubusercontent.com", http: productionClient(), out: os.Stdout}
+	u := updater{root: abs, api: "https://api.github.com", raw: "https://raw.githubusercontent.com", http: productionClient(), out: os.Stdout, recovery: embeddedRecovery}
 	active, e := u.prepare(*repair, *offline || *playPrepared)
 	if e != nil {
 		return e

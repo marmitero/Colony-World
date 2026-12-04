@@ -1,4 +1,4 @@
-# Launcher visual V3.2 — Colony World
+# Launcher visual V3.3 — Colony World
 
 **Aprovação da V3.1 em 01/12/2026.** O usuário confirmou o funcionamento do launcher V3.1 no Windows após a correção da falha de compilação silenciosa.
 
@@ -14,6 +14,14 @@ O pacote ZIP antigo é da V2 e não instala a interface gráfica. A atualizaçã
 ### Correção do caminho temporário no Windows
 
 A edição atual do instalador V3.2 extrai em memória o pacote embutido para a pasta do jogo. A rotina anterior gravava arquivos em `%TEMP%` e a limpeza do ZIP podia ocultar o erro original quando o Windows fornecia um caminho abreviado ou inacessível. Após baixar novamente o mesmo instalador, mantenha-o ao lado de `jogar.bat`. Em caso de nova falha, copie a linha **Erro do instalador** exibida no terminal.
+
+## V3.3 — Recuperação quando a consulta ao GitHub falha
+
+Feche o jogo e o launcher, baixe o [instalador atualizado](Instalar-Launcher-V3.bat) e execute-o na instalação principal, ao lado de `jogar.bat`. Abra `launcher.bat`. Se a API do GitHub falhar, o launcher pode recuperar a versão verificada `c3ed47f9`, que contém o comando local `/barco`. Ele baixa apenas os arquivos faltantes pelo endereço de conteúdo do GitHub, verifica tamanho e hash e preserva tanto a versão anterior quanto os dados da conta.
+
+A recuperação só substitui uma versão conhecida como anterior ao snapshot. A consulta normal à branch `main` tem prioridade em todas as verificações. Se a recuperação também falhar, o motivo aparece no arquivo de saída mais recente em `build/launcher-gui-*.out.log`, nas linhas **Consulta ou atualizacao pela API falhou** e **Recuperacao indisponivel**.
+
+Para empacotar outra versão de recuperação já validada, execute `python tools/launcher/build_installer.py <commit>` na raiz. O manifesto inclui apenas o runtime e os hashes de versões ancestrais que podem avançar para aquele snapshot.
 
 ## Abertura rápida V3.2
 
