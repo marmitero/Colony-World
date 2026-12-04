@@ -174,14 +174,18 @@ func (u updater) json(address string, v any) error {
 	}
 	return json.Unmarshal(b, v)
 }
-func (u updater) head() (commitInfo, error) {
+func (u updater) metadata(address string, target any) error {
 	client := *u.http
 	if client.Timeout == 0 || client.Timeout > 15*time.Second {
 		client.Timeout = 15 * time.Second
 	}
 	u.http = &client
+	return u.json(address, target)
+}
+
+func (u updater) head() (commitInfo, error) {
 	var c commitInfo
-	e := u.json(u.api+"/repos/"+repo+"/commits/"+branch+fmt.Sprintf("?cw_check=%d", time.Now().UnixNano()), &c)
+	e := u.metadata(u.api+"/repos/"+repo+"/commits/"+branch+fmt.Sprintf("?cw_check=%d", time.Now().UnixNano()), &c)
 	if e == nil && (!shaPattern.MatchString(c.SHA) || !shaPattern.MatchString(c.Commit.Tree.SHA)) {
 		e = errors.New("commit invalido")
 	}
@@ -317,6 +321,16 @@ func (u updater) recover(s state, repair bool) (state, error) {
 	var m recoveryManifest
 	if err := json.Unmarshal(u.recovery, &m); err != nil || !shaPattern.MatchString(m.Commit) {
 		return s, errors.New("catalogo de recuperacao invalido")
+	}
+	// The raw catalogue can advance independently of the installed launcher.
+	// Use it only when it succeeds the packaged snapshot.
+	var published recoveryManifest
+	address := u.raw + "/" + repo + "/" + branch + "/tools/launcher/recovery.json"
+	if err := u.metadata(address, &published); err == nil &&
+		shaPattern.MatchString(published.Commit) && slices.Contains(published.Ancestors, m.Commit) {
+		if _, err := selectEntries(treeInfo{Tree: published.Tree}); err == nil {
+			m = published
+		}
 	}
 	if s.Active.Commit == m.Commit && ready(u.versionPath(s.Active)) && !repair {
 		return s, nil

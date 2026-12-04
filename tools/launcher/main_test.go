@@ -220,6 +220,7 @@ func TestRecoveryBypassesAPIAndPreservesNewerInstall(t *testing.T) {
 	old := strings.Repeat("a", 40)
 	recovery := strings.Repeat("b", 40)
 	newer := strings.Repeat("c", 40)
+	published := strings.Repeat("d", 40)
 	files := map[string]string{"client/project.godot": "game with /barco", "server/go.mod": "module", "tools/launch.ps1": "launcher"}
 	manifest := recoveryManifest{Commit: recovery, Ancestors: []string{old}}
 	for path, data := range files {
@@ -229,12 +230,21 @@ func TestRecoveryBypassesAPIAndPreservesNewerInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	latest := manifest
+	latest.Commit = published
+	latest.Ancestors = []string{old, recovery}
+	var publish bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/commits/main") {
 			http.Error(w, "rate limited", http.StatusForbidden)
 			return
 		}
+		if publish && r.URL.Path == "/"+repo+"/main/tools/launcher/recovery.json" {
+			json.NewEncoder(w).Encode(latest)
+			return
+		}
 		p := strings.TrimPrefix(r.URL.Path, "/"+repo+"/"+recovery+"/")
+		p = strings.TrimPrefix(p, "/"+repo+"/"+published+"/")
 		data, ok := files[p]
 		if !ok {
 			http.NotFound(w, r)
@@ -270,5 +280,15 @@ func TestRecoveryBypassesAPIAndPreservesNewerInstall(t *testing.T) {
 		if active := u.loadState().Active.Commit; active != want {
 			t.Fatal("unexpected active commit", active, want, output.String())
 		}
+	}
+
+	publish = true
+	oldState := state{Active: version{Commit: recovery, Folder: recovery + "-123"}}
+	if err := u.saveState(oldState); err != nil {
+		t.Fatal(err)
+	}
+	path, err := u.prepare(false, false)
+	if err != nil || u.loadState().Active.Commit != published {
+		t.Fatal("published recovery did not advance the bundled version", path, err, output.String())
 	}
 }

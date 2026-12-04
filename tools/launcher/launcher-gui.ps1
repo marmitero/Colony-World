@@ -141,7 +141,7 @@ function Write-Diagnostic($message) {
     Add-Content -LiteralPath $script:diagnostic -Value $line -Encoding UTF8
     Write-Host $line
 }
-Write-Diagnostic 'Launcher visual V3.3 iniciado.'
+Write-Diagnostic 'Launcher visual V3.4 iniciado.'
 
 function Set-Buttons($busy) {
     $check.Enabled=(-not $busy); $repair.Enabled=(-not $busy)
