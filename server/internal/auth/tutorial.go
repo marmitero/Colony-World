@@ -9,6 +9,7 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	CrownSurvey       int      `json:"crown_survey,omitempty"`
 	RidgeRoute        int      `json:"ridge_route,omitempty"`
 	CliffSurvey       int      `json:"cliff_survey,omitempty`
 	SalvageStage      int      `json:"salvage_stage,omitempty"`
@@ -29,6 +30,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked  bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	CrownObjective   string           `json:"crown_objective,omitempty"`
 	RidgeObjective   string           `json:"ridge_objective,omitempty"`
 	CliffObjective   string           `json:"cliff_objective,omitempty`
 	SalvageObjective string           `json:"salvage_objective,omitempty"`
@@ -161,6 +163,12 @@ func view(p TutorialProgress) QuestView {
 	case cedarSurveyDone:
 		q.CedarObjective = "Rui arquivou o relato da pesquisadora."
 	}
+	switch p.CrownSurvey {
+	case crownActive:
+		q.CrownObjective = "Procure os Veios do Coração na encosta leste e mostre duas amostras do minério a Alda no Marco do Cume."
+	case crownDone:
+		q.CrownObjective = "Alda registrou sua passagem pelo cume e identificou o minério da Coroa."
+	}
 	switch p.RidgeRoute {
 	case ridgeActive:
 		q.RidgeObjective = "Colha três fibras de escarpa nos terraços e encontre Bento na Torre Caída."
@@ -239,6 +247,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "encosta_inspetora" || npc == "encosta_vigia" {
 		if err := interactAshRoute(&p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "coroa_ilha_alda" {
+		if err := interactCrown(c, &p, &d, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if npc == ridgeGuide || npc == ridgeScout {

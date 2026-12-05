@@ -56,6 +56,19 @@ func run()->void:
 	ok=ok and world.anchors.has("escarpa_vento_celina") and world.anchors.has("escarpa_vento_bento")
 	ok=ok and world.mob_nodes.has("escarpa_vento_ridge_harpy_00") and world.mob_nodes.has("escarpa_vento_ridge_cat_00")
 	ok=ok and world.resource_nodes.has("escarpa_vento_fibra_00")
+	last_height=world.ground_at(Vector2(1885,-894))
+	for x in range(1885,1921):
+		var at:=Vector2(x,-894)
+		var district:="coroa_ilha" if x>=1900 else "escarpa_vento"
+		var height:=world.ground_at(at)
+		ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at)
+		ok=ok and height>5.0 and absf(height-last_height)<.75
+		last_height=height
+	ok=ok and world.ground_at(Vector2(1990,-829))>31.0
+	ok=ok and player.walkable(Vector2(1990,-829)) and not player.walkable(Vector2(1994,-829))
+	ok=ok and world.anchors.has("coroa_ilha_alda")
+	ok=ok and world.mob_nodes.has("coroa_ilha_guardiao_00")
+	ok=ok and world.resource_nodes.has("coroa_ilha_veio_00")
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)

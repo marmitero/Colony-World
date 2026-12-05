@@ -281,7 +281,7 @@ func (s *Service) AwardKillLoot(token, id string, level int, species string, che
 		case "rock_crab":
 			main = "rock_shell"
 			extra = "rust_stone"
-		case "stone_cyclops":
+		case "stone_cyclops", "crown_guardian":
 			main = "stone_core"
 			extra = "iron_ore"
 		default:

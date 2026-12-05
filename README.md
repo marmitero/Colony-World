@@ -257,6 +257,10 @@ Zona PvP de níveis 47–48 ao norte do Ancoradouro, com falésias, caça costei
 
 Zona PvP de níveis 49–50 ao norte da Costa Cortante, com harpias, felinos e a subida até a Torre Caída. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I03.md).
 
+### I04 — Coroa da Ilha
+
+Cume PvP de nível 50 no fim da rota oeste, com guardiões de pedra, minério raro e o Marco do Cume. [Região e roteiro de validação](docs/p3/I04.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).

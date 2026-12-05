@@ -51,7 +51,8 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 | **[I01 · Ancoradouro da Névoa](p3/I01.md)** | Saída oeste do Farol, primeira região PvP da ilha, com destroços, coleta e resgate. Aprovada e publicada em 05/12/2026. |
 | **[I02 · Costa Cortante](p3/I02.md)** | Aprovada e publicada em 05/12/2026. Trilha pelas falésias, caça costeira, sal cristalino e missão da vigia. |
 | **[I03 · Escarpa do Vento](p3/I03.md)** | Aprovada e publicada em 05/12/2026. Travessia pelas encostas, harpias e felinos, coleta de fibra e subida à Torre Caída. |
-| **P3.2 · lotes seguintes** | I04–I09 seguem no planejamento da expansão insular. |
+| **[I04 · Coroa da Ilha](p3/I04.md)** | Implementada para validação. Cume, guardiões de pedra, minério raro e trilha sul preparada para a conexão com I05. |
+| **P3.2 · lotes seguintes** | I05–I09 seguem no planejamento da expansão insular. |
 | **[Otimização após a P3](ROADMAP_OTIMIZACAO.md)** | Após o polimento e a expansão naval, medir o mundo completo e aplicar as melhorias priorizadas por dados. |
 
 ## Decisões a confirmar

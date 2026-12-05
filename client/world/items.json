@@ -455,6 +455,26 @@
     "durability": 0
   },
   {
+    "id": "crown_ore",
+    "name": "Minério da Coroa",
+    "kind": "material",
+    "rarity": "rare",
+    "tier": 2,
+    "weight_g": 1500,
+    "stack": 99,
+    "description": "Minério ferrífero dos veios da Coroa. Pode ser refinado em lingotes de ferro.",
+    "slot": "",
+    "power": 0,
+    "armor": 0,
+    "resistance": 0,
+    "requirements": {},
+    "price": 0,
+    "vendor": "",
+    "bound": false,
+    "icon": "iron_ore",
+    "durability": 0
+  },
+  {
     "id": "rust_stone",
     "name": "Pedra ferruginosa",
     "kind": "material",

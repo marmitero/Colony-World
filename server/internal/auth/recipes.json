@@ -130,6 +130,32 @@
     "duration_ms": 23000
   },
   {
+    "id": "crown_iron_t2",
+    "name": "Lingotes do minério da Coroa",
+    "profession": "collector",
+    "level": 10,
+    "tier": 2,
+    "npc": "tovan",
+    "station": "forja",
+    "inputs": [
+      {
+        "item_id": "crown_ore",
+        "quantity": 3
+      },
+      {
+        "item_id": "charcoal",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "iron_ingot",
+      "quantity": 2
+    },
+    "xp": 16,
+    "cooldown_ms": 0,
+    "duration_ms": 23000
+  },
+  {
     "id": "wheat_stew",
     "name": "Ensopado de trigo",
     "profession": "preparer",
