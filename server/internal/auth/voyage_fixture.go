@@ -7,6 +7,14 @@ import (
 // SeedVoyageFixture is called only by the standalone local QA command, which
 // owns a newly created temporary directory. It does not start a web server.
 func SeedVoyageFixture(dir string) ([]Character, error) {
+	return seedExpeditionFixture(dir, false)
+}
+
+func SeedCostaFixture(dir string) ([]Character, error) {
+	return seedExpeditionFixture(dir, true)
+}
+
+func seedExpeditionFixture(dir string, costa bool) ([]Character, error) {
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		return nil, ErrInvalid
 	}
@@ -35,6 +43,29 @@ func SeedVoyageFixture(dir string) ([]Character, error) {
 		ch, err := s.PrepareVoyageTest(login.Token, id)
 		if err != nil {
 			return nil, err
+		}
+		if costa {
+			ch, err = s.mutateProgress(login.Token, id, func(c *Character, p *Progression) error {
+				if c.add("tool_iron_pickaxe", 1) != 1 || c.add("weapon_steel_sword", 1) != 1 {
+					return ErrInventory
+				}
+				c.Gatherer = &Profession{Level: 10}
+				progress := initialTutorial(c.Tutorial)
+				progress.IslandDiscovered = true
+				c.Tutorial = &progress
+				p.Points -= 55
+				p.Attributes.Strength += 20
+				p.Attributes.Agility += 10
+				p.Attributes.Vitality += 25
+				equipment := c.Equipped()
+				equipment.Pickaxe = "tool_iron_pickaxe"
+				equipment.Weapon = "weapon_steel_sword"
+				c.Equipment = &equipment
+				return nil
+			})
+			if err != nil {
+				return nil, err
+			}
 		}
 		characters = append(characters, ch)
 	}
