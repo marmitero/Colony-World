@@ -275,13 +275,16 @@ func (s *Service) AwardKillLoot(token, id string, level int, species string, che
 		case "rust_raider", "watch_sentinel":
 			main = "rust_scrap"
 			extra = "bone"
+		case "tide_elemental":
+			main = "rock_salt"
+			extra = "essence"
 		case "watch_wraith":
 			main = "essence"
 			extra = "bone"
 		case "cave_bat":
 			main = "bat_wing"
 			extra = "bone"
-		case "rock_crab":
+		case "rock_crab", "tide_crab":
 			main = "rock_shell"
 			extra = "rust_stone"
 		case "stone_cyclops", "crown_guardian":

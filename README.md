@@ -265,6 +265,10 @@ Cume PvP de nível 50 no fim da rota oeste, com guardiões de pedra, minério ra
 
 Saída norte do Farol da Vigília, com pátio em ruínas, sentinelas, espectros e ligação terrestre até a Coroa da Ilha. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I05.md).
 
+### I06 — Jardim de Coral
+
+Zona PvP de níveis 48–49 a leste da Coroa da Ilha, com terraços de maré, coral fossilizado, crustáceos e elementais. [Região e roteiro de validação](docs/p3/I06.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).

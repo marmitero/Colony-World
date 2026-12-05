@@ -267,5 +267,25 @@
         "quantity": 1
       }
     ]
+  },
+  {
+    "id": "coral_lantern",
+    "name": "Lanterna de Coral",
+    "tier": 2,
+    "level": 10,
+    "width": 1,
+    "depth": 1,
+    "asset": "coral_lantern",
+    "xp": 40,
+    "inputs": [
+      {
+        "item_id": "coral_fossil",
+        "quantity": 3
+      },
+      {
+        "item_id": "copper_ingot",
+        "quantity": 1
+      }
+    ]
   }
 ]

@@ -66,7 +66,7 @@ func TestExpeditionSailsToIslandAndBack(t *testing.T) {
 		}
 	}
 	// Approach the back of the island before circling to its quay.
-	follow([][2]float64{{-375, 1180}, {2220, 1180}, {2220, -950},
+	follow([][2]float64{{-375, 1180}, {2340, 1180}, {2340, -950},
 		{1615, -950}, {1615, -370}, {1970, -370}, island.Berth})
 	check("pilot", "moor", true, true)
 	if s.boat.Dock != island.ID || s.DurablePosition("pilot").Map != island.Region {

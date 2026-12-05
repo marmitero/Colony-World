@@ -7,6 +7,8 @@ const CrownVein = preload("res://world/visual/crown_vein.gd")
 const WatchCreature = preload("res://world/visual/watch_creature.gd")
 const WatchStone = preload("res://world/visual/watch_stone.gd")
 const WatchBell = preload("res://world/visual/watch_bell.gd")
+const TideCreature = preload("res://world/visual/tide_creature.gd")
+const TideCoral = preload("res://world/visual/tide_coral.gd")
 const Masonry = preload("res://world/visual/ridge_masonry.gdshader")
 const OutdoorTerrain=preload("res://world/visual/terrain.gd")
 const OutdoorPalette=preload("res://world/visual/palette.gd")
@@ -232,7 +234,7 @@ func _ready()->void:
 		if p["kind"]=="boat":boats.append(model)
 		if p["kind"]=="creature":
 			mob_nodes[p["id"]]=model
-			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,2.85 if p["asset"] in ["ridge_harpy","crown_guardian"] else 2.2 if p["asset"] in ["watch_sentinel","watch_wraith"] else 1.6,0),Color("#e5c9a2"),25)
+			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,mob_head_height(p["asset"]),0),Color("#e5c9a2"),25)
 			mob_markers[p["id"]]=markers.pop_back()
 			model.hide()
 			model.process_mode=Node.PROCESS_MODE_DISABLED
@@ -246,7 +248,7 @@ func _ready()->void:
 						break
 		elif p["kind"]=="resource":
 			resource_nodes[p["id"]]=model
-			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein","watch_fragment"]:
+			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein","watch_fragment","coral_deposit"]:
 				var exhausted:Node3D
 				if p["asset"]=="pine":exhausted=preload("res://world/gather_assets/stump.glb").instantiate()
 				else:exhausted=preload("res://menu_assets/rock.glb").instantiate()
@@ -517,7 +519,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"tide_terrace":surface.get("tide_terrace",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -731,6 +733,9 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 				tint=base.lerp(Color("#79975c"),smoothstep(-64.0,-48.0,v.x))
 			elif data["id"]=="forest_trail_0":
 				tint=base.lerp(Color("#c5aa7e"),smoothstep(-64.0,-48.0,v.x))
+			if data.get("tide_terrace",false):
+				var ledge:=1.0-smoothstep(1.25,6.0,v.y)
+				tint=tint.lerp(Color("#ad9d82"),ledge*.78)
 			if data.has("water_uv"):
 				var uv:Array=data["water_uv"][idx]
 				st.set_uv(Vector2(uv[0],uv[1]))
@@ -780,12 +785,16 @@ func placement_asset_path(p:Dictionary)->String:
 
 func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 	var asset:=String(p["asset"])
-	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell"]:
+	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell","tide_crab","tide_elemental","coral_deposit","coral_colony"]:
 		var path:=placement_asset_path(p)
 		if ResourceLoader.exists(path):scene=load(path) as PackedScene
 		else:push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 	var node:Node3D
-	if asset=="watch_bell":
+	if asset in ["tide_crab","tide_elemental"]:
+		node=TideCreature.new(asset=="tide_elemental")
+	elif asset in ["coral_deposit","coral_colony"]:
+		node=TideCoral.new(asset)
+	elif asset=="watch_bell":
 		node=WatchBell.new()
 	elif asset in ["watch_sentinel","watch_wraith"]:
 		node=WatchCreature.new(asset=="watch_wraith")
@@ -1126,7 +1135,7 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 	var once:bool=action in ["attack","hit","dead"]
 	if not once and node.get_meta("cw_motion","")==action:return
 	node.set_meta("cw_motion",action)
-	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature:
+	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature or node is TideCreature:
 		node.play_motion(action)
 		return
 	var clips:Dictionary={
@@ -1216,6 +1225,12 @@ func float_damage(pos:Vector3,amount:int)->void:
 	tween.tween_property(label,"position:y",label.position.y+.8,.75)
 	tween.tween_property(label,"modulate:a",0.0,.75)
 	tween.chain().tween_callback(label.queue_free)
+
+func mob_head_height(species:String)->float:
+	match species:
+		"ridge_harpy","crown_guardian":return 2.85
+		"watch_sentinel","watch_wraith","tide_elemental":return 2.2
+	return 1.6
 
 func mob_heading(m:Dictionary)->float:
 	return float(m.get("heading",0.0))-(PI/2.0 if m["species"]=="slime" else 0.0)
@@ -1473,6 +1488,8 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 	var model:Node3D
 	if r["asset"]=="watch_relief":
 		model=WatchStone.new(true)
+	elif r["asset"]=="coral_lantern":
+		model=TideCoral.new("coral_lantern")
 	else:
 		var path:="res://world/assets/"+str(r["asset"])+".glb"
 		if not ResourceLoader.exists(path):path="res://menu_assets/"+str(r["asset"])+".glb"

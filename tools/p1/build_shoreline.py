@@ -166,8 +166,19 @@ def bake_apron(coasts, channels):
     return dict(size=len(raw), deflate=base64.b64encode(zlib.compress(raw, 9)).decode())
 
 
+def padded_extent(coasts, baseline, step, padding):
+    """Expand the old grid without shifting its existing sample centers."""
+    left,top,right,bottom = baseline
+    boxes = [part.bounds for part in coasts]
+    west = max(0,math.ceil((left-min(b[0] for b in boxes)+padding)/step))
+    north = max(0,math.ceil((top-min(b[1] for b in boxes)+padding)/step))
+    east = max(0,math.ceil((max(b[2] for b in boxes)+padding-right)/step))
+    south = max(0,math.ceil((max(b[3] for b in boxes)+padding-bottom)/step))
+    return left-west*step,top-north*step,right+east*step,bottom+south*step
+
+
 def bake_distance(coasts):
-    left, top, right, bottom = (-1268, -700, 2170, 1220)
+    left,top,right,bottom = padded_extent(coasts,(-1268,-700,2170,1220),PIXEL,DISTANCE+PIXEL*3)
     columns = math.ceil((right-left)/PIXEL)
     rows = math.ceil((bottom-top)/PIXEL)
     width, height = columns*PIXEL, rows*PIXEL
@@ -188,9 +199,9 @@ def bake_distance(coasts):
 def bake_access(coasts, owners, outlines, holes):
     # Only the coastal band needs assignments. Classification inside existing
     # playable land remains authoritative. The polygon rejects water subcell.
-    left, top = -1268, -700
     cell = 2.0
-    cols, rows = 1720, 960
+    left,top,right,bottom = padded_extent(coasts,(-1268,-700,2172,1220),cell,cell*4)
+    cols,rows = math.ceil((right-left)/cell),math.ceil((bottom-top)/cell)
 
     def paint(entries):
         image = Image.new("L", (cols, rows))
@@ -233,11 +244,13 @@ def main():
         part = Polygon([(x+ox,z+oz) for x,z in outline])
         island_parts.append(part)
         # At a land join the neighboring district owns its end of the beach.
-        for owner, (start,end) in district.get("shore_joins",{}).items():
+        for owner, limits in district.get("shore_joins",{}).items():
             indices = [i for i,(name,_) in enumerate(owners) if name==owner]
             assert len(indices)==1, owner
             i = indices[0]
-            linked = part.intersection(box(part.bounds[0],start,part.bounds[2],end))
+            if len(limits)==2:
+                limits=[part.bounds[0],limits[0],part.bounds[2],limits[1]]
+            linked = part.intersection(box(*limits))
             owners[i] = (owner,owners[i][1].union(linked,grid_size=.01))
             part = part.difference(linked)
         owners.append((district["id"],part))

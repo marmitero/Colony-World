@@ -90,6 +90,22 @@ func run()->void:
 	ok=ok and world.anchors.has("ruinas_vigia_isadora")
 	ok=ok and world.mob_nodes.has("ruinas_vigia_watch_sentinel_00") and world.mob_nodes.has("ruinas_vigia_watch_wraith_00")
 	ok=ok and world.resource_nodes.has("ruinas_vigia_fragmento_00")
+	last_height=world.ground_at(Vector2(2085,-772))
+	for x in range(2085,2118):
+		var at:=Vector2(x,-772)
+		var district:="jardim_coral" if x>=2100 else "coroa_ilha"
+		var height:=world.ground_at(at)
+		ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at)
+		ok=ok and height>.8 and absf(height-last_height)<.85
+		last_height=height
+	ok=ok and player.walkable(Vector2(2185,-655)) and player.walkable(Vector2(2284,-677))
+	ok=ok and not player.walkable(Vector2(2230,-685))
+	ok=ok and world.ground_at(Vector2(2230,-697))<=world.shoreline.level
+	ok=ok and world.anchors.has("jardim_coral_nina")
+	ok=ok and world.mob_nodes.has("jardim_coral_tide_crab_00") and world.mob_nodes.has("jardim_coral_tide_elemental_00")
+	ok=ok and world.resource_nodes.has("jardim_coral_fossil_00")
+	var coast_extent:Array=world.shoreline.data["extent"]
+	ok=ok and float(coast_extent[0])+float(coast_extent[2])>2330.0 and float(coast_extent[1]) < -940.0
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)

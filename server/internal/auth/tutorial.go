@@ -9,6 +9,7 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	CoralSurvey       int      `json:"coral_survey,omitempty"`
 	WatchArchive      int      `json:"watch_archive,omitempty"`
 	CrownSurvey       int      `json:"crown_survey,omitempty"`
 	RidgeRoute        int      `json:"ridge_route,omitempty"`
@@ -31,6 +32,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked  bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	CoralObjective   string           `json:"coral_objective,omitempty"`
 	WatchObjective   string           `json:"watch_objective,omitempty"`
 	CrownObjective   string           `json:"crown_objective,omitempty"`
 	RidgeObjective   string           `json:"ridge_objective,omitempty"`
@@ -165,6 +167,12 @@ func view(p TutorialProgress) QuestView {
 	case cedarSurveyDone:
 		q.CedarObjective = "Rui arquivou o relato da pesquisadora."
 	}
+	switch p.CoralSurvey {
+	case coralSurveyActive:
+		q.CoralObjective = "Extraia três amostras de coral fossilizado nas prateleiras secas e mostre-as a Nina no Mirante da Água Clara."
+	case coralSurveyDone:
+		q.CoralObjective = "Nina registrou os terraços, o recife vivo e as jazidas fossilizadas no caderno de campo."
+	}
 	switch p.WatchArchive {
 	case watchArchiveActive:
 		q.WatchObjective = "Recolha três fragmentos no Pátio do Sino Partido ou na Galeria das Inscrições e mostre-os a Isadora."
@@ -255,6 +263,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "encosta_inspetora" || npc == "encosta_vigia" {
 		if err := interactAshRoute(&p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "jardim_coral_nina" {
+		if err := interactCoralSurvey(c, &p, &d, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if npc == "ruinas_vigia_isadora" {

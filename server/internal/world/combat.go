@@ -134,7 +134,7 @@ func mobHP(s Spawn) int {
 	if s.Species == "crown_guardian" {
 		factor = 1.22
 	}
-	if s.Species == "ridge_cat" {
+	if s.Species == "ridge_cat" || s.Species == "tide_elemental" {
 		factor = .82
 	}
 	if s.Species == "pig" || s.Species == "stone_cyclops" {
@@ -201,7 +201,7 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 }
 func hostile(species string) bool {
 	switch species {
-	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull", "ridge_harpy", "ridge_cat", "crown_guardian", "watch_sentinel", "watch_wraith":
+	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull", "ridge_harpy", "ridge_cat", "crown_guardian", "watch_sentinel", "watch_wraith", "tide_crab", "tide_elemental":
 		return true
 	}
 	return false
@@ -252,6 +252,8 @@ func (c *Combat) advance(now time.Time) {
 			switch m.Species {
 			case "ridge_harpy":
 				best = 6.0
+			case "tide_elemental":
+				best = 5.7
 			case "watch_wraith":
 				best = 5.5
 			case "ridge_cat":
@@ -290,6 +292,10 @@ func (c *Combat) advance(now time.Time) {
 				switch m.Species {
 				case "crown_guardian":
 					speed = 1.95
+				case "tide_elemental":
+					speed = 2.95
+				case "tide_crab":
+					speed = 2.15
 				case "watch_wraith":
 					speed = 3.35
 				case "ridge_harpy":
@@ -309,6 +315,12 @@ func (c *Combat) advance(now time.Time) {
 					cd = 1650 * time.Millisecond
 				}
 				switch m.Species {
+				case "tide_crab":
+					raw *= 1.08
+					cd = 2450 * time.Millisecond
+				case "tide_elemental":
+					raw *= .94
+					cd = 1900 * time.Millisecond
 				case "watch_sentinel":
 					raw *= 1.10
 					cd = 2350 * time.Millisecond

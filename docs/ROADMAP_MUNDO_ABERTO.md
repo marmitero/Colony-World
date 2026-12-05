@@ -53,7 +53,8 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 | **[I03 · Escarpa do Vento](p3/I03.md)** | Aprovada e publicada em 05/12/2026. Travessia pelas encostas, harpias e felinos, coleta de fibra e subida à Torre Caída. |
 | **[I04 · Coroa da Ilha](p3/I04.md)** | Aprovada e publicada em 05/12/2026. Cume, guardiões de pedra, minério raro e trilha sul preparada para a conexão com I05. |
 | **[I05 · Ruínas da Vigia](p3/I05.md)** | Aprovada e publicada em 05/12/2026. Saída norte do Farol, ruínas sobre o cais, arqueologia e ligação a pé até a Coroa. |
-| **P3.2 · lotes seguintes** | I06–I09 seguem no planejamento da expansão insular. |
+| **[I06 · Jardim de Coral](p3/I06.md)** | Implementada para validação. Terraços de maré, canal navegável, coleta de coral fossilizado e missão da naturalista. |
+| **P3.2 · lotes seguintes** | I07–I09 seguem no planejamento da expansão insular. |
 | **[Otimização após a P3](ROADMAP_OTIMIZACAO.md)** | Após o polimento e a expansão naval, medir o mundo completo e aplicar as melhorias priorizadas por dados. |
 
 ## Decisões a confirmar

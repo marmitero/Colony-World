@@ -26,7 +26,7 @@ type savedNode struct {
 	Ready   time.Time `json:"ready"`
 }
 
-const currentGeographyRevision = 5
+const currentGeographyRevision = 6
 const legacyRustOriginX = 95.0
 
 type checkpoint struct {
@@ -116,6 +116,10 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 		}
 		if d.GeographyRevision < 5 && p.Position.Map == "escarpa_vento" &&
 			c.movement.Region(p.Position.X, p.Position.Z) == "coroa_ilha" {
+			c.movement.classify(&p.Position)
+		}
+		if d.GeographyRevision < 6 && p.Position.Map == "coroa_ilha" &&
+			c.movement.Region(p.Position.X, p.Position.Z) == "jardim_coral" {
 			c.movement.classify(&p.Position)
 		}
 		if id == "" || p.Position.CharacterID != id || p.MaxHP < 1 || p.HP < 0 || p.HP > float64(p.MaxHP) || p.Energy < 0 || math.IsNaN(p.HP) || c.movement.Region(p.Position.X, p.Position.Z) != p.Position.Map {

@@ -515,6 +515,26 @@
     "durability": 0
   },
   {
+    "id": "coral_fossil",
+    "name": "Coral fossilizado",
+    "kind": "material",
+    "rarity": "common",
+    "tier": 2,
+    "weight_g": 780,
+    "stack": 99,
+    "description": "Coral mineralizado das prateleiras secas. Usado na Lanterna de Coral.",
+    "slot": "",
+    "power": 0,
+    "armor": 0,
+    "resistance": 0,
+    "requirements": {},
+    "price": 0,
+    "vendor": "",
+    "bound": false,
+    "icon": "rock_salt",
+    "durability": 0
+  },
+  {
     "id": "rock_salt",
     "name": "Sal de rocha",
     "kind": "material",
