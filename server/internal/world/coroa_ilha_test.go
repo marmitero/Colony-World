@@ -25,7 +25,7 @@ func TestCoroaRoutesAndShore(t *testing.T) {
 	if s.Walkable(1994, -829) {
 		t.Fatal("the monument must stop players at its base")
 	}
-	for _, p := range [][2]float64{{1970, -943}, {2145, -800}, {2024, -640}, {2070, -647}} {
+	for _, p := range [][2]float64{{1970, -943}, {2145, -800}, {1937, -640}, {2070, -647}} {
 		if !s.boatWater(p[0], p[1]) || s.Walkable(p[0], p[1]) {
 			t.Fatalf("open sea is blocked at %v", p)
 		}

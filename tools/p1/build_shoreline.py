@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt
 from shapely import constrained_delaunay_triangles, get_parts, union_all
-from shapely.geometry import MultiPoint, Point, Polygon
+from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.ops import orient
 
 from build_recanto import CLIENT, mirror, read, save
@@ -231,8 +231,16 @@ def main():
         layout = read(CLIENT,district["id"])
         outline = next(m["coastal_outline"] for m in layout["meshes"] if "coastal_outline" in m)
         part = Polygon([(x+ox,z+oz) for x,z in outline])
-        owners.append((district["id"],part))
         island_parts.append(part)
+        # At a land join the neighboring district owns its end of the beach.
+        for owner, (start,end) in district.get("shore_joins",{}).items():
+            indices = [i for i,(name,_) in enumerate(owners) if name==owner]
+            assert len(indices)==1, owner
+            i = indices[0]
+            linked = part.intersection(box(part.bounds[0],start,part.bounds[2],end))
+            owners[i] = (owner,owners[i][1].union(linked,grid_size=.01))
+            part = part.difference(linked)
+        owners.append((district["id"],part))
     connected = [orient(p) for p in get_parts(union_all(island_parts,grid_size=.01))]
     coasts = mainland + connected
     outlines = [

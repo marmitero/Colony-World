@@ -69,6 +69,27 @@ func run()->void:
 	ok=ok and world.anchors.has("coroa_ilha_alda")
 	ok=ok and world.mob_nodes.has("coroa_ilha_guardiao_00")
 	ok=ok and world.resource_nodes.has("coroa_ilha_veio_00")
+	last_height=world.ground_at(Vector2(2001,-579))
+	for z in range(-579,-617,-1):
+		var at:=Vector2(2001,z)
+		var district:="farol_vigilia" if z>=-593 else "ruinas_vigia"
+		var height:=world.ground_at(at)
+		ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at)
+		ok=ok and height>-.45 and absf(height-last_height)<.70
+		last_height=height
+	ok=ok and player.walkable(Vector2(2005,-625)) and not player.walkable(Vector2(2001,-625))
+	ok=ok and absf(world.ground_at(Vector2(2005,-625))-world.ground_at(Vector2(2005,-624)))<.40
+	last_height=world.ground_at(Vector2(2024,-648))
+	for z in range(-648,-685,-1):
+		var at:=Vector2(2024,z)
+		var district:="coroa_ilha" if z<=-660 else "ruinas_vigia"
+		var height:=world.ground_at(at)
+		ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at) and height>0.0
+		ok=ok and absf(height-last_height)<.75
+		last_height=height
+	ok=ok and world.anchors.has("ruinas_vigia_isadora")
+	ok=ok and world.mob_nodes.has("ruinas_vigia_watch_sentinel_00") and world.mob_nodes.has("ruinas_vigia_watch_wraith_00")
+	ok=ok and world.resource_nodes.has("ruinas_vigia_fragmento_00")
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)

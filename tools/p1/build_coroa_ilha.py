@@ -73,10 +73,10 @@ def floor_mesh(previous):
     return mesh(ID+"_floor",vertices,faces,"#858468",authored_relief=True,coastal_outline=outline,exposed_rock=True),outline
 
 
-def fitted_trail(floors):
+def fitted_trail(floors, routes=ROUTES, origin=ORIGIN, name=ID+"_trail", color="#b09d7f"):
     ribbons = []
-    for i,points in enumerate(ROUTES):
-        strip = trail("strip",winding_trail(points),1.7 if i<2 else 1.28,"#b09d7f",0,ORIGIN)
+    for i,points in enumerate(routes):
+        strip = trail("strip",winding_trail(points),1.7 if i<2 else 1.28,color,0,origin)
         for face in strip["faces"]:
             polygon = Polygon([(strip["vertices"][j][0],strip["vertices"][j][2]) for j in face])
             if polygon.area > 1e-8:
@@ -84,9 +84,9 @@ def fitted_trail(floors):
     route = union_all(ribbons,grid_size=.001)
     extents = prep(route)
     vertices,faces = [],[]
-    for ground,origin in floors:
+    for ground,floor_origin in floors:
         for face in ground["faces"]:
-            a,b,c = [(x+origin-ORIGIN,y,z) for x,y,z in (ground["vertices"][j] for j in face)]
+            a,b,c = [(x+floor_origin-origin,y,z) for x,y,z in (ground["vertices"][j] for j in face)]
             polygon = Polygon([(a[0],a[2]),(b[0],b[2]),(c[0],c[2])])
             if polygon.area < 1e-6 or not extents.intersects(polygon):
                 continue
@@ -103,7 +103,7 @@ def fitted_trail(floors):
                         y = a[1]+u*(b[1]-a[1])+v*(c[1]-a[1])+.06
                         vertices.append([round(x,4),round(y,4),round(z,4)])
                     faces.append([start,start+2,start+1])
-    return mesh(ID+"_trail",vertices,faces,"#b09d7f",stream=True,baked_overlay=True)
+    return mesh(name,vertices,faces,color,stream=True,baked_overlay=True)
 
 
 def monument(name,x,z,ground,radius,height,lean,angle):

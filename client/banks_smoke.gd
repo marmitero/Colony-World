@@ -18,12 +18,12 @@ func run()->void:
 	var ok:=true
 	for sample in [["bravamar",Vector2(-.5,27)],["bosque",Vector2(-76,45.5)],["baixio",Vector2(-319,-466)],
 			["varzea",Vector2(65,158)],["charco",Vector2(-475.5,674)],["porto_junco",Vector2(-359,1008)],
-			["costa_mares",Vector2(-622,1060)],["passagem_cedros",Vector2(1390,606)],["farol_vigilia",Vector2(1993,-585)]]:
+			["costa_mares",Vector2(-622,1060)],["passagem_cedros",Vector2(1390,606)],["farol_vigilia",Vector2(2022,-554)]]:
 		var point:Vector2=sample[1]
 		if not player.walkable(point) or world.region_at(point.x,point.y)!=sample[0] or world.ground_at(point)<world.shoreline.level-.045:
 			push_error("CW_BANKS invalid coast "+str(sample)+" y="+str(world.ground_at(point)))
 			ok=false
-	for sample in [Vector2(0,37),Vector2(90,158),Vector2(-319,-489),Vector2(-622,1080),Vector2(1993,-604),Vector2(-118,409),Vector2(-117.5,19.1)]:
+	for sample in [Vector2(0,37),Vector2(90,158),Vector2(-319,-489),Vector2(-622,1080),Vector2(1937,-604),Vector2(-118,409),Vector2(-117.5,19.1)]:
 		if player.walkable(sample):
 			push_error("CW_BANKS water admitted "+str(sample))
 			ok=false

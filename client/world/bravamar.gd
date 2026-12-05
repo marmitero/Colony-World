@@ -4,6 +4,9 @@ const CliffGull = preload("res://world/visual/cliff_gull.gd")
 const RidgeCreature = preload("res://world/visual/ridge_creature.gd")
 const CrownGuardian = preload("res://world/visual/crown_guardian.gd")
 const CrownVein = preload("res://world/visual/crown_vein.gd")
+const WatchCreature = preload("res://world/visual/watch_creature.gd")
+const WatchStone = preload("res://world/visual/watch_stone.gd")
+const WatchBell = preload("res://world/visual/watch_bell.gd")
 const Masonry = preload("res://world/visual/ridge_masonry.gdshader")
 const OutdoorTerrain=preload("res://world/visual/terrain.gd")
 const OutdoorPalette=preload("res://world/visual/palette.gd")
@@ -229,7 +232,7 @@ func _ready()->void:
 		if p["kind"]=="boat":boats.append(model)
 		if p["kind"]=="creature":
 			mob_nodes[p["id"]]=model
-			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,2.85 if p["asset"] in ["ridge_harpy","crown_guardian"] else 1.6,0),Color("#e5c9a2"),25)
+			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,2.85 if p["asset"] in ["ridge_harpy","crown_guardian"] else 2.2 if p["asset"] in ["watch_sentinel","watch_wraith"] else 1.6,0),Color("#e5c9a2"),25)
 			mob_markers[p["id"]]=markers.pop_back()
 			model.hide()
 			model.process_mode=Node.PROCESS_MODE_DISABLED
@@ -243,7 +246,7 @@ func _ready()->void:
 						break
 		elif p["kind"]=="resource":
 			resource_nodes[p["id"]]=model
-			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein"]:
+			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein","watch_fragment"]:
 				var exhausted:Node3D
 				if p["asset"]=="pine":exhausted=preload("res://world/gather_assets/stump.glb").instantiate()
 				else:exhausted=preload("res://menu_assets/rock.glb").instantiate()
@@ -466,7 +469,8 @@ func prepare_surfaces()->Array[Rect2]:
 		if not ground_mesh and not id.begins_with("gable_"):
 			if not water and not deck and not original_bravo_deck and not mesh.get("baked_overlay",false):
 				terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail" or id.begins_with("ancoradouro_nevoa_trail_") or id.begins_with("costa_cortante_trail_") or id.begins_with("escarpa_vento_trail_"))
-			if mesh.get("hydro","")!="ocean":terrain.index(mesh,terrain.planted if water else terrain.overlays)
+			if mesh.get("hydro","")!="ocean" and not mesh.get("visual_only",false):
+				terrain.index(mesh,terrain.planted if water else terrain.overlays)
 		if original_bravo_deck:continue # Keep the authored walk height beneath the new timber mesh.
 		if ground_mesh:
 			layout["meshes"].append(distant_patch(mesh))
@@ -776,12 +780,18 @@ func placement_asset_path(p:Dictionary)->String:
 
 func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 	var asset:=String(p["asset"])
-	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein"]:
+	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell"]:
 		var path:=placement_asset_path(p)
 		if ResourceLoader.exists(path):scene=load(path) as PackedScene
 		else:push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 	var node:Node3D
-	if asset=="crown_guardian":
+	if asset=="watch_bell":
+		node=WatchBell.new()
+	elif asset in ["watch_sentinel","watch_wraith"]:
+		node=WatchCreature.new(asset=="watch_wraith")
+	elif asset=="watch_fragment":
+		node=WatchStone.new(false)
+	elif asset=="crown_guardian":
 		node=CrownGuardian.new()
 	elif asset=="crown_vein":
 		node=CrownVein.new()
@@ -1116,7 +1126,7 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 	var once:bool=action in ["attack","hit","dead"]
 	if not once and node.get_meta("cw_motion","")==action:return
 	node.set_meta("cw_motion",action)
-	if node is CliffGull or node is RidgeCreature or node is CrownGuardian:
+	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature:
 		node.play_motion(action)
 		return
 	var clips:Dictionary={
@@ -1460,9 +1470,13 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 		make_connected_piece(wrapper,b,ghost)
 		wrapper.set_meta("pick_height",.12 if building_connection(b)=="floor" else .65 if building_connection(b)=="crop" else 1.18)
 		return wrapper
-	var path:="res://world/assets/"+str(r["asset"])+".glb"
-	if not ResourceLoader.exists(path):path="res://menu_assets/"+str(r["asset"])+".glb"
-	var model:Node3D=load(path).instantiate()
+	var model:Node3D
+	if r["asset"]=="watch_relief":
+		model=WatchStone.new(true)
+	else:
+		var path:="res://world/assets/"+str(r["asset"])+".glb"
+		if not ResourceLoader.exists(path):path="res://menu_assets/"+str(r["asset"])+".glb"
+		model=load(path).instantiate()
 	wrapper.add_child(model)
 	var meshes:=model.find_children("*","MeshInstance3D",true,false)
 	var bounds:=AABB()

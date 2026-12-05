@@ -261,6 +261,10 @@ Zona PvP de níveis 49–50 ao norte da Costa Cortante, com harpias, felinos e a
 
 Cume PvP de nível 50 no fim da rota oeste, com guardiões de pedra, minério raro e o Marco do Cume. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I04.md).
 
+### I05 — Ruínas da Vigia
+
+Saída norte do Farol da Vigília, com pátio em ruínas, sentinelas, espectros e ligação terrestre até a Coroa da Ilha. [Região e roteiro de validação](docs/p3/I05.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).

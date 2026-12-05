@@ -475,6 +475,26 @@
     "durability": 0
   },
   {
+    "id": "watch_fragment",
+    "name": "Fragmento antigo",
+    "kind": "material",
+    "rarity": "common",
+    "tier": 1,
+    "weight_g": 650,
+    "stack": 99,
+    "description": "Pedra com inscrições da antiga Vigia. Serve para montar uma estela decorativa.",
+    "slot": "",
+    "power": 0,
+    "armor": 0,
+    "resistance": 0,
+    "requirements": {},
+    "price": 0,
+    "vendor": "",
+    "bound": false,
+    "icon": "rust_stone",
+    "durability": 0
+  },
+  {
     "id": "rust_stone",
     "name": "Pedra ferruginosa",
     "kind": "material",

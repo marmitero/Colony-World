@@ -247,5 +247,25 @@
         "quantity": 1
       }
     ]
+  },
+  {
+    "id": "watch_relief",
+    "name": "Estela da Vigia",
+    "tier": 1,
+    "level": 2,
+    "width": 2,
+    "depth": 1,
+    "asset": "watch_relief",
+    "xp": 35,
+    "inputs": [
+      {
+        "item_id": "watch_fragment",
+        "quantity": 3
+      },
+      {
+        "item_id": "resin",
+        "quantity": 1
+      }
+    ]
   }
 ]

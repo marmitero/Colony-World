@@ -212,7 +212,7 @@ func local_walkable(p:Vector2,g:Dictionary,shore:bool=false)->bool:
 		var high_tide:=26.5+1.8*sin(p.x*.12)+.9*sin(p.x*.26+1.2)
 		if p.y>high_tide-r:
 			var on_pier:=false
-			for pier in g["piers"]:
+			for pier in g.get("piers",[]):
 				if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:on_pier=true
 			if not on_pier:return false
 	if g.has("boundary"):
@@ -224,7 +224,7 @@ func local_walkable(p:Vector2,g:Dictionary,shore:bool=false)->bool:
 					inside=false
 					break
 		if not inside:
-			for pier in g["piers"]:
+			for pier in g.get("piers",[]):
 				if absf(p.x-float(pier["x"]))<=float(pier["hx"])-r and absf(p.y-float(pier["z"]))<=float(pier["hz"])-r:
 					inside=true
 					break

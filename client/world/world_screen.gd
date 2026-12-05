@@ -1115,6 +1115,9 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 		journal_text.text+="\n\nProvisões do Junco\n"+coast_objective
 	var voyage_objective:=String(quest.get("voyage_objective",""))
 	if not voyage_objective.is_empty():journal_text.text+="\n\n"+voyage_objective
+	var watch_objective:=String(quest.get("watch_objective",""))
+	if not watch_objective.is_empty():
+		journal_text.text+="\n\nMemória da Vigia\n"+watch_objective
 	var crown_objective:=String(quest.get("crown_objective",""))
 	if not crown_objective.is_empty():
 		journal_text.text+="\n\nO Registro do Cume\n"+crown_objective

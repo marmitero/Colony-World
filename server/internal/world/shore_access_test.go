@@ -12,14 +12,14 @@ func TestPublicBanksUseDryShoreInsteadOfOldRectangles(t *testing.T) {
 		{"baixio", -319, -466}, {"forjaponte", -367, -81}, {"recanto", 266, -207.5}, {"encosta", -644, -245.5},
 		{"muralha", -1000, -246}, {"varzea", 65, 158}, {"charco", -475.5, 674}, {"porto_junco", -359, 1008},
 		{"costa_mares", -622, 1060}, {"mata_sal", 793, 306}, {"vigilia_alta", 1063, 365},
-		{"passagem_cedros", 1390, 606}, {"farol_vigilia", 1993, -585},
+		{"passagem_cedros", 1390, 606}, {"farol_vigilia", 2022, -554},
 	} {
 		original, origin := s.regionSurface(s.inlandRegion(p.x, p.z))
 		if original.Walkable(p.x-origin[0], p.z-origin[1]) || !s.Walkable(p.x, p.z) || s.Region(p.x, p.z) != p.id {
 			t.Errorf("%s shore at %.2f %.2f was not opened", p.id, p.x, p.z)
 		}
 	}
-	for _, point := range [][2]float64{{0, 37}, {90, 158}, {-319, -489}, {-622, 1080}, {1993, -604}, {-118, 409}} {
+	for _, point := range [][2]float64{{0, 37}, {90, 158}, {-319, -489}, {-622, 1080}, {1937, -604}, {-118, 409}} {
 		if s.Walkable(point[0], point[1]) {
 			t.Errorf("sea or natural pool is walkable: %v", point)
 		}

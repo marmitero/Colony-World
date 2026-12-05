@@ -83,8 +83,8 @@ Faixa proposta para o conjunto **45–50**. Criaturas comuns e elites são plane
 | I01 Ancoradouro da Névoa | Primeira saída oeste · saqueadores e caranguejos · madeira de naufrágio · balsas encalhadas |
 | [I02 Costa Cortante](p3/I02.md) | Níveis 47–48 · saída norte do Ancoradouro · siris e gaivotas · sal cristalino · Vigia do Vento |
 | [I03 Escarpa do Vento](p3/I03.md) | Níveis 49–50 · saída norte da Costa Cortante · harpias e felinos · fibra de escarpa · Torre Caída |
-| [I04 Coroa da Ilha](p3/I04.md) | Nível 50 · acesso pela Escarpa · guardiões de pedra · minério da Coroa · Marco do Cume · ligação sul prevista com I05 |
-| I05 Ruínas da Vigia | Primeira saída norte · sentinelas e espectros · fragmentos antigos · ruínas sobre o cais |
+| [I04 Coroa da Ilha](p3/I04.md) | Nível 50 · acesso pela Escarpa · guardiões de pedra · minério da Coroa · Marco do Cume · ligação sul com I05 |
+| [I05 Ruínas da Vigia](p3/I05.md) | Níveis 46–47 · saída norte do Farol e ligação à Coroa · sentinelas e espectros · fragmentos antigos · Pátio do Sino Partido |
 | I06 Jardim de Coral | Coleta avançada em terraços · crustáceos e elementais · coral fossilizado · terraços de maré |
 | I07 Falésias do Trovão | Travessia por prateleiras rochosas · aves e golems · quartzo carregado · arcos expostos |
 | I08 Vale do Abismo | Expedições longas · feras e sentinelas · minerais profundos · vale vulcânico |
