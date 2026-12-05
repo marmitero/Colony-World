@@ -37,11 +37,11 @@ def elevation(x, z, north, south):
     return SEA + dunes*smooth(0, 23, edge)
 
 
-def island_height(floor, x, z):
+def island_height(floor, x, z, origin=1840):
     height = -math.inf
     for face in floor["faces"]:
         a, b, c = (floor["vertices"][i] for i in face)
-        ax, bx, cx = a[0]+1840, b[0]+1840, c[0]+1840
+        ax, bx, cx = a[0]+origin, b[0]+origin, c[0]+origin
         abx, abz, acx, acz = bx-ax, b[2]-a[2], cx-ax, c[2]-a[2]
         den = abx*acz-abz*acx
         if abs(den) < 1e-6:

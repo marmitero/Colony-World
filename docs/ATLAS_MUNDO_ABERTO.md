@@ -81,7 +81,7 @@ Faixa proposta para o conjunto **45–50**. Criaturas comuns e elites são plane
 | ID · região | Função · criaturas · recurso · referência |
 |---|---|
 | I01 Ancoradouro da Névoa | Primeira saída oeste · saqueadores e caranguejos · madeira de naufrágio · balsas encalhadas |
-| I02 Costa Cortante | Caça costeira · siris e aves · sal cristalino · falésia |
+| [I02 Costa Cortante](p3/I02.md) | Níveis 47–48 · saída norte do Ancoradouro · siris e gaivotas · sal cristalino · Vigia do Vento |
 | I03 Escarpa do Vento | Controle de encostas · harpias e felinos · fibras resistentes · torre caída |
 | I04 Coroa da Ilha | Encontro das duas rotas · guardiões de pedra · minério raro · marco de cume |
 | I05 Ruínas da Vigia | Primeira saída norte · sentinelas e espectros · fragmentos antigos · ruínas sobre o cais |

@@ -1115,6 +1115,9 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 		journal_text.text+="\n\nProvisões do Junco\n"+coast_objective
 	var voyage_objective:=String(quest.get("voyage_objective",""))
 	if not voyage_objective.is_empty():journal_text.text+="\n\n"+voyage_objective
+	var cliff_objective:=String(quest.get("cliff_objective",""))
+	if not cliff_objective.is_empty():
+		journal_text.text+="\n\nSal das Falésias\n"+cliff_objective
 	var salvage_objective:=String(quest.get("salvage_objective",""))
 	if not salvage_objective.is_empty():
 		journal_text.text+="\n\nResgate nas Balsas\n"+salvage_objective

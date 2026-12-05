@@ -106,8 +106,10 @@ func TestPatrolAndSlimeTiming(t *testing.T) {
 			}
 		}
 	}
-	if len(moved) != 8 {
-		t.Fatal("species not roaming", moved)
+	for _, spawn := range c.mobs {
+		if !moved[spawn.Species] {
+			t.Fatal("species not roaming", spawn.Species)
+		}
 	}
 	c.mobs = c.mobs[:1]
 	mob := &c.mobs[0]

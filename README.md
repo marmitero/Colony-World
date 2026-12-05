@@ -249,6 +249,10 @@ O Porto de Bravamar foi aprovado pelo usuário em 04/12/2026 e virou referência
 
 Primeira zona PvP da ilha, acessível a pé pela saída oeste do Farol da Vigília. Aprovada pelo usuário em 05/12/2026. [Região, missão e roteiro](docs/p3/I01.md).
 
+### I02 — Costa Cortante
+
+Zona PvP de níveis 47–48 ao norte do Ancoradouro, com falésias, caça costeira, sal cristalino e a missão de Lídia. [Região e roteiro de validação](docs/p3/I02.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).

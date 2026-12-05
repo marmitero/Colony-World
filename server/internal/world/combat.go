@@ -195,7 +195,7 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 }
 func hostile(species string) bool {
 	switch species {
-	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops":
+	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull":
 		return true
 	}
 	return false

@@ -9,6 +9,7 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	CliffSurvey       int      `json:"cliff_survey,omitempty`
 	SalvageStage      int      `json:"salvage_stage,omitempty"`
 	VoyageStage       int      `json:"voyage_stage,omitempty"`
 	IslandDiscovered  bool     `json:"island_discovered,omitempty"`
@@ -27,6 +28,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked  bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	CliffObjective   string           `json:"cliff_objective,omitempty`
 	SalvageObjective string           `json:"salvage_objective,omitempty"`
 	VoyageObjective  string           `json:"voyage_objective,omitempty"`
 	CedarObjective   string           `json:"cedar_objective,omitempty"`
@@ -157,6 +159,12 @@ func view(p TutorialProgress) QuestView {
 	case cedarSurveyDone:
 		q.CedarObjective = "Rui arquivou o relato da pesquisadora."
 	}
+	switch p.CliffSurvey {
+	case cliffSurveyActive:
+		q.CliffObjective = "Mostre dois sais-gema a Lídia. Procure o sal cristalino nos Veios da Maré, pela trilha leste."
+	case cliffSurveyDone:
+		q.CliffObjective = "Lídia registrou os veios de sal da Costa Cortante."
+	}
 	switch p.SalvageStage {
 	case salvageActive:
 		q.SalvageObjective = "Mostre três troncos de pinho a Tadeu do Resgate. Procure a madeira de naufrágio perto das balsas encalhadas."
@@ -223,6 +231,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "encosta_inspetora" || npc == "encosta_vigia" {
 		if err := interactAshRoute(&p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == "costa_cortante_vigia_lidia" {
+		if err := interactCliffSurvey(c, &p, &d, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if npc == "ancoradouro_nevoa_resgatador" {

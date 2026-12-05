@@ -1,4 +1,6 @@
 extends Node3D
+
+const CliffGull = preload("res://world/visual/cliff_gull.gd")
 const OutdoorTerrain=preload("res://world/visual/terrain.gd")
 const OutdoorPalette=preload("res://world/visual/palette.gd")
 var terrain:=OutdoorTerrain.new()
@@ -457,7 +459,7 @@ func prepare_surfaces()->Array[Rect2]:
 			if deck:mesh["boards"]=1 if extent.size.x>extent.size.y else 2
 			else:port_footprints.append(extent)
 		if not ground_mesh and not id.begins_with("gable_"):
-			if not water and not deck and not original_bravo_deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail" or id.begins_with("ancoradouro_nevoa_trail_"))
+			if not water and not deck and not original_bravo_deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail" or id.begins_with("ancoradouro_nevoa_trail_") or id.begins_with("costa_cortante_trail_"))
 			if mesh.get("hydro","")!="ocean":terrain.index(mesh,terrain.planted if water else terrain.overlays)
 		if original_bravo_deck:continue # Keep the authored walk height beneath the new timber mesh.
 		if ground_mesh:
@@ -505,7 +507,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -692,13 +694,23 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base:=Color(data["color"])
 	var boards:int=data.get("boards",0)
+	var exposed_rock:bool=data.get("exposed_rock",false)
 	for face in data["faces"]:
+		var face_base:=base
+		if exposed_rock:
+			var a:=Vector3(data["vertices"][face[0]][0],data["vertices"][face[0]][1],data["vertices"][face[0]][2])
+			var b:=Vector3(data["vertices"][face[1]][0],data["vertices"][face[1]][1],data["vertices"][face[1]][2])
+			var c:=Vector3(data["vertices"][face[2]][0],data["vertices"][face[2]][1],data["vertices"][face[2]][2])
+			var cliff:=1.0-absf((b-a).cross(c-a).normalized().y)
+			var strata:=.5+.5*sin((a.y+b.y+c.y)*1.46)
+			var stone:=Color("#7e7b73").lerp(Color("#555755"),strata*.55)
+			face_base=base.lerp(stone,smoothstep(.11,.44,cliff))
 		for idx in face:
 			var p:Array=data["vertices"][int(idx)]
 			var v:=Vector3(p[0],p[1],p[2])
 			var factor:=1.0
 			if data["variation"]:factor=.94+.09*sin(v.x*.69+v.z*.37)*cos(v.z*.74)
-			var tint:=base
+			var tint:=face_base
 			if data["id"]=="rust_floor":
 				tint=base.lerp(Color("#a0a46b"),1.0-smoothstep(rust_offset.x-47.0,rust_offset.x-31.0,v.x))
 			elif data["id"]=="rust_trail_0":
@@ -752,12 +764,14 @@ func placement_asset_path(p:Dictionary)->String:
 	return path
 
 func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
-	if scene==null:
+	if scene==null and p["asset"]!="cliff_gull":
 		var path:=placement_asset_path(p)
 		if ResourceLoader.exists(path):scene=load(path) as PackedScene
 		else:push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 	var node:Node3D
-	if scene==null:
+	if p["asset"]=="cliff_gull":
+		node=CliffGull.new()
+	elif scene==null:
 		node=Node3D.new()
 	else:
 		node=scene.instantiate() as Node3D
@@ -1078,6 +1092,9 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 	var once:bool=action in ["attack","hit","dead"]
 	if not once and node.get_meta("cw_motion","")==action:return
 	node.set_meta("cw_motion",action)
+	if node is CliffGull:
+		node.play_motion(action)
+		return
 	var clips:Dictionary={
 		"slime":{"idle":"Slime_Idle","chase":"Slime_Walk","return":"Slime_Walk","attack":"Slime_Attack","hit":"Slime_Idle","dead":"Slime_Death"},
 		"deer":{"idle":"Idle","chase":"Walk","return":"Walk","attack":"Bite_InPlace","hit":"HitRecieve","dead":"Death"},

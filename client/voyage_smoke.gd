@@ -29,6 +29,18 @@ func run()->void:
 		var at:=Vector2(x,-485)
 		ok=ok and player.walkable(at) and world.ground_at(at)>.5
 	ok=ok and world.anchors.has("ancoradouro_nevoa_resgatador")
+	var join:=Vector2(1777,-551)
+	var last_height:=world.ground_at(join)
+	for z in range(-551,-590,-1):
+		var at:=Vector2(1777,z)
+		var district:="costa_cortante" if z < -568 else "ancoradouro_nevoa"
+		var height:=world.ground_at(at)
+		ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at)
+		ok=ok and height>-.5 and absf(height-last_height)<.65
+		last_height=height
+	ok=ok and world.anchors.has("costa_cortante_vigia_lidia")
+	ok=ok and world.mob_nodes.has("costa_cortante_cliff_gull_00")
+	ok=ok and world.resource_nodes.has("costa_cortante_sal_00")
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)
@@ -50,5 +62,5 @@ func run()->void:
 	world.queue_free()
 	await process_frame
 	if ok:print("CW_VOYAGE_OK")
-	else:push_error("CW_VOYAGE island quay, western trail and map must agree with the shared voyage geometry")
+	else:push_error("CW_VOYAGE island quay, coastal trails and map must agree with the shared voyage geometry")
 	quit(0 if ok else 1)

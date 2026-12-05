@@ -26,7 +26,7 @@ type savedNode struct {
 	Ready   time.Time `json:"ready"`
 }
 
-const currentGeographyRevision = 2
+const currentGeographyRevision = 3
 const legacyRustOriginX = 95.0
 
 type checkpoint struct {
@@ -104,6 +104,10 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 			// A safe logout on the old western slope must not reopen in PvP.
 			g, origin := c.movement.regionSurface("farol_vigilia")
 			p.Position.X, p.Position.Z = origin[0]+g.Spawn[0], origin[1]+g.Spawn[1]
+			c.movement.classify(&p.Position)
+		}
+		if d.GeographyRevision < 3 && p.Position.Map == "ancoradouro_nevoa" &&
+			c.movement.Region(p.Position.X, p.Position.Z) == "costa_cortante" {
 			c.movement.classify(&p.Position)
 		}
 		if id == "" || p.Position.CharacterID != id || p.MaxHP < 1 || p.HP < 0 || p.HP > float64(p.MaxHP) || p.Energy < 0 || math.IsNaN(p.HP) || c.movement.Region(p.Position.X, p.Position.Z) != p.Position.Map {
