@@ -255,7 +255,7 @@ Zona PvP de níveis 47–48 ao norte do Ancoradouro, com falésias, caça costei
 
 ### I03 — Escarpa do Vento
 
-Zona PvP de níveis 49–50 ao norte da Costa Cortante, com harpias, felinos e a subida até a Torre Caída. [Região e roteiro de validação](docs/p3/I03.md).
+Zona PvP de níveis 49–50 ao norte da Costa Cortante, com harpias, felinos e a subida até a Torre Caída. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I03.md).
 
 ## P3.1 — Navegação costeira de Porto Junco
 
