@@ -251,7 +251,7 @@ Primeira zona PvP da ilha, acessível a pé pela saída oeste do Farol da Vigíl
 
 ### I02 — Costa Cortante
 
-Zona PvP de níveis 47–48 ao norte do Ancoradouro, com falésias, caça costeira, sal cristalino e a missão de Lídia. [Região e roteiro de validação](docs/p3/I02.md).
+Zona PvP de níveis 47–48 ao norte do Ancoradouro, com falésias, caça costeira, sal cristalino e a missão de Lídia. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I02.md).
 
 ## P3.1 — Navegação costeira de Porto Junco
 
