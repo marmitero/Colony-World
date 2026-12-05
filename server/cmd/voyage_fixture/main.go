@@ -13,13 +13,21 @@ import (
 
 func main() {
 	farol := flag.Bool("farol", false, "start the local test characters at the Farol da Vigília quay")
+	jardim := flag.Bool("jardim", false, "start the local test characters near the Coroa trail to Jardim de Coral")
 	flag.Parse()
+	if *farol && *jardim {
+		log.Fatal("choose either -farol or -jardim")
+	}
 
 	dir, err := os.MkdirTemp("", "colony-voyage-")
 	if err != nil {
 		log.Fatal(err)
 	}
-	players, err := auth.SeedVoyageFixture(dir)
+	seed := auth.SeedVoyageFixture
+	if *jardim {
+		seed = auth.SeedJardimFixture
+	}
+	players, err := seed(dir)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -32,12 +40,14 @@ func main() {
 	saved := map[string]entry{}
 	for i, ch := range players {
 		position := world.Position{X: -375 + float64(i), Z: 1016.2, Map: "porto_junco", Zone: "safe", CharacterID: ch.ID}
-		if *farol {
+		if *jardim {
+			position.X, position.Z, position.Map, position.Zone = 2090+float64(i), -770, "coroa_ilha", "pvp"
+		} else if *farol {
 			position.X, position.Z, position.Map = 1970+float64(i), -420, "farol_vigilia"
 		}
 		saved[ch.ID] = entry{position, ch.MaxHP(), ch.MaxHP(), ch.MaxEnergy()}
 	}
-	data, err := json.Marshal(map[string]any{"version": 1, "architecture_revision": 3, "geography_revision": 1, "players": saved})
+	data, err := json.Marshal(map[string]any{"version": 1, "architecture_revision": 3, "geography_revision": 6, "players": saved})
 	if err != nil {
 		log.Fatal(err)
 	}
