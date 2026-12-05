@@ -7,6 +7,15 @@ import (
 // SeedVoyageFixture is called only by the standalone local QA command, which
 // owns a newly created temporary directory. It does not start a web server.
 func SeedVoyageFixture(dir string) ([]Character, error) {
+	return seedVoyageFixture(dir, false)
+}
+
+// SeedRuinasFixture outfits the two local QA characters for the summit route.
+func SeedRuinasFixture(dir string) ([]Character, error) {
+	return seedVoyageFixture(dir, true)
+}
+
+func seedVoyageFixture(dir string, ruinas bool) ([]Character, error) {
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		return nil, ErrInvalid
 	}
@@ -35,6 +44,29 @@ func SeedVoyageFixture(dir string) ([]Character, error) {
 		ch, err := s.PrepareVoyageTest(login.Token, id)
 		if err != nil {
 			return nil, err
+		}
+		if ruinas {
+			ch, err = s.mutateProgress(login.Token, id, func(c *Character, p *Progression) error {
+				if c.add("weapon_steel_sword", 1) != 1 || c.add("armor_metal", 1) != 1 || c.add("potion_health", 4) != 4 {
+					return ErrInventory
+				}
+				p.Points += (47-c.Level)*5 - 200
+				c.Level = 47
+				p.Attributes.Strength += 100
+				p.Attributes.Agility += 20
+				p.Attributes.Vitality += 80
+				progress := initialTutorial(c.Tutorial)
+				progress.IslandDiscovered = true
+				c.Tutorial = &progress
+				equipment := c.Equipped()
+				equipment.Weapon = "weapon_steel_sword"
+				equipment.Chest = "armor_metal"
+				c.Equipment = &equipment
+				return nil
+			})
+			if err != nil {
+				return nil, err
+			}
 		}
 		characters = append(characters, ch)
 	}

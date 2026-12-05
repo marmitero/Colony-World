@@ -1,31 +1,33 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+echo Colony World - Previa I05 Ruinas da Vigia
 where go.exe >nul 2>nul
 if errorlevel 1 (
-  echo Go 1.24+ nao encontrado. Instale em https://go.dev/dl/
+  echo Go 1.24+ nao encontrado. Instale o Go e reabra esta janela.
   pause
   exit /b 1
 )
-if not exist "%~dp0build" mkdir "%~dp0build"
-if exist "%~dp0build\colony-launcher.exe" if exist "%~dp0build\launcher-version.txt" (
-  fc /b "%~dp0tools\launcher\launcher-version.txt" "%~dp0build\launcher-version.txt" >nul 2>nul
-  if not errorlevel 1 goto run
-)
-echo Preparando launcher Colony World...
-go.exe -C "%~dp0tools\launcher" build -buildvcs=false -trimpath -o "%~dp0build\colony-launcher.exe" .
+powershell.exe -NoLogo -NoProfile -Command "$tcp=New-Object Net.Sockets.TcpClient; try { $tcp.Connect('127.0.0.1',3000); exit 1 } catch [Net.Sockets.SocketException] { exit 0 } finally { $tcp.Dispose() }"
 if errorlevel 1 (
-  echo Falha ao preparar o atualizador. Nenhum arquivo do jogo foi alterado.
+  echo Feche as outras janelas do Colony World antes de abrir a previa.
   pause
   exit /b 1
 )
-copy /y "%~dp0tools\launcher\launcher-version.txt" "%~dp0build\launcher-version.txt" >nul
-:run
-"%~dp0build\colony-launcher.exe" -root "%~dp0." %*
+set "CW_INSTALL_ROOT="
+set "CW_RUNTIME_IMMUTABLE="
+set "CW_DATA_DIR="
+for /f "delims=" %%I in ('go.exe -C server run -buildvcs^=false ./cmd/voyage_fixture -ruinas') do set "CW_DATA_DIR=%%I"
+if not defined CW_DATA_DIR (
+  echo Nao foi possivel preparar as contas de teste.
+  pause
+  exit /b 1
+)
+echo Entre com piloto@local.test ou tripulante@local.test. Senha: Travessia-P32-local
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\launch.ps1"
 set "RESULT=%ERRORLEVEL%"
 if not "%RESULT%"=="0" (
-  echo.
-  echo Nao foi possivel iniciar o Colony World. Confira as instrucoes acima.
+  echo Falha ao iniciar a previa. Consulte a mensagem acima e a pasta build.
   pause
 )
 exit /b %RESULT%
