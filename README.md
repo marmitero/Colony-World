@@ -267,7 +267,7 @@ Saída norte do Farol da Vigília, com pátio em ruínas, sentinelas, espectros 
 
 ### I06 — Jardim de Coral
 
-Zona PvP de níveis 48–49 a leste da Coroa da Ilha, com terraços de maré, coral fossilizado, crustáceos e elementais. [Região e roteiro de validação](docs/p3/I06.md).
+Zona PvP de níveis 48–49 a leste da Coroa da Ilha, com terraços de maré, coral fossilizado, crustáceos e elementais. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I06.md).
 
 ## P3.1 — Navegação costeira de Porto Junco
 
