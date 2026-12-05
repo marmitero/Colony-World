@@ -1,6 +1,8 @@
 extends Node3D
 
 const CliffGull = preload("res://world/visual/cliff_gull.gd")
+const RidgeCreature = preload("res://world/visual/ridge_creature.gd")
+const Masonry = preload("res://world/visual/ridge_masonry.gdshader")
 const OutdoorTerrain=preload("res://world/visual/terrain.gd")
 const OutdoorPalette=preload("res://world/visual/palette.gd")
 var terrain:=OutdoorTerrain.new()
@@ -20,6 +22,7 @@ const TimberPier=preload("res://world/visual/timber_pier.gd")
 
 var coastal_reflection:Node3D
 var deck_material:ShaderMaterial
+var masonry_material:ShaderMaterial
 var shoreline:=Shoreline.new()
 var shore_access:=preload("res://world/visual/shore_access.gd").new()
 const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
@@ -224,7 +227,7 @@ func _ready()->void:
 		if p["kind"]=="boat":boats.append(model)
 		if p["kind"]=="creature":
 			mob_nodes[p["id"]]=model
-			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,1.6,0),Color("#e5c9a2"),25)
+			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,2.68 if p["asset"]=="ridge_harpy" else 1.6,0),Color("#e5c9a2"),25)
 			mob_markers[p["id"]]=markers.pop_back()
 			model.hide()
 			model.process_mode=Node.PROCESS_MODE_DISABLED
@@ -459,7 +462,7 @@ func prepare_surfaces()->Array[Rect2]:
 			if deck:mesh["boards"]=1 if extent.size.x>extent.size.y else 2
 			else:port_footprints.append(extent)
 		if not ground_mesh and not id.begins_with("gable_"):
-			if not water and not deck and not original_bravo_deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail" or id.begins_with("ancoradouro_nevoa_trail_") or id.begins_with("costa_cortante_trail_"))
+			if not water and not deck and not original_bravo_deck:terrain.conform(mesh,id.begins_with("farol_vigilia_") or id=="varzea_enseada_trail" or id.begins_with("ancoradouro_nevoa_trail_") or id.begins_with("costa_cortante_trail_") or id.begins_with("escarpa_vento_trail_"))
 			if mesh.get("hydro","")!="ocean":terrain.index(mesh,terrain.planted if water else terrain.overlays)
 		if original_bravo_deck:continue # Keep the authored walk height beneath the new timber mesh.
 		if ground_mesh:
@@ -507,7 +510,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -739,7 +742,12 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var is_water:bool=data.get("water",false)
 	var material:=deck_material if boards>0 else palette.ground(distant,data.get("road",false))
 	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
-	if data.get("hydro","")=="river" or (not is_water and boards==0):
+	if data.get("masonry",false):
+		if masonry_material==null:
+			masonry_material=ShaderMaterial.new()
+			masonry_material.shader=Masonry
+		material=masonry_material
+	elif data.get("hydro","")=="river" or (not is_water and boards==0):
 		if not material.has_meta("shore_bound"):
 			shoreline.bind_coast(material)
 			material.set_meta("shore_bound",true)
@@ -749,7 +757,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var surface:=st.commit()
 	surface.surface_set_material(0,material)
 	node.mesh=surface
-	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if data.get("cast_shadow",false) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(self if parent==null else parent).add_child(node)
 
 func placement_asset_path(p:Dictionary)->String:
@@ -764,13 +772,16 @@ func placement_asset_path(p:Dictionary)->String:
 	return path
 
 func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
-	if scene==null and p["asset"]!="cliff_gull":
+	var asset:=String(p["asset"])
+	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat"]:
 		var path:=placement_asset_path(p)
 		if ResourceLoader.exists(path):scene=load(path) as PackedScene
 		else:push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 	var node:Node3D
-	if p["asset"]=="cliff_gull":
+	if asset=="cliff_gull":
 		node=CliffGull.new()
+	elif asset in ["ridge_harpy","ridge_cat"]:
+		node=RidgeCreature.new(asset=="ridge_harpy")
 	elif scene==null:
 		node=Node3D.new()
 	else:
@@ -872,6 +883,12 @@ func _process(delta:float)->void:
 	finish_cell_asset_requests()
 	if is_instance_valid(air_motes) and is_instance_valid(player):
 		air_motes.position=player.position+Vector3(0,1.0,0)
+		var gusty:=map_id=="escarpa_vento"
+		var wind_direction:=Vector3(.95,.06,-.34) if gusty else Vector3(.65,.15,.45)
+		if air_motes.direction!=wind_direction:
+			air_motes.direction=wind_direction
+			air_motes.initial_velocity_min=1.1 if gusty else .33
+			air_motes.initial_velocity_max=2.15 if gusty else .83
 		air_motes.emitting=instance_id=="" and not low_effects and enabled and map_id not in ["bravamar","vigilia_alta","porto_junco","forjaponte"]
 	if is_instance_valid(pilot_dust):
 		pilot_dust.emitting=instance_id=="" and map_id=="baixio" and not low_effects and enabled and player.velocity.length_squared()>4.0
@@ -914,7 +931,7 @@ func _process(delta:float)->void:
 			node.position.x=lerpf(node.position.x,float(m["x"]),minf(delta*12,1))
 			node.position.z=lerpf(node.position.z,float(m["z"]),minf(delta*12,1))
 			node.position.y=ground_at(Vector2(node.position.x,node.position.z))
-			mob_markers[id].position=node.position+Vector3(0,1.6,0)
+			mob_markers[id].position=node.position+Vector3(0,2.68 if m["species"]=="ridge_harpy" else 1.6,0)
 			if m["hp"]<=0:
 				mob_markers[id].hide()
 				if Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):node.hide()
@@ -1092,7 +1109,7 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 	var once:bool=action in ["attack","hit","dead"]
 	if not once and node.get_meta("cw_motion","")==action:return
 	node.set_meta("cw_motion",action)
-	if node is CliffGull:
+	if node is CliffGull or node is RidgeCreature:
 		node.play_motion(action)
 		return
 	var clips:Dictionary={

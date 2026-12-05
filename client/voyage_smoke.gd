@@ -41,6 +41,21 @@ func run()->void:
 	ok=ok and world.anchors.has("costa_cortante_vigia_lidia")
 	ok=ok and world.mob_nodes.has("costa_cortante_cliff_gull_00")
 	ok=ok and world.resource_nodes.has("costa_cortante_sal_00")
+	last_height=world.ground_at(Vector2(1753,-737))
+	for z in range(-737,-773,-1):
+		var at:=Vector2(1753,z)
+		var district:="escarpa_vento" if z < -750 else "costa_cortante"
+		var height:=world.ground_at(at)
+		ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at)
+		ok=ok and height>-.45 and absf(height-last_height)<.68
+		last_height=height
+	for x in range(1849,1866):
+		ok=ok and player.walkable(Vector2(x,-884))
+	ok=ok and not player.walkable(Vector2(1872.4,-883))
+	ok=ok and world.ground_at(Vector2(1865,-884))>13.0
+	ok=ok and world.anchors.has("escarpa_vento_celina") and world.anchors.has("escarpa_vento_bento")
+	ok=ok and world.mob_nodes.has("escarpa_vento_ridge_harpy_00") and world.mob_nodes.has("escarpa_vento_ridge_cat_00")
+	ok=ok and world.resource_nodes.has("escarpa_vento_fibra_00")
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)

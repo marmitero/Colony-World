@@ -253,6 +253,10 @@ Primeira zona PvP da ilha, acessível a pé pela saída oeste do Farol da Vigíl
 
 Zona PvP de níveis 47–48 ao norte do Ancoradouro, com falésias, caça costeira, sal cristalino e a missão de Lídia. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I02.md).
 
+### I03 — Escarpa do Vento
+
+Zona PvP de níveis 49–50 ao norte da Costa Cortante, com harpias, felinos e a subida até a Torre Caída. [Região e roteiro de validação](docs/p3/I03.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).

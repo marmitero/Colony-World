@@ -1,5 +1,6 @@
 extends Node3D
 
+const Facets = preload("res://world/visual/faceted_mesh.gd")
 const PLUMAGE := Color("#dfd9c7")
 const WING := Color("#8293a0")
 const TIPS := Color("#344052")
@@ -15,13 +16,13 @@ func _ready() -> void:
 	if body_mesh == null:
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		loft(surface, Vector3(0, 0, -.08), Vector3(.26, .24, .57), PLUMAGE)
-		loft(surface, Vector3(0, .15, .34), Vector3(.17, .19, .25), PLUMAGE)
-		loft(surface, Vector3(0, .12, .58), Vector3(.085, .061, .21), BILL)
-		loft(surface, Vector3(0, .02, -.61), Vector3(.24, .044, .28), WING)
+		Facets.loft(surface, Vector3(0, 0, -.08), Vector3(.26, .24, .57), PLUMAGE)
+		Facets.loft(surface, Vector3(0, .15, .34), Vector3(.17, .19, .25), PLUMAGE)
+		Facets.loft(surface, Vector3(0, .12, .58), Vector3(.085, .061, .21), BILL)
+		Facets.loft(surface, Vector3(0, .02, -.61), Vector3(.24, .044, .28), WING)
 		for side in [-1.0, 1.0]:
-			loft(surface, Vector3(side*.146, .21, .43), Vector3(.034, .039, .045), TIPS)
-		body_mesh = finish(surface)
+			Facets.loft(surface, Vector3(side*.146, .21, .43), Vector3(.034, .039, .045), TIPS)
+		body_mesh = Facets.finish(surface)
 		surface = SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var shoulder := Vector3(0, .015, .21)
@@ -31,21 +32,21 @@ func _ready() -> void:
 		var feather := Vector3(.99, -.02, -.41)
 		var trailing := Vector3(.46, -.07, -.39)
 		var root := Vector3(0, -.035, -.24)
-		face(surface, shoulder, elbow, trailing, WING)
-		face(surface, shoulder, trailing, root, PLUMAGE)
-		face(surface, elbow, wrist, feather, WING)
-		face(surface, elbow, feather, trailing, WING)
-		face(surface, wrist, tip, feather, TIPS)
-		wing_mesh = finish(surface)
+		Facets.face(surface, shoulder, elbow, trailing, WING)
+		Facets.face(surface, shoulder, trailing, root, PLUMAGE)
+		Facets.face(surface, elbow, wrist, feather, WING)
+		Facets.face(surface, elbow, feather, trailing, WING)
+		Facets.face(surface, wrist, tip, feather, TIPS)
+		wing_mesh = Facets.finish(surface)
 	body = Node3D.new()
 	add_child(body)
 	body.position.y = .92
-	add_model(body, body_mesh)
+	Facets.add_model(body, body_mesh)
 	for side in [-1.0, 1.0]:
 		var pivot := Node3D.new()
 		body.add_child(pivot)
 		pivot.position.x = side*.17
-		var model := add_model(pivot, wing_mesh)
+		var model := Facets.add_model(pivot, wing_mesh)
 		model.scale.x = side
 		wings.append(pivot)
 
@@ -76,34 +77,3 @@ func _process(delta: float) -> void:
 	body.rotation = Vector3(pitch, 0, roll)
 	wings[0].rotation.z = -flap
 	wings[1].rotation.z = flap
-
-static func add_model(parent: Node3D, mesh: ArrayMesh) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	parent.add_child(instance)
-	return instance
-
-static func finish(surface: SurfaceTool) -> ArrayMesh:
-	surface.generate_normals()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.roughness = .85
-	surface.set_material(material)
-	return surface.commit()
-
-static func face(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
-	for vertex in [a, b, c]:
-		surface.set_color(color)
-		surface.add_vertex(vertex)
-
-# A tapered six-sided profile, shared by the body, tail, bill and eye patches.
-static func loft(surface: SurfaceTool, center: Vector3, size: Vector3, color: Color) -> void:
-	for i in range(6):
-		var a := TAU*i/6.0
-		var b := TAU*(i+1)/6.0
-		var left := center + Vector3(cos(a)*size.x, sin(a)*size.y, 0)
-		var right := center + Vector3(cos(b)*size.x, sin(b)*size.y, 0)
-		var shade := color.darkened(.16 if sin((a+b)*.5) < 0.0 else .02)
-		face(surface, left, right, center + Vector3(0, 0, size.z), shade)
-		face(surface, right, left, center - Vector3(0, 0, size.z), shade)

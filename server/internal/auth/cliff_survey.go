@@ -26,7 +26,7 @@ func interactCliffSurvey(c *Character, p *TutorialProgress, d *TutorialDialogue,
 				d.Choices = append(d.Choices, Choice{"cliff_survey_report", "Mostrar as duas amostras"})
 			}
 		case cliffSurveyDone:
-			d.Text = "As amostras estão registradas. Quando passar pelo mirante, repare nos ninhos acima da linha da maré."
+			d.Text = "As amostras estão registradas. Se seguir os estandartes ao norte, Celina das Cordas conhece a subida da Escarpa."
 		}
 	case "cliff_survey_start":
 		if p.CliffSurvey != 0 {

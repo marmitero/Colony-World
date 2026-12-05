@@ -128,8 +128,11 @@ func NewCombat(m *Service) *Combat {
 func mobHP(s Spawn) int {
 	n := float64(s.Level)
 	factor := 1.0
-	if s.Species == "bee" || s.Species == "cave_bat" {
+	if s.Species == "bee" || s.Species == "cave_bat" || s.Species == "ridge_harpy" {
 		factor = .65
+	}
+	if s.Species == "ridge_cat" {
+		factor = .82
 	}
 	if s.Species == "pig" || s.Species == "stone_cyclops" {
 		factor = 1.5
@@ -195,7 +198,7 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 }
 func hostile(species string) bool {
 	switch species {
-	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull":
+	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull", "ridge_harpy", "ridge_cat":
 		return true
 	}
 	return false
@@ -243,6 +246,12 @@ func (c *Combat) advance(now time.Time) {
 		}
 		if !m.aggro && !m.returning && (hostile(m.Species) || ((homeRegion == "prado" || homeRegion == "corredor") && m.Species == "pig")) {
 			best := 4.2
+			switch m.Species {
+			case "ridge_harpy":
+				best = 6.0
+			case "ridge_cat":
+				best = 5.2
+			}
 			for _, id := range ids {
 				if !valid(id) {
 					continue
@@ -272,8 +281,14 @@ func (c *Combat) advance(now time.Time) {
 			e.lastFight = now
 			if d > 1.65 {
 				m.State = "chase"
-				c.stepMob(m, pos.X, pos.Z, 2.5*dt, 1.5)
-
+				speed := 2.5
+				switch m.Species {
+				case "ridge_harpy":
+					speed = 3.65
+				case "ridge_cat":
+					speed = 3.15
+				}
+				c.stepMob(m, pos.X, pos.Z, speed*dt, 1.5)
 			} else if !now.Before(m.nextAttack) && c.clear(m.X, m.Z, pos.X, pos.Z) {
 				raw := 10 + 2.2*float64(m.Level)
 				cd := 2200 * time.Millisecond
@@ -283,6 +298,14 @@ func (c *Combat) advance(now time.Time) {
 				if m.Species == "bee" || m.Species == "cave_bat" {
 					raw *= .8
 					cd = 1650 * time.Millisecond
+				}
+				switch m.Species {
+				case "ridge_harpy":
+					raw *= 1.12
+					cd = 2700 * time.Millisecond
+				case "ridge_cat":
+					raw *= .89
+					cd = 1800 * time.Millisecond
 				}
 				if m.Species == "pig" || m.Species == "stone_cyclops" {
 					raw *= .85
