@@ -1175,6 +1175,26 @@
     "durability": 0
   },
   {
+    "id": "charged_quartz",
+    "name": "Quartzo carregado",
+    "kind": "material",
+    "rarity": "common",
+    "tier": 2,
+    "weight_g": 900,
+    "stack": 99,
+    "description": "Cristal das Falésias do Trovão. Pode ser lapidado em Vigília Alta.",
+    "slot": "",
+    "power": 0,
+    "armor": 0,
+    "resistance": 0,
+    "requirements": {},
+    "price": 0,
+    "vendor": "",
+    "bound": false,
+    "icon": "rust_stone",
+    "durability": 0
+  },
+  {
     "id": "polished_quartz",
     "name": "Quartzo lapidado",
     "kind": "material",

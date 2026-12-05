@@ -106,6 +106,20 @@ func run()->void:
 	ok=ok and world.resource_nodes.has("jardim_coral_fossil_00")
 	var coast_extent:Array=world.shoreline.data["extent"]
 	ok=ok and float(coast_extent[0])+float(coast_extent[2])>2330.0 and float(coast_extent[1]) < -940.0
+	last_height=world.ground_at(Vector2(2280,-752))
+	for z in range(-752,-806,-1):
+		var at:=Vector2(2280,z)
+		var district:="jardim_coral" if z>=-785 else "falesias_trovao"
+		var height:=world.ground_at(at)
+		ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at)
+		ok=ok and height>.8 and absf(height-last_height)<.85
+		last_height=height
+	ok=ok and player.walkable(Vector2(2295,-850)) and not player.walkable(Vector2(2299.68,-849.84))
+	ok=ok and absf(world.ground_at(Vector2(2295,-850))-world.ground_at(Vector2(2295,-851)))<.60
+	ok=ok and world.anchors.has("falesias_trovao_dora")
+	ok=ok and world.mob_nodes.has("falesias_trovao_storm_tern_00") and world.mob_nodes.has("falesias_trovao_storm_golem_00")
+	ok=ok and world.resource_nodes.has("falesias_trovao_quartzo_00")
+	ok=ok and float(coast_extent[0])+float(coast_extent[2])>2380.0 and float(coast_extent[1]) < -970.0
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)

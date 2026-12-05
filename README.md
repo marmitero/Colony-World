@@ -269,6 +269,10 @@ Saída norte do Farol da Vigília, com pátio em ruínas, sentinelas, espectros 
 
 Zona PvP de níveis 48–49 a leste da Coroa da Ilha, com terraços de maré, coral fossilizado, crustáceos e elementais. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I06.md).
 
+### I07 — Falésias do Trovão
+
+Zona PvP de níveis 49–50 ao norte do Jardim de Coral, com arcos de basalto, aves, golems e quartzo carregado. [Região e roteiro de validação](docs/p3/I07.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).

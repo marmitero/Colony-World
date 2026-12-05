@@ -510,5 +510,31 @@
     },
     "xp": 12,
     "cooldown_ms": 0
+  },
+  {
+    "id": "charged_quartz_t2",
+    "name": "Lapidar quartzo carregado",
+    "profession": "collector",
+    "level": 10,
+    "tier": 2,
+    "npc": "vigilia_lapidaria",
+    "station": "lapidaria_vigilia",
+    "duration_ms": 18000,
+    "inputs": [
+      {
+        "item_id": "charged_quartz",
+        "quantity": 2
+      },
+      {
+        "item_id": "rust_stone",
+        "quantity": 1
+      }
+    ],
+    "output": {
+      "item_id": "polished_quartz",
+      "quantity": 2
+    },
+    "xp": 12,
+    "cooldown_ms": 0
   }
 ]

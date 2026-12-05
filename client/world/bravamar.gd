@@ -9,6 +9,9 @@ const WatchStone = preload("res://world/visual/watch_stone.gd")
 const WatchBell = preload("res://world/visual/watch_bell.gd")
 const TideCreature = preload("res://world/visual/tide_creature.gd")
 const TideCoral = preload("res://world/visual/tide_coral.gd")
+const StormCreature = preload("res://world/visual/storm_creature.gd")
+const StormCrystal = preload("res://world/visual/storm_crystal.gd")
+const Basalt = preload("res://world/visual/stratified_basalt.gdshader")
 const Masonry = preload("res://world/visual/ridge_masonry.gdshader")
 const OutdoorTerrain=preload("res://world/visual/terrain.gd")
 const OutdoorPalette=preload("res://world/visual/palette.gd")
@@ -30,6 +33,7 @@ const TimberPier=preload("res://world/visual/timber_pier.gd")
 var coastal_reflection:Node3D
 var deck_material:ShaderMaterial
 var masonry_material:ShaderMaterial
+var basalt_material:ShaderMaterial
 var shoreline:=Shoreline.new()
 var shore_access:=preload("res://world/visual/shore_access.gd").new()
 const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
@@ -248,7 +252,7 @@ func _ready()->void:
 						break
 		elif p["kind"]=="resource":
 			resource_nodes[p["id"]]=model
-			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein","watch_fragment","coral_deposit"]:
+			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein","watch_fragment","coral_deposit","storm_quartz"]:
 				var exhausted:Node3D
 				if p["asset"]=="pine":exhausted=preload("res://world/gather_assets/stump.glb").instantiate()
 				else:exhausted=preload("res://menu_assets/rock.glb").instantiate()
@@ -519,7 +523,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"tide_terrace":surface.get("tide_terrace",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"tide_terrace":surface.get("tide_terrace",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"basalt":surface.get("basalt",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -754,7 +758,12 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var is_water:bool=data.get("water",false)
 	var material:=deck_material if boards>0 else palette.ground(distant,data.get("road",false))
 	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
-	if data.get("masonry",false):
+	if data.get("basalt",false):
+		if basalt_material==null:
+			basalt_material=ShaderMaterial.new()
+			basalt_material.shader=Basalt
+		material=basalt_material
+	elif data.get("masonry",false):
 		if masonry_material==null:
 			masonry_material=ShaderMaterial.new()
 			masonry_material.shader=Masonry
@@ -785,12 +794,16 @@ func placement_asset_path(p:Dictionary)->String:
 
 func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 	var asset:=String(p["asset"])
-	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell","tide_crab","tide_elemental","coral_deposit","coral_colony"]:
+	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell","tide_crab","tide_elemental","coral_deposit","coral_colony","storm_tern","storm_golem","storm_quartz"]:
 		var path:=placement_asset_path(p)
 		if ResourceLoader.exists(path):scene=load(path) as PackedScene
 		else:push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 	var node:Node3D
-	if asset in ["tide_crab","tide_elemental"]:
+	if asset in ["storm_tern","storm_golem"]:
+		node=StormCreature.new(asset=="storm_tern")
+	elif asset=="storm_quartz":
+		node=StormCrystal.new()
+	elif asset in ["tide_crab","tide_elemental"]:
 		node=TideCreature.new(asset=="tide_elemental")
 	elif asset in ["coral_deposit","coral_colony"]:
 		node=TideCoral.new(asset)
@@ -909,7 +922,7 @@ func _process(delta:float)->void:
 	finish_cell_asset_requests()
 	if is_instance_valid(air_motes) and is_instance_valid(player):
 		air_motes.position=player.position+Vector3(0,1.0,0)
-		var gusty:=map_id=="escarpa_vento"
+		var gusty:=map_id in ["escarpa_vento","falesias_trovao"]
 		var wind_direction:=Vector3(.95,.06,-.34) if gusty else Vector3(.65,.15,.45)
 		if air_motes.direction!=wind_direction:
 			air_motes.direction=wind_direction
@@ -1135,7 +1148,7 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 	var once:bool=action in ["attack","hit","dead"]
 	if not once and node.get_meta("cw_motion","")==action:return
 	node.set_meta("cw_motion",action)
-	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature or node is TideCreature:
+	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature or node is TideCreature or node is StormCreature:
 		node.play_motion(action)
 		return
 	var clips:Dictionary={
@@ -1229,7 +1242,7 @@ func float_damage(pos:Vector3,amount:int)->void:
 func mob_head_height(species:String)->float:
 	match species:
 		"ridge_harpy","crown_guardian":return 2.85
-		"watch_sentinel","watch_wraith","tide_elemental":return 2.2
+		"watch_sentinel","watch_wraith","tide_elemental","storm_tern","storm_golem":return 2.2
 	return 1.6
 
 func mob_heading(m:Dictionary)->float:
