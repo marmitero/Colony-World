@@ -263,7 +263,7 @@ Cume PvP de nível 50 no fim da rota oeste, com guardiões de pedra, minério ra
 
 ### I05 — Ruínas da Vigia
 
-Saída norte do Farol da Vigília, com pátio em ruínas, sentinelas, espectros e ligação terrestre até a Coroa da Ilha. [Região e roteiro de validação](docs/p3/I05.md).
+Saída norte do Farol da Vigília, com pátio em ruínas, sentinelas, espectros e ligação terrestre até a Coroa da Ilha. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I05.md).
 
 ## P3.1 — Navegação costeira de Porto Junco
 
