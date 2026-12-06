@@ -15,14 +15,35 @@ vec3 atmospheric_color(vec3 direction) {
 	return mix(zenith,rim,horizon);
 }
 
+float sun_radius() {
+	// Sine of the angular radius, from 7.5° high in the sky to 9° near the horizon.
+	return mix(.131,.156,1.0-smoothstep(.05,.52,abs(sky_sun_direction.y)));
+}
+
+const float MOON_RADIUS = .119;
+
+vec3 sun_halo_color() {
+	return mix(vec3(1.0,.91,.73),vec3(1.0,.52,.23),sky_twilight);
+}
+
 vec3 celestial_glow(vec3 direction) {
 	float solar = max(0.0,dot(direction,sky_sun_direction));
 	float lunar = max(0.0,dot(direction,-sky_sun_direction));
-	float sun_above = smoothstep(-.035,.025,sky_sun_direction.y);
-	float moon_above = smoothstep(-.025,.055,-sky_sun_direction.y);
-	vec3 sun_tint = mix(vec3(1.0,.97,.78),vec3(1.0,.56,.26),sky_twilight);
-	return sun_tint*sun_above*(.27*pow(solar,32.0)+.90*smoothstep(.99945,.99970,solar))
-		+vec3(.67,.78,1.0)*moon_above*(.12*pow(lunar,96.0)+.67*smoothstep(.99952,.99976,lunar));
+	float sun_above = smoothstep(-.18,.045,sky_sun_direction.y);
+	float moon_above = smoothstep(-.14,.07,-sky_sun_direction.y);
+	return sun_halo_color()*sun_above*(.22*pow(solar,18.0)+.19*pow(solar,70.0))
+		+vec3(.41,.55,.83)*moon_above*(.10*pow(lunar,35.0)+.12*pow(lunar,92.0));
+}
+
+vec3 celestial_reflection(vec3 direction) {
+	float solar = dot(direction,sky_sun_direction);
+	float lunar = dot(direction,-sky_sun_direction);
+	float sun_width = sun_radius()*.58;
+	float moon_width = MOON_RADIUS*.50;
+	float sun_disk = smoothstep(1.0-sun_width*sun_width,1.0,solar);
+	float moon_disk = smoothstep(1.0-moon_width*moon_width,1.0,lunar);
+	return celestial_glow(direction)+sun_halo_color()*sun_disk*.79*smoothstep(-.08,.05,sky_sun_direction.y)
+		+vec3(.65,.75,.97)*moon_disk*.59*smoothstep(-.04,.07,-sky_sun_direction.y);
 }
 
 vec2 cloud_coordinates(vec3 direction) {

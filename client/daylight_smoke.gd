@@ -30,7 +30,7 @@ func run() -> void:
 	var world := World.new()
 	root.add_child(world)
 	world.set_process(false)
-	var hours := [6.18,12.0,17.77,21.1]
+	var hours := [6.18,12.0,17.48,21.1]
 	var daylight_values: Array[float] = []
 	var colors: Array[Color] = []
 	var args := OS.get_cmdline_user_args()

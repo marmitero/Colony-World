@@ -196,7 +196,7 @@ void fragment() {
 	float reflected = 0.0;
 	if (reflect_sky) {
 		vec3 direction = normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normalize(mix(NORMAL,disturbed,reflect_scene ? 1.0 : .54))));
-		vec3 sky = atmospheric_color(direction) + .66*celestial_glow(direction);
+		vec3 sky = atmospheric_color(direction) + .66*celestial_reflection(direction);
 		vec3 cloud_sample = texture(sky_panorama,cloud_coordinates(direction)).rgb;
 		float cloud = smoothstep(.02,.28,cloud_sample.r-cloud_sample.b*.78)
 			* smoothstep(.018,.26,direction.y);
