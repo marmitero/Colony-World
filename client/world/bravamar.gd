@@ -11,6 +11,9 @@ const TideCreature = preload("res://world/visual/tide_creature.gd")
 const TideCoral = preload("res://world/visual/tide_coral.gd")
 const StormCreature = preload("res://world/visual/storm_creature.gd")
 const StormCrystal = preload("res://world/visual/storm_crystal.gd")
+const AbyssCreature = preload("res://world/visual/abyss_creature.gd")
+const AbyssOre = preload("res://world/visual/abyss_ore.gd")
+const Fissure = preload("res://world/visual/valley_fissure.gdshader")
 const Basalt = preload("res://world/visual/stratified_basalt.gdshader")
 const Masonry = preload("res://world/visual/ridge_masonry.gdshader")
 const OutdoorTerrain=preload("res://world/visual/terrain.gd")
@@ -34,6 +37,7 @@ var coastal_reflection:Node3D
 var deck_material:ShaderMaterial
 var masonry_material:ShaderMaterial
 var basalt_material:ShaderMaterial
+var fissure_material:ShaderMaterial
 var shoreline:=Shoreline.new()
 var shore_access:=preload("res://world/visual/shore_access.gd").new()
 const CoastalBoat=preload("res://world/visual/coastal_boat.gd")
@@ -252,7 +256,7 @@ func _ready()->void:
 						break
 		elif p["kind"]=="resource":
 			resource_nodes[p["id"]]=model
-			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein","watch_fragment","coral_deposit","storm_quartz"]:
+			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein","watch_fragment","coral_deposit","storm_quartz","abyss_ore"]:
 				var exhausted:Node3D
 				if p["asset"]=="pine":exhausted=preload("res://world/gather_assets/stump.glb").instantiate()
 				else:exhausted=preload("res://menu_assets/rock.glb").instantiate()
@@ -456,7 +460,7 @@ func prepare_surfaces()->Array[Rect2]:
 				terrain.index(mesh,terrain.surfaces)
 				mesh["raised"]=true
 			else:mesh["raised"]=terrain.prepare_ground(mesh)
-			mesh["grass"]=not id.begins_with("rust_") and not id.begins_with("muralha_") and not id.begins_with("porto_junco_") and not id.begins_with("vigilia_alta_") and not id.begins_with("forjaponte_")
+			mesh["grass"]=not mesh.get("bare_ground",false) and not id.begins_with("rust_") and not id.begins_with("muralha_") and not id.begins_with("porto_junco_") and not id.begins_with("vigilia_alta_") and not id.begins_with("forjaponte_")
 	for mesh in authored_surfaces:
 		var id:=String(mesh["id"])
 		var ground_mesh:bool=mesh["ground"]
@@ -523,7 +527,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"tide_terrace":surface.get("tide_terrace",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"basalt":surface.get("basalt",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"tide_terrace":surface.get("tide_terrace",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"basalt":surface.get("basalt",false),"magma":surface.get("magma",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -758,7 +762,12 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var is_water:bool=data.get("water",false)
 	var material:=deck_material if boards>0 else palette.ground(distant,data.get("road",false))
 	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
-	if data.get("basalt",false):
+	if data.get("magma",false):
+		if fissure_material==null:
+			fissure_material=ShaderMaterial.new()
+			fissure_material.shader=Fissure
+		material=fissure_material
+	elif data.get("basalt",false):
 		if basalt_material==null:
 			basalt_material=ShaderMaterial.new()
 			basalt_material.shader=Basalt
@@ -794,12 +803,16 @@ func placement_asset_path(p:Dictionary)->String:
 
 func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 	var asset:=String(p["asset"])
-	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell","tide_crab","tide_elemental","coral_deposit","coral_colony","storm_tern","storm_golem","storm_quartz"]:
+	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell","tide_crab","tide_elemental","coral_deposit","coral_colony","storm_tern","storm_golem","storm_quartz","abyss_hound","abyss_sentinel","abyss_ore"]:
 		var path:=placement_asset_path(p)
 		if ResourceLoader.exists(path):scene=load(path) as PackedScene
 		else:push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 	var node:Node3D
-	if asset in ["storm_tern","storm_golem"]:
+	if asset in ["abyss_hound","abyss_sentinel"]:
+		node=AbyssCreature.new(asset=="abyss_sentinel")
+	elif asset=="abyss_ore":
+		node=AbyssOre.new()
+	elif asset in ["storm_tern","storm_golem"]:
 		node=StormCreature.new(asset=="storm_tern")
 	elif asset=="storm_quartz":
 		node=StormCrystal.new()
@@ -951,11 +964,15 @@ func _process(delta:float)->void:
 	if is_instance_valid(player):
 		var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#f4e2a4") if map_id=="prado" else Color("#ffd3a4")
 		var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4e5bf") if map_id=="prado" else Color("#e4cabb")
+		var ash_valley:=map_id=="vale_abismo"
+		if ash_valley:
+			light_target=Color("#e8be99")
+			ambient_target=Color("#bdb1bc")
 		region_sun.light_color=region_sun.light_color.lerp(light_target,minf(1,delta*1.8))
 		region_env.ambient_light_color=region_env.ambient_light_color.lerp(ambient_target,minf(1,delta*1.8))
 		var foggy:=map_id=="ancoradouro_nevoa"
-		region_env.fog_depth_begin=lerpf(region_env.fog_depth_begin,25.0 if foggy else 48.0,minf(1,delta*1.5))
-		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,86.0 if foggy else 105.0,minf(1,delta*1.5))
+		region_env.fog_depth_begin=lerpf(region_env.fog_depth_begin,25.0 if foggy else 34.0 if ash_valley else 48.0,minf(1,delta*1.5))
+		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,86.0 if foggy else 94.0 if ash_valley else 105.0,minf(1,delta*1.5))
 		if refresh_labels:
 			for marker in markers:
 				marker.visible=labels_enabled and marker.position.distance_to(player.position)<34
@@ -970,7 +987,7 @@ func _process(delta:float)->void:
 			node.position.x=lerpf(node.position.x,float(m["x"]),minf(delta*12,1))
 			node.position.z=lerpf(node.position.z,float(m["z"]),minf(delta*12,1))
 			node.position.y=ground_at(Vector2(node.position.x,node.position.z))
-			mob_markers[id].position=node.position+Vector3(0,2.85 if m["species"] in ["ridge_harpy","crown_guardian"] else 1.6,0)
+			mob_markers[id].position=node.position+Vector3(0,mob_head_height(m["species"]),0)
 			if m["hp"]<=0:
 				mob_markers[id].hide()
 				if Time.get_ticks_msec()>int(mob_anim_until.get(id,0)):node.hide()
@@ -1148,7 +1165,7 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 	var once:bool=action in ["attack","hit","dead"]
 	if not once and node.get_meta("cw_motion","")==action:return
 	node.set_meta("cw_motion",action)
-	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature or node is TideCreature or node is StormCreature:
+	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature or node is TideCreature or node is StormCreature or node is AbyssCreature:
 		node.play_motion(action)
 		return
 	var clips:Dictionary={
@@ -1241,7 +1258,7 @@ func float_damage(pos:Vector3,amount:int)->void:
 
 func mob_head_height(species:String)->float:
 	match species:
-		"ridge_harpy","crown_guardian":return 2.85
+		"ridge_harpy","crown_guardian","abyss_sentinel":return 2.85
 		"watch_sentinel","watch_wraith","tide_elemental","storm_tern","storm_golem":return 2.2
 	return 1.6
 
@@ -1627,11 +1644,15 @@ func make_connected_piece(wrapper:Node3D,b:Dictionary,ghost:bool)->void:
 			wrapper.add_child(body)
 		return
 	if building_connection(b)=="floor":
-		if b["recipe"]=="quartz_floor":
-			piece_box(wrapper,Vector3(0,.022,0),Vector3(2,.044,2),tint if ghost else Color("#65686a"))
+		if b["recipe"] in ["quartz_floor","obsidian_floor"]:
+			var obsidian:bool=b["recipe"]=="obsidian_floor"
+			var grout:=Color("#524b4c") if obsidian else Color("#65686a")
+			var light_tile:=Color("#4d485b") if obsidian else Color("#d2cfc5")
+			var dark_tile:=Color("#393644") if obsidian else Color("#bcbbb5")
+			piece_box(wrapper,Vector3(0,.022,0),Vector3(2,.044,2),tint if ghost else grout)
 			for x in [-.5,.5]:
 				for z in [-.5,.5]:
-					var color:=tint if ghost else Color("#d2cfc5") if x==z else Color("#bcbbb5")
+					var color:=tint if ghost else light_tile if x==z else dark_tile
 					piece_box(wrapper,Vector3(x,.047,z),Vector3(.97,.054,.97),color)
 			return
 		for i in range(5):

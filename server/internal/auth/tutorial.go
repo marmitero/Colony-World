@@ -9,6 +9,7 @@ import (
 var ErrTutorialAction = errors.New("invalid tutorial action")
 
 type TutorialProgress struct {
+	AbyssSurvey       int      `json:"abyss_survey,omitempty"`
 	StormSurvey       int      `json:"storm_survey,omitempty"`
 	CoralSurvey       int      `json:"coral_survey,omitempty"`
 	WatchArchive      int      `json:"watch_archive,omitempty"`
@@ -33,6 +34,7 @@ type TutorialProgress struct {
 	LandDeedUnlocked  bool     `json:"land_deed_unlocked"`
 }
 type QuestView struct {
+	AbyssObjective   string           `json:"abyss_objective,omitempty"`
 	StormObjective   string           `json:"storm_objective,omitempty"`
 	CoralObjective   string           `json:"coral_objective,omitempty"`
 	WatchObjective   string           `json:"watch_objective,omitempty"`
@@ -169,6 +171,12 @@ func view(p TutorialProgress) QuestView {
 	case cedarSurveyDone:
 		q.CedarObjective = "Rui arquivou o relato da pesquisadora."
 	}
+	switch p.AbyssSurvey {
+	case abyssSurveyActive:
+		q.AbyssObjective = "Extraia três amostras de obsidiana profunda e apresente-as a Lia na Última Sonda, no extremo oeste do vale."
+	case abyssSurveyDone:
+		q.AbyssObjective = "Lia registrou a sondagem e confirmou o cinturão de obsidiana da caldeira."
+	}
 	switch p.StormSurvey {
 	case stormSurveyActive:
 		q.StormObjective = "Extraia três amostras de quartzo carregado nas prateleiras rochosas e mostre-as a Dora no Posto dos Arcos."
@@ -271,6 +279,10 @@ func (s *Service) InteractTutorial(token, character, npc, action string) (Tutori
 		}
 	} else if npc == "encosta_inspetora" || npc == "encosta_vigia" {
 		if err := interactAshRoute(&p, &d, npc, action); err != nil {
+			return TutorialDialogue{}, err
+		}
+	} else if npc == abyssGuide || npc == abyssScout {
+		if err := interactAbyssSurvey(c, &p, &d, npc, action); err != nil {
 			return TutorialDialogue{}, err
 		}
 	} else if npc == "falesias_trovao_dora" {

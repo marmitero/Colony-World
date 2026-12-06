@@ -131,10 +131,10 @@ func mobHP(s Spawn) int {
 	if s.Species == "bee" || s.Species == "cave_bat" || s.Species == "ridge_harpy" || s.Species == "watch_wraith" || s.Species == "storm_tern" {
 		factor = .65
 	}
-	if s.Species == "crown_guardian" || s.Species == "storm_golem" {
+	if s.Species == "crown_guardian" || s.Species == "storm_golem" || s.Species == "abyss_sentinel" {
 		factor = 1.22
 	}
-	if s.Species == "ridge_cat" || s.Species == "tide_elemental" {
+	if s.Species == "ridge_cat" || s.Species == "tide_elemental" || s.Species == "abyss_hound" {
 		factor = .82
 	}
 	if s.Species == "pig" || s.Species == "stone_cyclops" {
@@ -201,7 +201,7 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 }
 func hostile(species string) bool {
 	switch species {
-	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull", "ridge_harpy", "ridge_cat", "crown_guardian", "watch_sentinel", "watch_wraith", "tide_crab", "tide_elemental", "storm_tern", "storm_golem":
+	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull", "ridge_harpy", "ridge_cat", "crown_guardian", "watch_sentinel", "watch_wraith", "tide_crab", "tide_elemental", "storm_tern", "storm_golem", "abyss_hound", "abyss_sentinel":
 		return true
 	}
 	return false
@@ -250,7 +250,7 @@ func (c *Combat) advance(now time.Time) {
 		if !m.aggro && !m.returning && (hostile(m.Species) || ((homeRegion == "prado" || homeRegion == "corredor") && m.Species == "pig")) {
 			best := 4.2
 			switch m.Species {
-			case "ridge_harpy", "storm_tern":
+			case "ridge_harpy", "storm_tern", "abyss_hound":
 				best = 6.0
 			case "tide_elemental":
 				best = 5.7
@@ -290,7 +290,7 @@ func (c *Combat) advance(now time.Time) {
 				m.State = "chase"
 				speed := 2.5
 				switch m.Species {
-				case "crown_guardian", "storm_golem":
+				case "crown_guardian", "storm_golem", "abyss_sentinel":
 					speed = 1.95
 				case "tide_elemental":
 					speed = 2.95
@@ -298,7 +298,7 @@ func (c *Combat) advance(now time.Time) {
 					speed = 2.15
 				case "watch_wraith":
 					speed = 3.35
-				case "ridge_harpy", "storm_tern":
+				case "ridge_harpy", "storm_tern", "abyss_hound":
 					speed = 3.65
 				case "ridge_cat":
 					speed = 3.15
@@ -315,6 +315,12 @@ func (c *Combat) advance(now time.Time) {
 					cd = 1650 * time.Millisecond
 				}
 				switch m.Species {
+				case "abyss_hound":
+					raw *= .86
+					cd = 1550 * time.Millisecond
+				case "abyss_sentinel":
+					raw *= 1.33
+					cd = 3000 * time.Millisecond
 				case "storm_tern":
 					raw *= .88
 					cd = 1750 * time.Millisecond

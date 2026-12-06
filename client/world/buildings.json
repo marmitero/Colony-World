@@ -287,5 +287,26 @@
         "quantity": 1
       }
     ]
+  },
+  {
+    "id": "obsidian_floor",
+    "name": "Piso de Obsidiana",
+    "tier": 2,
+    "level": 10,
+    "width": 2,
+    "depth": 2,
+    "asset": "obsidian_floor",
+    "xp": 40,
+    "connection": "floor",
+    "inputs": [
+      {
+        "item_id": "deep_obsidian",
+        "quantity": 3
+      },
+      {
+        "item_id": "cedar_log",
+        "quantity": 1
+      }
+    ]
   }
 ]

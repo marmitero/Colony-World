@@ -120,6 +120,20 @@ func run()->void:
 	ok=ok and world.mob_nodes.has("falesias_trovao_storm_tern_00") and world.mob_nodes.has("falesias_trovao_storm_golem_00")
 	ok=ok and world.resource_nodes.has("falesias_trovao_quartzo_00")
 	ok=ok and float(coast_extent[0])+float(coast_extent[2])>2380.0 and float(coast_extent[1]) < -970.0
+	last_height=world.ground_at(Vector2(2271,-909))
+	for x in range(2271,2230,-1):
+		var at:=Vector2(x,-909)
+		var district:="falesias_trovao" if x>=2248 else "vale_abismo"
+		var height:=world.ground_at(at)
+		ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at)
+		ok=ok and height>1.0 and absf(height-last_height)<.92
+		last_height=height
+	ok=ok and player.walkable(Vector2(2197,-891)) and player.walkable(Vector2(2171,-917))
+	ok=ok and not player.walkable(Vector2(2200,-883))
+	ok=ok and world.ground_at(Vector2(2178,-894))+12.0<world.ground_at(Vector2(2248,-906))
+	ok=ok and world.anchors.has("vale_abismo_tomas") and world.anchors.has("vale_abismo_lia")
+	ok=ok and world.mob_nodes.has("vale_abismo_abyss_hound_00") and world.mob_nodes.has("vale_abismo_abyss_sentinel_00")
+	ok=ok and world.resource_nodes.has("vale_abismo_obsidiana_00")
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)

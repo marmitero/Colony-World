@@ -263,7 +263,7 @@ func (s *Service) AwardKillLoot(token, id string, level int, species string, che
 		case "slime":
 			main = "slime_essence"
 			extra = "resin"
-		case "deer", "ridge_cat":
+		case "deer", "ridge_cat", "abyss_hound":
 			main = "hide"
 			extra = "bone"
 		case "pig", "cliff_gull", "ridge_harpy", "storm_tern":
@@ -287,7 +287,7 @@ func (s *Service) AwardKillLoot(token, id string, level int, species string, che
 		case "rock_crab", "tide_crab":
 			main = "rock_shell"
 			extra = "rust_stone"
-		case "storm_golem":
+		case "storm_golem", "abyss_sentinel":
 			main = "stone_core"
 			extra = "raw_quartz"
 		case "stone_cyclops", "crown_guardian":

@@ -1195,6 +1195,26 @@
     "durability": 0
   },
   {
+    "id": "deep_obsidian",
+    "name": "Obsidiana profunda",
+    "kind": "material",
+    "rarity": "common",
+    "tier": 2,
+    "weight_g": 900,
+    "stack": 99,
+    "description": "Vidro vulcânico da caldeira. Usado no Piso de Obsidiana.",
+    "slot": "",
+    "power": 0,
+    "armor": 0,
+    "resistance": 0,
+    "requirements": {},
+    "price": 0,
+    "vendor": "",
+    "bound": false,
+    "icon": "rust_stone",
+    "durability": 0
+  },
+  {
     "id": "polished_quartz",
     "name": "Quartzo lapidado",
     "kind": "material",

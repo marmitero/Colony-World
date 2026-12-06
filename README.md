@@ -273,6 +273,10 @@ Zona PvP de níveis 48–49 a leste da Coroa da Ilha, com terraços de maré, co
 
 Zona PvP de níveis 49–50 ao norte do Jardim de Coral, com arcos de basalto, aves, golems e quartzo carregado. Aprovada pelo usuário em 05/12/2026. [Região e roteiro de validação](docs/p3/I07.md).
 
+### I08 — Vale do Abismo
+
+Zona PvP de nível 50 a oeste das Falésias do Trovão, com uma caldeira vulcânica, obsidiana profunda e a Rota das Sondas. [Região e roteiro de validação](docs/p3/I08.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).

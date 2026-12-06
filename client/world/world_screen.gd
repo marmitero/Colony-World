@@ -1115,6 +1115,9 @@ Escritura: elegibilidade liberada. Procure Sela e reúna 10.000 gold. Abra R · 
 		journal_text.text+="\n\nProvisões do Junco\n"+coast_objective
 	var voyage_objective:=String(quest.get("voyage_objective",""))
 	if not voyage_objective.is_empty():journal_text.text+="\n\n"+voyage_objective
+	var abyss_objective:=String(quest.get("abyss_objective",""))
+	if not abyss_objective.is_empty():
+		journal_text.text+="\n\nRota das Sondas\n"+abyss_objective
 	var storm_objective:=String(quest.get("storm_objective",""))
 	if not storm_objective.is_empty():
 		journal_text.text+="\n\nInspeção dos Arcos\n"+storm_objective

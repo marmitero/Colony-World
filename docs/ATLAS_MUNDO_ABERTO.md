@@ -87,7 +87,7 @@ Faixa proposta para o conjunto **45–50**. Criaturas comuns e elites são plane
 | [I05 Ruínas da Vigia](p3/I05.md) | Níveis 46–47 · saída norte do Farol e ligação à Coroa · sentinelas e espectros · fragmentos antigos · Pátio do Sino Partido |
 | [I06 Jardim de Coral](p3/I06.md) | Níveis 48–49 · acesso pela Coroa · crustáceos e elementais · coral fossilizado · terraços de maré |
 | [I07 Falésias do Trovão](p3/I07.md) | Níveis 49–50 · acesso pelo Jardim de Coral · aves e golems · quartzo carregado · arcos expostos |
-| I08 Vale do Abismo | Expedições longas · feras e sentinelas · minerais profundos · vale vulcânico |
+| [I08 Vale do Abismo](p3/I08.md) | Nível 50 · acesso pelas Falésias · feras e sentinelas · obsidiana profunda · caldeira vulcânica e sondagem |
 | I09 Ponta da Tempestade | Último ponto da cadeia · elite de tempestade · componentes de prestígio · farol quebrado |
 
 ### Presença local nas áreas vermelhas

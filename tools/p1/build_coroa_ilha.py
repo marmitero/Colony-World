@@ -73,10 +73,11 @@ def floor_mesh(previous):
     return mesh(ID+"_floor",vertices,faces,"#858468",authored_relief=True,coastal_outline=outline,exposed_rock=True),outline
 
 
-def fitted_trail(floors, routes=ROUTES, origin=ORIGIN, name=ID+"_trail", color="#b09d7f"):
+def fitted_trail(floors, routes=ROUTES, origin=ORIGIN, name=ID+"_trail", color="#b09d7f", widths=None):
     ribbons = []
     for i,points in enumerate(routes):
-        strip = trail("strip",winding_trail(points),1.7 if i<2 else 1.28,color,0,origin)
+        width = widths[i] if widths is not None else (1.7 if i<2 else 1.28)
+        strip = trail("strip",winding_trail(points),width,color,0,origin)
         for face in strip["faces"]:
             polygon = Polygon([(strip["vertices"][j][0],strip["vertices"][j][2]) for j in face])
             if polygon.area > 1e-8:
