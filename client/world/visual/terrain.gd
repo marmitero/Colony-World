@@ -28,6 +28,8 @@ var surfaces:Dictionary={}
 var beaches:Dictionary={}
 var overlays:Dictionary={}
 var planted:Dictionary={}
+var grass_faces:Dictionary={}
+var grass_exclusions:Dictionary={}
 
 static func key(point:Vector2)->Vector2i:
 	return Vector2i((point/INDEX_METERS).floor())
@@ -109,7 +111,7 @@ func append_bank(a:Vector2,b:Vector2,c:Vector2,nearby:Array,rims:Array[Rect2],ve
 		face.append(vertex_ids[point])
 	faces.append(face)
 
-func index(data:Dictionary,destination:Dictionary,raised_only:bool=false,min_y:float=-INF)->void:
+func index(data:Dictionary,destination:Dictionary,raised_only:bool=false,min_y:float=-INF,grass_tint:Variant=null)->void:
 	var vertices:Array=data["vertices"]
 	for face in data["faces"]:
 		var points:=PackedVector3Array()
@@ -126,7 +128,7 @@ func index(data:Dictionary,destination:Dictionary,raised_only:bool=false,min_y:f
 			for z in range(first.y,last.y+1):
 				var cell:=Vector2i(x,z)
 				if not destination.has(cell):destination[cell]=[]
-				destination[cell].append(points)
+				destination[cell].append(points if grass_tint==null else [points,grass_tint])
 
 static func triangle_height(xz:Vector2,face:PackedVector3Array)->float:
 	var a:=Vector2(face[0].x,face[0].z)
@@ -156,6 +158,34 @@ func sample_height(xz:Vector2,faces:Array)->float:
 	var height:=-INF
 	for face in faces:height=maxf(height,triangle_height(xz,face))
 	return height
+
+func exclude_grass(box:Dictionary)->void:
+	var center:=Vector2(box["x"],box["z"])
+	var half:=Vector2(box["hx"],box["hz"])+Vector2.ONE*.25
+	var angle:=deg_to_rad(float(box["rot"]))
+	var reach:=half.length()*Vector2.ONE
+	var first:=key(center-reach)
+	var last:=key(center+reach)
+	for x in range(first.x,last.x+1):
+		for z in range(first.y,last.y+1):
+			var cell:=Vector2i(x,z)
+			if not grass_exclusions.has(cell):grass_exclusions[cell]=[]
+			grass_exclusions[cell].append([center,half,angle])
+
+func grass_sample(point:Vector2)->Vector4:
+	var cell:=key(point)
+	for exclusion in grass_exclusions.get(cell,[]):
+		var local:Vector2=(point-exclusion[0]).rotated(exclusion[2]).abs()
+		if local.x<exclusion[1].x and local.y<exclusion[1].y:return Vector4(0,0,0,-INF)
+	var selected:=Vector4(0,0,0,-INF)
+	for patch in grass_faces.get(cell,[]):
+		var height:=triangle_height(point,patch[0])
+		if height>selected.w:
+			var tint:Color=patch[1]
+			selected=Vector4(tint.r,tint.g,tint.b,height)
+	if selected.w<-.25 or not decorated(point):return Vector4(0,0,0,-INF)
+	if ground(point)>selected.w+.09:return Vector4(0,0,0,-INF)
+	return selected
 
 func decorated(xz:Vector2)->bool:
 	var cell:=key(xz)

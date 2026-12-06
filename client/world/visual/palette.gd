@@ -12,6 +12,7 @@ var foliage_materials:Dictionary={}
 var water_materials:Dictionary={}
 var grass_material:ShaderMaterial
 var tuft_mesh:ArrayMesh
+var wildflower_mesh:ArrayMesh
 var low:=false
 
 func sky() -> Sky:
@@ -106,52 +107,80 @@ func build_tuft()->void:
 	grass_material.set_shader_parameter("wind_strength",.35 if low else 1.0)
 	st.set_material(grass_material)
 	tuft_mesh=st.commit()
+	st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(3):
+		var angle:=float(i)*2.4
+		var stem:=Vector3(cos(angle)*.10,.29+.056*i,sin(angle)*.10)
+		var side:=Vector3(cos(angle),0,sin(angle))*.015
+		for vertex in [Vector3.ZERO-side,Vector3.ZERO+side,stem]:
+			st.add_vertex(vertex)
+		for petal in range(5):
+			var a:=TAU*petal/5.0+angle
+			var b:=a+TAU/5.0
+			st.add_vertex(stem)
+			st.add_vertex(stem+Vector3(cos(a),.22,sin(a))*.072)
+			st.add_vertex(stem+Vector3(cos(b),.22,sin(b))*.072)
+	st.generate_normals()
+	st.set_material(grass_material)
+	wildflower_mesh=st.commit()
 
-func dress_cell(parent:Node3D,surfaces:Array,terrain:RefCounted,cell:Vector2i)->void:
+func dress_cell(parent:Node3D,terrain:RefCounted,cell:Vector2i,cell_size:float)->void:
 	if tuft_mesh==null:build_tuft()
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(cell)
 	var transforms:Array[Transform3D]=[]
 	var colors:Array[Color]=[]
-	for surface in surfaces:
-		if not surface.get("grass",false):continue
-		var tint:=Color(surface["color"])
-		var vertices:Array=surface["vertices"]
-		for face in surface["faces"]:
-			var a:Array=vertices[face[0]]
-			var b:Array=vertices[face[1]]
-			var c:Array=vertices[face[2]]
-			var origin:=Vector2(a[0],a[2])
-			var ab:=Vector2(b[0],b[2])-origin
-			var ac:=Vector2(c[0],c[2])-origin
-			var count:=clampi(roundi(absf(ab.cross(ac))*.20),1,9)
-			for i in range(count):
-				var u:=rng.randf()
-				var v:=rng.randf()
-				if u+v>1.0:
-					u=1.0-u
-					v=1.0-v
-				var point:=origin+ab*u+ac*v
-				var density:=.45+.26*sin(point.x*.41+point.y*.18)+.14*cos(point.y*.35-point.x*.23)
-				if rng.randf()>density or not terrain.decorated(point):continue
-				var scale:=rng.randf_range(.55,1.3)
-				var basis:=Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*scale)
-				var y:=float(a[1])+u*(float(b[1])-float(a[1]))+v*(float(c[1])-float(a[1]))
-				transforms.append(Transform3D(basis,Vector3(point.x,y-.008,point.y)))
-				colors.append(tint.lerp(Color("#8e9750"),rng.randf_range(.2,.72)).darkened(rng.randf_range(.02,.18)))
+	var flowers:Array[Transform3D]=[]
+	var flower_colors:Array[Color]=[]
+	var slots:=24
+	var spacing:=cell_size/slots
+	var origin:=Vector2(cell)*cell_size
+	for x in range(slots):
+		for z in range(slots):
+			var jitter:=Vector2(rng.randf_range(.08,.92),rng.randf_range(.08,.92))
+			var point:=origin+(Vector2(x,z)+jitter)*spacing
+			var meadow:=sin(point.x*.21+sin(point.y*.18))+cos(point.y*.30-point.x*.11)
+			var density:=lerpf(.30,.93,smoothstep(-1.5,1.45,meadow))
+			if rng.randf()>density:continue
+			var ground:Vector4=terrain.grass_sample(point)
+			if not is_finite(ground.w):continue
+			var size:=rng.randf_range(.56,1.25)
+			var basis:=Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(
+				Vector3(size, size*rng.randf_range(.75,1.42),size))
+			transforms.append(Transform3D(basis,Vector3(point.x,ground.w-.008,point.y)))
+			var tint:=Color(ground.x,ground.y,ground.z)
+			var foliage:=Color("#9ba358").lerp(Color("#728c42"),smoothstep(-.75,1.3,meadow))
+			colors.append(tint.lerp(foliage,rng.randf_range(.32,.78)).darkened(rng.randf_range(.01,.16)))
+			if meadow>.45 and (x*11+z*7)%23==0:
+				flowers.append(Transform3D(basis,Vector3(point.x+.11,ground.w-.005,point.y)))
+				flower_colors.append(Color("#bdab7e").lerp(Color("#b98a6a"),rng.randf()))
+	for i in range(transforms.size()-1,0,-1):
+		var j:=rng.randi_range(0,i)
+		var transform:=transforms[i]
+		var color:=colors[i]
+		transforms[i]=transforms[j]
+		colors[i]=colors[j]
+		transforms[j]=transform
+		colors[j]=color
+	add_plant_group(parent,"Grama",tuft_mesh,transforms,colors)
+	add_plant_group(parent,"FloresSilvestres",wildflower_mesh,flowers,flower_colors)
+
+func add_plant_group(parent:Node3D,label:String,mesh:ArrayMesh,transforms:Array[Transform3D],colors:Array[Color])->void:
 	if transforms.is_empty():return
 	var multimesh:=MultiMesh.new()
 	multimesh.transform_format=MultiMesh.TRANSFORM_3D
 	multimesh.use_colors=true
-	multimesh.mesh=tuft_mesh
+	multimesh.mesh=mesh
 	multimesh.instance_count=transforms.size()
 	for i in range(transforms.size()):
 		multimesh.set_instance_transform(i,transforms[i])
 		multimesh.set_instance_color(i,colors[i])
 	var group:=MultiMeshInstance3D.new()
 	group.layers=CoastalReflection.EXCLUDED_LAYER
-	group.name="Grama"
+	group.name=label
 	group.multimesh=multimesh
+	group.extra_cull_margin=.55
 	group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(group)
 	limit_grass(group)
@@ -161,23 +190,14 @@ func dress_bank(parent:Node3D,points:Array,sizes:Array,cell:Vector2i)->void:
 	if tuft_mesh==null:build_tuft()
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(cell)+29
-	var plant:=MultiMesh.new()
-	plant.transform_format=MultiMesh.TRANSFORM_3D
-	plant.use_colors=true
-	plant.mesh=tuft_mesh
-	plant.instance_count=points.size()
+	var transforms:Array[Transform3D]=[]
+	var colors:Array[Color]=[]
 	for i in range(points.size()):
 		var size:float=sizes[i]
 		var basis:=Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3(.66,2.4,.66)*size)
-		plant.set_instance_transform(i,Transform3D(basis,points[i]))
-		plant.set_instance_color(i,Color("#647042").lerp(Color("#ae9b56"),rng.randf_range(.15,.75)))
-	var group:=MultiMeshInstance3D.new()
-	group.layers=CoastalReflection.EXCLUDED_LAYER
-	group.name="Juncos"
-	group.multimesh=plant
-	group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(group)
-	limit_grass(group)
+		transforms.append(Transform3D(basis,points[i]))
+		colors.append(Color("#647042").lerp(Color("#ae9b56"),rng.randf_range(.15,.75)))
+	add_plant_group(parent,"Juncos",tuft_mesh,transforms,colors)
 
 func limit_grass(group:MultiMeshInstance3D)->void:
 	group.visibility_range_end=22.0 if low else 39.0

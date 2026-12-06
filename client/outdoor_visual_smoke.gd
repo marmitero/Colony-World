@@ -82,6 +82,39 @@ func run()->void:
 		ok=expect(world.sky_dome.global_position.distance_to(world.camera.global_position)<.01,
 			"sky dome must follow camera mode %s"%mode) and ok
 	ok=expect(not world.palette.foliage_materials.is_empty() and world.palette.tuft_mesh!=null,"wind materials missing") and ok
+	var meadow:=Vector2(-132,-12)
+	world.update_visual_cells(meadow,true)
+	var cell:=world.visual_cell_key(meadow)
+	var grass:=world.visual_cell_roots[cell].get_node("Grama") as MultiMeshInstance3D
+	var count:=grass.multimesh.instance_count
+	var first:=grass.multimesh.get_instance_transform(0)
+	ok=expect(count>80 and (DisplayServer.get_name()=="headless" or world.visual_cell_key(Vector2(first.origin.x,first.origin.z))==cell),
+		"meadow needs dense grass rooted in its own cell") and ok
+	var copy:=Node3D.new()
+	root.add_child(copy)
+	world.palette.dress_cell(copy,world.terrain,cell,world.CELL_SIZE)
+	var repeated:=copy.get_node("Grama") as MultiMeshInstance3D
+	ok=expect(repeated.multimesh.instance_count==count and repeated.multimesh.get_instance_transform(0)==first,
+		"planting must be deterministic on cell reload") and ok
+	copy.queue_free()
+	world.set_low_effects(true)
+	ok=expect(grass.multimesh.visible_instance_count==ceili(count*.34),"low grass budget must apply") and ok
+	world.set_low_effects(false)
+	ok=expect(not is_finite(world.terrain.grass_sample(Vector2(-95,-3)).w),
+		"forest road must stay clear") and ok
+	var wind=world.outdoor_wind
+	p.position=Vector3(meadow.x,world.ground_at(meadow),meadow.y)
+	world.update_outdoor_wind(.14)
+	p.position.x+=.50
+	world.update_outdoor_wind(.14)
+	ok=expect(wind.footfalls.size()==1 and is_zero_approx(wind.footfalls[0].z),
+		"walking east must leave a directional footfall") and ok
+	world.update_outdoor_wind(1.20)
+	ok=expect(wind.footfalls.is_empty(),"grass must recover after the footfall expires") and ok
+	var initial_wind:Vector2=wind.wind
+	world.update_outdoor_wind(8.0)
+	ok=expect(absf(wind.wind.angle()-initial_wind.angle())>.05 and absf(wind.wind.length()-initial_wind.length())>.04,
+		"wind must vary in both strength and direction") and ok
 	var pier:=world.public_root.get_node_or_null("MadeiramentoDoPorto") as MeshInstance3D
 	ok=expect(pier!=null and pier.mesh.get_aabb().position.y<world.shoreline.level
 		and world.ground_at(Vector2(7,32))>=.13,"the pier needs submerged supports and a walkable deck") and ok

@@ -22,6 +22,8 @@ const OutdoorTerrain=preload("res://world/visual/terrain.gd")
 const OutdoorPalette=preload("res://world/visual/palette.gd")
 var terrain:=OutdoorTerrain.new()
 var palette:=OutdoorPalette.new()
+const OutdoorWind=preload("res://world/visual/outdoor_wind.gd")
+var outdoor_wind:=OutdoorWind.new()
 var authored_surfaces:Array=[]
 var air_motes:CPUParticles3D
 
@@ -339,6 +341,7 @@ func _ready()->void:
 			box["z"]+=origin[1]
 			geo["boxes"].append(box)
 	for box in geo["boxes"]:
+		terrain.exclude_grass(box)
 		var body:=StaticBody3D.new()
 		body.collision_layer=1
 		body.collision_mask=0
@@ -463,6 +466,7 @@ func prepare_surfaces()->Array[Rect2]:
 				mesh["raised"]=true
 			else:mesh["raised"]=terrain.prepare_ground(mesh)
 			mesh["grass"]=not mesh.get("bare_ground",false) and not id.begins_with("rust_") and not id.begins_with("muralha_") and not id.begins_with("porto_junco_") and not id.begins_with("vigilia_alta_") and not id.begins_with("forjaponte_")
+			if mesh["grass"]:terrain.index(mesh,terrain.grass_faces,false,-.25,Color(mesh["color"]))
 	for mesh in authored_surfaces:
 		var id:=String(mesh["id"])
 		var ground_mesh:bool=mesh["ground"]
@@ -580,7 +584,7 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 			root.name="Cell_%d_%d"%[key.x,key.y]
 			public_root.add_child(root)
 			visual_cell_roots[key]=root
-			palette.dress_cell(root,visual_cells[key]["surfaces"],terrain,key)
+			palette.dress_cell(root,terrain,key,CELL_SIZE)
 			palette.dress_bank(root,visual_cells[key]["reeds"],visual_cells[key]["reed_sizes"],key)
 		var cell:Dictionary=visual_cells[key]
 		var surfaces:Array=cell["surfaces"]
@@ -670,10 +674,9 @@ func set_low_effects(value:bool)->void:
 	region_sun.directional_shadow_max_distance=35.0 if value else 85.0
 	palette.set_low(value)
 	for cell in visual_cell_roots.values():
-		var grass:=cell.get_node_or_null("Grama") as MultiMeshInstance3D
-		if grass!=null:palette.limit_grass(grass)
-		var reeds:=cell.get_node_or_null("Juncos") as MultiMeshInstance3D
-		if reeds!=null:palette.limit_grass(reeds)
+		for name in ["Grama","Juncos","FloresSilvestres"]:
+			var group:=cell.get_node_or_null(name) as MultiMeshInstance3D
+			if group!=null:palette.limit_grass(group)
 	if is_instance_valid(air_motes):
 		air_motes.emitting=not value and instance_id==""
 		air_motes.visible=not value
@@ -938,18 +941,41 @@ func set_focus(pos:Vector3,size_:float)->void:
 	focus=pos
 	zoom=size_
 	update_camera()
+func update_outdoor_wind(delta:float)->void:
+	outdoor_wind.update(delta)
+	if outdoor_wind.sampling_time<OutdoorWind.SAMPLE_SECONDS:return
+	outdoor_wind.sampling_time=fmod(outdoor_wind.sampling_time,OutdoorWind.SAMPLE_SECONDS)
+	var previous:=outdoor_wind.last_positions
+	outdoor_wind.last_positions={}
+	if is_instance_valid(player) and instance_id=="" and enabled and player.boat_id=="" and not player.dead:
+		var point:=Vector2(player.position.x,player.position.z)
+		outdoor_wind.last_positions[""]=previous.get("",point)
+		outdoor_wind.sample("",point)
+		var nearby:Array[String]=[]
+		for id in peer_nodes:
+			var peer=peer_nodes[id]
+			if peer.dead or peer.seat>=0 or peer.position.distance_squared_to(player.position)>100.0:continue
+			nearby.append(id)
+		nearby.sort_custom(func(a:String,b:String)->bool:
+			return peer_nodes[a].position.distance_squared_to(player.position)<peer_nodes[b].position.distance_squared_to(player.position))
+		for id in nearby.slice(0,1 if low_effects else 2):
+			var pos:Vector3=peer_nodes[id].position
+			var at:=Vector2(pos.x,pos.z)
+			outdoor_wind.last_positions[id]=previous.get(id,at)
+			outdoor_wind.sample(id,at)
+	outdoor_wind.upload(palette.grass_material)
+
 func _process(delta:float)->void:
 	if not is_instance_valid(camera):return
 	coastal_reflection.update_reflection(camera,delta,instance_id=="" and not low_effects)
 	finish_cell_asset_requests()
+	update_outdoor_wind(delta)
 	if is_instance_valid(air_motes) and is_instance_valid(player):
 		air_motes.position=player.position+Vector3(0,1.0,0)
-		var gusty:=map_id in ["escarpa_vento","falesias_trovao"]
-		var wind_direction:=Vector3(.95,.06,-.34) if gusty else Vector3(.65,.15,.45)
-		if air_motes.direction!=wind_direction:
-			air_motes.direction=wind_direction
-			air_motes.initial_velocity_min=1.1 if gusty else .33
-			air_motes.initial_velocity_max=2.15 if gusty else .83
+		var breeze:=outdoor_wind.wind
+		air_motes.direction=Vector3(breeze.x,.10,breeze.y).normalized()
+		air_motes.initial_velocity_min=breeze.length()*.42
+		air_motes.initial_velocity_max=breeze.length()*1.25
 		air_motes.emitting=instance_id=="" and not low_effects and enabled and map_id not in ["bravamar","vigilia_alta","porto_junco","forjaponte"]
 	if is_instance_valid(pilot_dust):
 		pilot_dust.emitting=instance_id=="" and map_id=="baixio" and not low_effects and enabled and player.velocity.length_squared()>4.0

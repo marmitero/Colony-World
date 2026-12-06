@@ -1,14 +1,31 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled;
 
+#include "res://world/visual/wind.gdshaderinc"
+
 uniform float wind_strength = 1.0;
+uniform vec4 footfalls[8];
+uniform int footfall_count = 0;
 varying float tip;
 
 void vertex() {
-	tip = clamp(VERTEX.y * 2.15,0.0,1.0);
-	float gust = sin(TIME*1.8 + dot(MODEL_MATRIX[3].xz,vec2(.28,.20)));
-	VERTEX.x += tip * tip * gust * .18 * wind_strength;
-	VERTEX.z += tip * tip * sin(TIME*2.4+MODEL_MATRIX[3].z*.2)*.10 * wind_strength;
+	tip = clamp(VERTEX.y * 2.15, 0.0, 1.0);
+	vec2 root = MODEL_MATRIX[3].xz;
+	vec2 bend = wind_at(root) * (.21 * wind_strength);
+	vec2 pressure = vec2(0.0);
+	float flatten = 0.0;
+	for (int i = 0; i < footfall_count; i++) {
+		vec4 step = footfalls[i];
+		vec2 away = root - step.xy;
+		float weight = step.w * (1.0 - smoothstep(.17, 1.04, length(away)));
+		if (weight > flatten) {
+			vec2 heading = vec2(cos(step.z), sin(step.z));
+			pressure = weight * (.25 * heading + .16 * away);
+			flatten = weight;
+		}
+	}
+	VERTEX.xz += tip * tip * local_bend(MODEL_MATRIX, bend + pressure);
+	VERTEX.y *= 1.0 - tip * flatten * .38;
 }
 
 void fragment() {

@@ -1,18 +1,18 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
+#include "res://world/visual/wind.gdshaderinc"
+
 uniform sampler2D leaf_texture : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 leaf_color : source_color = vec4(1.0);
 uniform float wind_strength = 1.0;
 
 void vertex() {
 	vec2 root = MODEL_MATRIX[3].xz;
-	float phase = dot(root,vec2(.13,.19));
-	float height = max(VERTEX.y,0.0);
-	float crown = smoothstep(.55,4.8,height);
-	float breeze = sin(TIME*1.35 + phase)*.105 + sin(TIME*2.9 + phase*.8 + height)*.038;
-	VERTEX.x += wind_strength * crown * breeze;
-	VERTEX.z += wind_strength * crown * cos(TIME*1.17 + phase + height*.6)*.081;
+	float height = max(VERTEX.y, 0.0);
+	float crown = smoothstep(.72, 3.8, height);
+	float flutter = .90 + .10 * sin(TIME * 3.2 + height * 1.8);
+	VERTEX.xz += local_bend(MODEL_MATRIX, wind_at(root) * (.20 * wind_strength * crown * flutter));
 }
 
 void fragment() {
