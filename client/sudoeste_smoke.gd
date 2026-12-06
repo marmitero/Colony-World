@@ -31,6 +31,7 @@ func run()->void:
 			[Vector2(942,247),"mata_sal"],[Vector2(943,247),"vigilia_alta"],
 			[Vector2(1142,260),"vigilia_alta"],[Vector2(1143,260),"passagem_cedros"],
 			[Vector2(-108.5,40),"bosque"],[Vector2(-108.5,43),"varzea"],
+			[Vector2(-106,40.5),"bosque"],[Vector2(-106,42.5),"varzea"],
 			[Vector2(-215,440),"varzea"],[Vector2(-215,443),"charco"],
 			[Vector2(-375,840),"charco"],[Vector2(-375,843),"porto_junco"],
 			[Vector2(-474,947),"porto_junco"],[Vector2(-476,947),"costa_mares"]]:

@@ -130,7 +130,7 @@ func run()->void:
 		last_height=height
 	ok=ok and player.walkable(Vector2(2197,-891)) and player.walkable(Vector2(2171,-917))
 	ok=ok and not player.walkable(Vector2(2200,-883))
-	ok=ok and world.ground_at(Vector2(2178,-894))+12.0<world.ground_at(Vector2(2248,-906))
+	ok=ok and world.ground_at(Vector2(2178,-894))+12.0<world.ground_at(Vector2(2270,-909))
 	ok=ok and world.anchors.has("vale_abismo_tomas") and world.anchors.has("vale_abismo_lia")
 	ok=ok and world.mob_nodes.has("vale_abismo_abyss_hound_00") and world.mob_nodes.has("vale_abismo_abyss_sentinel_00")
 	ok=ok and world.resource_nodes.has("vale_abismo_obsidiana_00")
@@ -149,6 +149,10 @@ func run()->void:
 	ok=ok and world.ground_at(Vector2(2005,-987.2))>world.ground_at(Vector2(2104,-907))+8.0
 	ok=ok and player.walkable(Vector2(1992,-992)) and not player.walkable(Vector2(1991.694,-996.306))
 	ok=ok and world.voyage["bounds"][2]<=-1060 and float(coast_extent[1])< -1045
+	# Compare the two sides of the E02 crossing at the same audit stations.
+	for pair in [[Vector2(2099,-772),Vector2(2101,-772)],
+			[Vector2(2280,-786),Vector2(2280,-784)],[Vector2(2247,-909),Vector2(2249,-909)]]:
+		ok=ok and absf(world.ground_at(pair[0])-world.ground_at(pair[1]))<.40
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)

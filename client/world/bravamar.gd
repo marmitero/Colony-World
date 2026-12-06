@@ -737,12 +737,17 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 				tint=base.lerp(Color("#a0a46b"),1.0-smoothstep(rust_offset.x-47.0,rust_offset.x-31.0,v.x))
 			elif data["id"]=="rust_trail_0":
 				tint=base.lerp(Color("#c0ad80"),1.0-smoothstep(rust_offset.x-47.0,rust_offset.x-31.0,v.x))
-			elif data["id"]=="prado_floor":
-				tint=base.lerp(Color("#737d55"),smoothstep(-153.0,-142.5,v.x))
-			elif data["id"]=="forest_forest_floor":
-				tint=base.lerp(Color("#79975c"),smoothstep(-64.0,-48.0,v.x))
-			elif data["id"]=="forest_trail_0":
+			elif data["id"] in ["forest_forest_floor","prado_floor"]:
+				var meadow_edge:=1.0-smoothstep(0.0,18.0,absf(v.x+142.5))
+				var grove_tint:=Color("#7d914f").lerp(Color("#899453"),.5+.5*sin(v.z*.24))
+				tint=base.lerp(grove_tint,meadow_edge)
+				if data["id"]=="forest_forest_floor":
+					tint=tint.lerp(Color("#79975c"),smoothstep(-64.0,-48.0,v.x))
+			elif data.get("road",false) and data["id"].begins_with("forest_"):
 				tint=base.lerp(Color("#c5aa7e"),smoothstep(-64.0,-48.0,v.x))
+				tint=tint.lerp(Color("#beaa7c"),1.0-smoothstep(0.0,17.0,absf(v.x+142.5)))
+			elif data["id"].begins_with("prado_trail") or data["id"]=="prado_connector":
+				tint=base.lerp(Color("#beaa7c"),1.0-smoothstep(0.0,17.0,absf(v.x+142.5)))
 			if data.get("tide_terrace",false):
 				var ledge:=1.0-smoothstep(1.25,6.0,v.y)
 				tint=tint.lerp(Color("#ad9d82"),ledge*.78)

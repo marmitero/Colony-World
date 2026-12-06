@@ -35,6 +35,12 @@ void fragment() {
 		float distance = shore_distance(point);
 		float sand_cover = smoothstep(-14.0,-.7,distance+large*5.2+small*2.7-3.5);
 		sand_cover *= 1.0-smoothstep(.18,1.9,world_position.y);
+		// Split the straight sand edge into curved patches near the tidal mouth.
+		float mouth = 1.0 - smoothstep(11.0, 34.0, length(point - vec2(66.0, 222.0)));
+		float marsh_edge = distance + (large - .45) * 9.0 + (small - .5) * 2.6;
+		float marsh_sand = smoothstep(-11.5, -2.5, marsh_edge);
+		marsh_sand *= 1.0 - smoothstep(.12, 1.5, world_position.y);
+		sand_cover = mix(sand_cover, marsh_sand, mouth);
 		float wet = 1.0-smoothstep(-1.7,5.0,abs(distance+1.3));
 		vec3 sand = mix(vec3(.32,.25,.155),vec3(.205,.158,.10),wet*.65);
 		sand *= .87+.25*small+.12*large;
