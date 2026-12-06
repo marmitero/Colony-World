@@ -1253,5 +1253,25 @@
     "bound": false,
     "icon": "pine_log",
     "durability": 0
+  },
+  {
+    "id": "storm_signature",
+    "name": "Assinatura da Tempestade",
+    "kind": "material",
+    "rarity": "rare",
+    "tier": 2,
+    "weight_g": 450,
+    "stack": 99,
+    "description": "Peça gravada da expedição caída. Componente da Lanterna da Vigília.",
+    "slot": "",
+    "power": 0,
+    "armor": 0,
+    "resistance": 0,
+    "requirements": {},
+    "price": 0,
+    "vendor": "",
+    "bound": false,
+    "icon": "rock_salt",
+    "durability": 0
   }
 ]

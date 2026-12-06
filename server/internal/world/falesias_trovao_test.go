@@ -1,6 +1,7 @@
 package world
 
 import (
+	"strings"
 	"testing"
 
 	"colony.world/server/internal/auth"
@@ -72,7 +73,7 @@ func TestFalesiasDepositsAndCreatures(t *testing.T) {
 	}
 	creatures := 0
 	for _, mob := range NewCombat(s).spawns {
-		if mob.Species != "storm_tern" && mob.Species != "storm_golem" {
+		if !strings.HasPrefix(mob.ID, "falesias_trovao_") {
 			continue
 		}
 		creatures++

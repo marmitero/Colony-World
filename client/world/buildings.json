@@ -308,5 +308,29 @@
         "quantity": 1
       }
     ]
+  },
+  {
+    "id": "vigil_lantern",
+    "name": "Lanterna da Vigília",
+    "tier": 2,
+    "level": 10,
+    "width": 1,
+    "depth": 1,
+    "asset": "vigil_lantern",
+    "xp": 40,
+    "inputs": [
+      {
+        "item_id": "storm_signature",
+        "quantity": 1
+      },
+      {
+        "item_id": "cedar_log",
+        "quantity": 1
+      },
+      {
+        "item_id": "copper_ingot",
+        "quantity": 1
+      }
+    ]
   }
 ]

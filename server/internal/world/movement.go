@@ -456,7 +456,7 @@ func (s *Service) respawn(id string, tutorial *auth.TutorialProgress) Position {
 	}
 	destination := ""
 	switch s.states[id].Map {
-	case "farol_vigilia", "ancoradouro_nevoa", "costa_cortante", "escarpa_vento", "coroa_ilha", "ruinas_vigia", "jardim_coral", "falesias_trovao", "vale_abismo":
+	case "farol_vigilia", "ancoradouro_nevoa", "costa_cortante", "escarpa_vento", "coroa_ilha", "ruinas_vigia", "jardim_coral", "falesias_trovao", "vale_abismo", "ponta_tempestade":
 		if tutorial.IslandDiscovered {
 			destination = "farol_vigilia"
 		} else if tutorial.PortoDiscovered {

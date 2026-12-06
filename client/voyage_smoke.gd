@@ -134,6 +134,21 @@ func run()->void:
 	ok=ok and world.anchors.has("vale_abismo_tomas") and world.anchors.has("vale_abismo_lia")
 	ok=ok and world.mob_nodes.has("vale_abismo_abyss_hound_00") and world.mob_nodes.has("vale_abismo_abyss_sentinel_00")
 	ok=ok and world.resource_nodes.has("vale_abismo_obsidiana_00")
+	var crossing:=[Vector2(2120,-901),Vector2(2113,-905),Vector2(2104,-907),Vector2(2095,-922),Vector2(2084,-936)]
+	last_height=world.ground_at(crossing[0])
+	for i in range(1,crossing.size()):
+		for j in range(1,21):
+			var at:Vector2=crossing[i-1].lerp(crossing[i],float(j)/20)
+			var district:="vale_abismo" if at.x>=2104 else "ponta_tempestade"
+			var height:=world.ground_at(at)
+			ok=ok and world.region_at(at.x,at.y)==district and player.walkable(at)
+			ok=ok and height>1.0 and absf(height-last_height)<.82
+			last_height=height
+	ok=ok and world.anchors.has("ponta_tempestade_ines")
+	ok=ok and world.mob_nodes.has("ponta_tempestade_elite") and world.building_catalog.has("vigil_lantern")
+	ok=ok and world.ground_at(Vector2(2005,-987.2))>world.ground_at(Vector2(2104,-907))+8.0
+	ok=ok and player.walkable(Vector2(1992,-992)) and not player.walkable(Vector2(1991.694,-996.306))
+	ok=ok and world.voyage["bounds"][2]<=-1060 and float(coast_extent[1])< -1045
 	var chart:=MapCanvas.new()
 	root.add_child(chart)
 	chart.setup(world,false)

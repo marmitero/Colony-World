@@ -11,6 +11,8 @@ const TideCreature = preload("res://world/visual/tide_creature.gd")
 const TideCoral = preload("res://world/visual/tide_coral.gd")
 const StormCreature = preload("res://world/visual/storm_creature.gd")
 const StormCrystal = preload("res://world/visual/storm_crystal.gd")
+const StormWarden = preload("res://world/visual/storm_warden.gd")
+const VigilLantern = preload("res://world/visual/vigil_lantern.gd")
 const AbyssCreature = preload("res://world/visual/abyss_creature.gd")
 const AbyssOre = preload("res://world/visual/abyss_ore.gd")
 const Fissure = preload("res://world/visual/valley_fissure.gdshader")
@@ -803,12 +805,14 @@ func placement_asset_path(p:Dictionary)->String:
 
 func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 	var asset:=String(p["asset"])
-	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell","tide_crab","tide_elemental","coral_deposit","coral_colony","storm_tern","storm_golem","storm_quartz","abyss_hound","abyss_sentinel","abyss_ore"]:
+	if scene==null and asset not in ["cliff_gull","ridge_harpy","ridge_cat","crown_guardian","crown_vein","watch_sentinel","watch_wraith","watch_fragment","watch_bell","tide_crab","tide_elemental","coral_deposit","coral_colony","storm_tern","storm_golem","storm_quartz","abyss_hound","abyss_sentinel","abyss_ore","storm_warden"]:
 		var path:=placement_asset_path(p)
 		if ResourceLoader.exists(path):scene=load(path) as PackedScene
 		else:push_error("CW_ASSET_MISSING "+path+" (reimporte o projeto)")
 	var node:Node3D
-	if asset in ["abyss_hound","abyss_sentinel"]:
+	if asset=="storm_warden":
+		node=StormWarden.new()
+	elif asset in ["abyss_hound","abyss_sentinel"]:
 		node=AbyssCreature.new(asset=="abyss_sentinel")
 	elif asset=="abyss_ore":
 		node=AbyssOre.new()
@@ -964,10 +968,14 @@ func _process(delta:float)->void:
 	if is_instance_valid(player):
 		var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#f4e2a4") if map_id=="prado" else Color("#ffd3a4")
 		var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4e5bf") if map_id=="prado" else Color("#e4cabb")
+		var cape:=map_id=="ponta_tempestade"
 		var ash_valley:=map_id=="vale_abismo"
 		if ash_valley:
 			light_target=Color("#e8be99")
 			ambient_target=Color("#bdb1bc")
+		elif cape:
+			light_target=Color("#e1d4bc")
+			ambient_target=Color("#9eaec6")
 		region_sun.light_color=region_sun.light_color.lerp(light_target,minf(1,delta*1.8))
 		region_env.ambient_light_color=region_env.ambient_light_color.lerp(ambient_target,minf(1,delta*1.8))
 		var foggy:=map_id=="ancoradouro_nevoa"
@@ -1150,7 +1158,15 @@ func apply_combat(data:Dictionary)->void:
 						create_tween().tween_property(node,"rotation:x",PI*.5,.55)
 				if action=="attack":
 					node.rotation.y=mob_heading(m)
-		if not dead and m["state"] in ["patrol","chase","return","attack","idle"]:
+		if node is StormWarden and m["state"]=="charge":
+			if String(old.get("state",""))!="charge":
+				var warden:=node as StormWarden
+				warden.position=Vector3(float(m["x"]),ground_at(Vector2(m["x"],m["z"])),float(m["z"]))
+				mob_clip(node,m["species"],"charge")
+				warden.show_charge(ground_at)
+			if int(m["event"])!=int(old.get("event",-1)) and int(m["hit"])>0:
+				float_damage(node.position,int(m["hit"]))
+		if not dead and m["state"] in ["patrol","chase","return","attack","idle","charge"]:
 			node.rotation.y=mob_heading(m)
 		mob_states[id]=m
 		mark.text=("%s%s · Nv. %d\n%d/%d" % ["▶ " if id==selected_mob else "",m["name"],int(m["level"]),int(m["hp"]),int(m["max_hp"])])
@@ -1165,7 +1181,7 @@ func mob_clip(node:Node3D,species:String,action:String)->void:
 	var once:bool=action in ["attack","hit","dead"]
 	if not once and node.get_meta("cw_motion","")==action:return
 	node.set_meta("cw_motion",action)
-	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature or node is TideCreature or node is StormCreature or node is AbyssCreature:
+	if node is CliffGull or node is RidgeCreature or node is CrownGuardian or node is WatchCreature or node is TideCreature or node is StormCreature or node is AbyssCreature or node is StormWarden:
 		node.play_motion(action)
 		return
 	var clips:Dictionary={
@@ -1258,6 +1274,7 @@ func float_damage(pos:Vector3,amount:int)->void:
 
 func mob_head_height(species:String)->float:
 	match species:
+		"storm_warden":return 2.78
 		"ridge_harpy","crown_guardian","abyss_sentinel":return 2.85
 		"watch_sentinel","watch_wraith","tide_elemental","storm_tern","storm_golem":return 2.2
 	return 1.6
@@ -1518,6 +1535,8 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 	var model:Node3D
 	if r["asset"]=="watch_relief":
 		model=WatchStone.new(true)
+	elif r["asset"]=="vigil_lantern":
+		model=VigilLantern.new()
 	elif r["asset"]=="coral_lantern":
 		model=TideCoral.new("coral_lantern")
 	else:

@@ -287,6 +287,9 @@ func (s *Service) AwardKillLoot(token, id string, level int, species string, che
 		case "rock_crab", "tide_crab":
 			main = "rock_shell"
 			extra = "rust_stone"
+		case "storm_warden":
+			main = "storm_signature"
+			extra = "charged_quartz"
 		case "storm_golem", "abyss_sentinel":
 			main = "stone_core"
 			extra = "raw_quartz"
@@ -304,7 +307,7 @@ func (s *Service) AwardKillLoot(token, id string, level int, species string, che
 			result.Lost += n - got
 		}
 		n := 1
-		if rand.Float64() < .35 {
+		if species != "storm_warden" && rand.Float64() < .35 {
 			n++
 		}
 		add(main, n)

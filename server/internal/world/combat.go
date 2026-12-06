@@ -39,6 +39,7 @@ type Mob struct {
 	aggro                 bool
 	target                string
 	nextAttack, deadAt    time.Time
+	chargeUntil           time.Time
 }
 type CombatView struct {
 	Buffs       []auth.BuffView  `json:"buffs"`
@@ -137,6 +138,9 @@ func mobHP(s Spawn) int {
 	if s.Species == "ridge_cat" || s.Species == "tide_elemental" || s.Species == "abyss_hound" {
 		factor = .82
 	}
+	if s.Species == "storm_warden" {
+		factor = 1.62
+	}
 	if s.Species == "pig" || s.Species == "stone_cyclops" {
 		factor = 1.5
 	}
@@ -201,7 +205,7 @@ func (c *Combat) tick(ch auth.Character, pos Position) *encounter {
 }
 func hostile(species string) bool {
 	switch species {
-	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull", "ridge_harpy", "ridge_cat", "crown_guardian", "watch_sentinel", "watch_wraith", "tide_crab", "tide_elemental", "storm_tern", "storm_golem", "abyss_hound", "abyss_sentinel":
+	case "slime", "bee", "rust_raider", "cave_bat", "rock_crab", "stone_cyclops", "cliff_gull", "ridge_harpy", "ridge_cat", "crown_guardian", "watch_sentinel", "watch_wraith", "tide_crab", "tide_elemental", "storm_tern", "storm_golem", "abyss_hound", "abyss_sentinel", "storm_warden":
 		return true
 	}
 	return false
@@ -231,6 +235,8 @@ func (c *Combat) advance(now time.Time) {
 				m.returning = false
 				m.patrolling = false
 				m.nextPatrol = now.Add(2 * time.Second)
+				m.nextAttack = time.Time{}
+				m.chargeUntil = time.Time{}
 				m.Event++
 				m.Hit = 0
 			}
@@ -239,19 +245,24 @@ func (c *Combat) advance(now time.Time) {
 		homeRegion := c.movement.Region(m.homeX, m.homeZ)
 		valid := func(id string) bool {
 			q, ok := c.active[id]
-			return ok && c.players[id].hp > 0 && q.pos.Map == homeRegion && distance(m.homeX, m.homeZ, q.pos.X, q.pos.Z) <= 12
+			return ok && c.players[id].hp > 0 && q.pos.Map == homeRegion &&
+				(m.Species != "storm_warden" || q.pos.Boat == "" && q.pos.Instance == "") &&
+				distance(m.homeX, m.homeZ, q.pos.X, q.pos.Z) <= 12
 		}
 		if m.aggro && !valid(m.target) {
 			m.aggro = false
 			m.target = ""
 			m.returning = true
 			m.patrolling = false
+			m.chargeUntil = time.Time{}
 		}
 		if !m.aggro && !m.returning && (hostile(m.Species) || ((homeRegion == "prado" || homeRegion == "corredor") && m.Species == "pig")) {
 			best := 4.2
 			switch m.Species {
 			case "ridge_harpy", "storm_tern", "abyss_hound":
 				best = 6.0
+			case "storm_warden":
+				best = 6.8
 			case "tide_elemental":
 				best = 5.7
 			case "watch_wraith":
@@ -282,6 +293,10 @@ func (c *Combat) advance(now time.Time) {
 			d := distance(m.X, m.Z, pos.X, pos.Z)
 			m.returning = false
 			m.patrolling = false
+			if m.Species == "storm_warden" {
+				c.advanceStormWarden(m, pos, ids, now, dt)
+				continue
+			}
 			if d > .05 {
 				m.Heading = math.Atan2(pos.X-m.X, pos.Z-m.Z)
 			}
@@ -484,9 +499,11 @@ func (c *Combat) Attack(ch auth.Character, id, kind string, award func(int, stri
 		} else {
 			m.HP -= hit
 			m.aggro = true
-			m.target = ch.ID
+			if m.chargeUntil.IsZero() {
+				m.target = ch.ID
+				m.State = "hit"
+			}
 			m.returning = false
-			m.State = "hit"
 		}
 		m.Event++
 		m.Hit = hit

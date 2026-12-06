@@ -277,6 +277,10 @@ Zona PvP de níveis 49–50 ao norte do Jardim de Coral, com arcos de basalto, a
 
 Zona PvP de nível 50 a oeste das Falésias do Trovão, com uma caldeira vulcânica, obsidiana profunda e a Rota das Sondas. Aprovada em 05/12/2026. [Região e documentação](docs/p3/I08.md).
 
+### I09 — Ponta da Tempestade
+
+Zona PvP de nível 50 a oeste do Vale do Abismo, com o Farol Quebrado, o Regente da Tempestade e a missão A Última Lanterna. [Região e roteiro de validação](docs/p3/I09.md).
+
 ## P3.1 — Navegação costeira de Porto Junco
 
 Piloto validado e aprovado pelo usuário em 03/12/2026. [Embarque, condução, passageiros, carga e recuperação](docs/p3/P3.1.md).
