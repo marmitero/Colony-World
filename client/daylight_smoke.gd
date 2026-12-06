@@ -1,0 +1,82 @@
+extends SceneTree
+
+const World = preload("res://world/bravamar.gd")
+const Clock = preload("res://world/visual/daylight.gd")
+const Wind = preload("res://world/visual/outdoor_wind.gd")
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var clock := Clock.new()
+	var late := Clock.new()
+	clock.synchronize(1_781_222_400_000)
+	clock.advance(22.0)
+	late.synchronize(1_781_222_422_000)
+	late.synchronize(1_781_222_421_000)
+	clock.sample(clock.anchor)
+	late.sample(late.anchor)
+	var ok := clock.sun_direction.is_equal_approx(late.sun_direction)
+	var wind := Wind.new()
+	wind.update(0.0,clock.anchor)
+	var first_cloud := wind.cloud_shift
+	wind.update(0.0,late.anchor)
+	ok = ok and first_cloud.is_equal_approx(wind.cloud_shift)
+	var first_wind := wind.wind
+	wind.update(.10,late.anchor+.10)
+	var cloud_delta := wind.cloud_shift-first_cloud
+	cloud_delta = Vector2(wrapf(cloud_delta.x,-.5,.5),wrapf(cloud_delta.y,-.5,.5))
+	ok = ok and cloud_delta.dot(first_wind)>0.0
+	var world := World.new()
+	root.add_child(world)
+	world.set_process(false)
+	var hours := [6.18,12.0,17.77,21.1]
+	var daylight_values: Array[float] = []
+	var colors: Array[Color] = []
+	var args := OS.get_cmdline_user_args()
+	var capture := not args.is_empty() and DisplayServer.get_name()!="headless"
+	if capture and DirAccess.make_dir_recursive_absolute(args[0])!=OK:
+		quit(1)
+		return
+	world.update_visual_cells(Vector2(9,30),true)
+	world.shoreline.focus(Vector2(9,30))
+	for hour in hours:
+		world.day_cycle.anchor = hour*150.0
+		world.day_cycle.target = world.day_cycle.anchor
+		world.day_cycle.elapsed = Clock.LIGHT_INTERVAL
+		world.outdoor_wind.update(0.0,world.day_cycle.anchor)
+		world.update_daylight(1.0)
+		daylight_values.append(world.day_cycle.daylight)
+		colors.append(world.region_env.fog_light_color)
+		if capture:
+			world.camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+			world.camera.fov = 73
+			var eye := Vector3(9,3.8,34)
+			var direction:Vector3 = world.day_cycle.sun_direction
+			if hour>=21.0:direction=-direction
+			direction.y=clampf(direction.y,-.03,.44 if hour>=21.0 else .16)
+			world.camera.look_at_from_position(eye,eye+direction)
+			for frame in range(4):
+				world.coastal_reflection.update_reflection(world.camera,.08,true)
+				await process_frame
+				await RenderingServer.frame_post_draw
+			var path := String(args[0]).path_join("hora-%s.jpg"%hour)
+			ok = root.get_texture().get_image().save_jpg(path,.9)==OK and ok
+	ok = ok and daylight_values[0]>0.0 and daylight_values[0]<.8
+	ok = ok and daylight_values[1]>.99 and daylight_values[2]<.85 and daylight_values[3]<.01
+	ok = ok and colors[1].get_luminance()>colors[3].get_luminance()
+	ok = ok and world.region_sun.shadow_enabled
+	world.set_low_effects(true)
+	world.day_cycle.elapsed = Clock.LIGHT_INTERVAL
+	world.update_daylight(0.0)
+	ok = ok and not world.region_sun.shadow_enabled and world.region_sun.directional_shadow_max_distance<=35.0
+	world.show_instance("e04-smoke")
+	world.update_daylight(0.0)
+	ok = ok and not world.sky_dome.visible and world.region_sun.light_energy>.9
+	world.show_instance("")
+	world.update_daylight(0.0)
+	ok = ok and world.sky_dome.visible and world.region_sun.light_energy<.2
+	print("E04 luz: ",daylight_values)
+	if not ok:push_error("E04 clock, cycle, wind or lighting regression")
+	else:print("CW_DAYLIGHT_OK")
+	quit(0 if ok else 1)

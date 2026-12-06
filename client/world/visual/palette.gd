@@ -2,6 +2,7 @@ extends RefCounted
 
 const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
 const Ground=preload("res://world/visual/ground.gdshader")
+const DaylightSky=preload("res://world/visual/daylight_sky.gdshader")
 const DayPanorama=preload("res://world/visual/day_sky.png")
 const Water=preload("res://water.gdshader")
 const Leaves=preload("res://world/visual/leaves.gdshader")
@@ -30,12 +31,9 @@ func sky_dome()->MeshInstance3D:
 	sphere.height=1040
 	sphere.radial_segments=48
 	sphere.rings=24
-	var mat:=StandardMaterial3D.new()
-	mat.albedo_texture=DayPanorama
-	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode=BaseMaterial3D.CULL_FRONT
-	mat.depth_draw_mode=BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.disable_fog=true
+	var mat:=ShaderMaterial.new()
+	mat.shader=DaylightSky
+	mat.set_shader_parameter("cloud_panorama",DayPanorama)
 	var dome:=MeshInstance3D.new()
 	dome.name="CeuPanoramico"
 	dome.layers=CoastalReflection.EXCLUDED_LAYER

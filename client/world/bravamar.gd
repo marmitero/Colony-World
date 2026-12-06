@@ -24,6 +24,8 @@ var terrain:=OutdoorTerrain.new()
 var palette:=OutdoorPalette.new()
 const OutdoorWind=preload("res://world/visual/outdoor_wind.gd")
 var outdoor_wind:=OutdoorWind.new()
+const Daylight=preload("res://world/visual/daylight.gd")
+var day_cycle:=Daylight.new()
 var authored_surfaces:Array=[]
 var air_motes:CPUParticles3D
 
@@ -109,6 +111,8 @@ var sky_dome:MeshInstance3D
 var region_env:Environment
 var label_clock:=0.0
 var region_sun:DirectionalLight3D
+var region_light_tint:=Color("#ffe0b8")
+var region_ambient_tint:=Color("#e0e6df")
 const CELL_SIZE:=24.0
 const CELL_LOAD_RADIUS:=44.0
 const CELL_KEEP_RADIUS:=62.0
@@ -215,7 +219,7 @@ func _ready()->void:
 	region_env=env
 	env.background_mode=Environment.BG_COLOR
 	env.sky=palette.sky()
-	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
 	env.background_color=Color("#abc7c7")
 	env.fog_light_color=env.background_color
 	env.fog_mode=Environment.FOG_MODE_DEPTH
@@ -430,6 +434,8 @@ func _ready()->void:
 	coastal_reflection=CoastalReflection.new()
 	add_child(coastal_reflection)
 	coastal_reflection.setup(shoreline.material,shoreline.level,voyage["piers"])
+	day_cycle.synchronize(int(state.get("server_time_ms",0)))
+	update_daylight(0.0)
 	set_camera_mode(camera_mode)
 	target_ring=MeshInstance3D.new()
 	var ring_mesh:=TorusMesh.new()
@@ -942,7 +948,7 @@ func set_focus(pos:Vector3,size_:float)->void:
 	zoom=size_
 	update_camera()
 func update_outdoor_wind(delta:float)->void:
-	outdoor_wind.update(delta)
+	outdoor_wind.update(delta,day_cycle.anchor)
 	if outdoor_wind.sampling_time<OutdoorWind.SAMPLE_SECONDS:return
 	outdoor_wind.sampling_time=fmod(outdoor_wind.sampling_time,OutdoorWind.SAMPLE_SECONDS)
 	var previous:=outdoor_wind.last_positions
@@ -965,11 +971,29 @@ func update_outdoor_wind(delta:float)->void:
 			outdoor_wind.sample(id,at)
 	outdoor_wind.upload(palette.grass_material)
 
+func update_daylight(delta:float)->void:
+	var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#f4e2a4") if map_id=="prado" else Color("#ffd3a4")
+	var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4e5bf") if map_id=="prado" else Color("#e4cabb")
+	var cape:=map_id=="ponta_tempestade"
+	var ash_valley:=map_id=="vale_abismo"
+	if ash_valley:
+		light_target=Color("#e8be99")
+		ambient_target=Color("#bdb1bc")
+	elif cape:
+		light_target=Color("#e1d4bc")
+		ambient_target=Color("#9eaec6")
+	region_light_tint=region_light_tint.lerp(light_target,minf(1.0,delta*1.8))
+	region_ambient_tint=region_ambient_tint.lerp(ambient_target,minf(1.0,delta*1.8))
+	day_cycle.illuminate(region_sun,region_env,outdoor_wind.cloud_shift,region_light_tint,
+		region_ambient_tint,instance_id!="",low_effects)
+
 func _process(delta:float)->void:
 	if not is_instance_valid(camera):return
+	day_cycle.advance(delta)
+	update_outdoor_wind(delta)
+	update_daylight(delta)
 	coastal_reflection.update_reflection(camera,delta,instance_id=="" and not low_effects)
 	finish_cell_asset_requests()
-	update_outdoor_wind(delta)
 	if is_instance_valid(air_motes) and is_instance_valid(player):
 		air_motes.position=player.position+Vector3(0,1.0,0)
 		var breeze:=outdoor_wind.wind
@@ -997,18 +1021,7 @@ func _process(delta:float)->void:
 	var refresh_labels:=label_clock>=.20
 	if refresh_labels:label_clock=0.0
 	if is_instance_valid(player):
-		var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#f4e2a4") if map_id=="prado" else Color("#ffd3a4")
-		var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4e5bf") if map_id=="prado" else Color("#e4cabb")
-		var cape:=map_id=="ponta_tempestade"
 		var ash_valley:=map_id=="vale_abismo"
-		if ash_valley:
-			light_target=Color("#e8be99")
-			ambient_target=Color("#bdb1bc")
-		elif cape:
-			light_target=Color("#e1d4bc")
-			ambient_target=Color("#9eaec6")
-		region_sun.light_color=region_sun.light_color.lerp(light_target,minf(1,delta*1.8))
-		region_env.ambient_light_color=region_env.ambient_light_color.lerp(ambient_target,minf(1,delta*1.8))
 		var foggy:=map_id=="ancoradouro_nevoa"
 		region_env.fog_depth_begin=lerpf(region_env.fog_depth_begin,25.0 if foggy else 34.0 if ash_valley else 48.0,minf(1,delta*1.5))
 		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,86.0 if foggy else 94.0 if ash_valley else 105.0,minf(1,delta*1.5))
@@ -1437,6 +1450,7 @@ func show_instance(id:String)->void:
 		for peer in peer_nodes.values():peer.queue_free()
 		peer_nodes.clear()
 	instance_id=id
+	day_cycle.elapsed=Daylight.LIGHT_INTERVAL
 	region_env.fog_enabled=id==""
 	if is_instance_valid(sky_dome):sky_dome.visible=id==""
 	if id!="" and not is_instance_valid(residence_root):build_residence()

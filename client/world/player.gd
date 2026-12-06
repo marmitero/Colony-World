@@ -516,6 +516,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 		for m in data.get("combat",{}).get("mobs",[]):world.mob_events[m["id"]]=int(m.get("event",0))
 		resynchronized.emit(data)
 		action_feedback.emit("Conexão restabelecida.")
+	world.day_cycle.synchronize(int(data.get("server_time_ms",0)),Time.get_ticks_msec()-sent_at)
 	creative=data.get("creative",false)
 	world.careers=data.get("careers",world.careers)
 	world.craft_cd_ms=int(data.get("craft_cd_ms",0))

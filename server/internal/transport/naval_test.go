@@ -63,6 +63,9 @@ func TestNavalHTTPFullAndCompactState(t *testing.T) {
 	if json.Unmarshal(w.Body.Bytes(), &compact) != nil || compact.Boat != id || compact.Naval == nil || !compact.Naval.Boat.Moored {
 		t.Fatal(w.Body)
 	}
+	if full.ServerTimeMS <= 0 || compact.ServerTimeMS < full.ServerTimeMS {
+		t.Fatalf("invalid synchronized clock in full and compact views: %d, %d", full.ServerTimeMS, compact.ServerTimeMS)
+	}
 	call("POST", path, `{"op":"depart"}`, login.Token, 200)
 	call("POST", path, `{"op":"disembark"}`, login.Token, 409)
 	call("POST", "/v1/world/leave", "", login.Token, 204)

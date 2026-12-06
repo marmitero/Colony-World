@@ -73,8 +73,8 @@ func run()->void:
 	world.update_visual_cells(Vector2(-318,-25),true)
 	var water:MeshInstance3D=world.public_root.get_node("baixio_riacho")
 	ok=expect(water.mesh.surface_get_material(0) is ShaderMaterial and world.region_env.sky!=null,"sky and water materials missing") and ok
-	var sky_material:=world.sky_dome.material_override as StandardMaterial3D
-	ok=expect(world.sky_dome.visible and sky_material.albedo_texture!=null and sky_material.disable_fog,
+	var sky_material:=world.sky_dome.material_override as ShaderMaterial
+	ok=expect(world.sky_dome.visible and sky_material!=null and sky_material.get_shader_parameter("cloud_panorama")!=null,
 		"outdoors must have a textured sky outside the fog pass") and ok
 	for mode in [0,1,2]:
 		world.set_camera_mode(mode)
@@ -112,7 +112,8 @@ func run()->void:
 	world.update_outdoor_wind(1.20)
 	ok=expect(wind.footfalls.is_empty(),"grass must recover after the footfall expires") and ok
 	var initial_wind:Vector2=wind.wind
-	world.update_outdoor_wind(8.0)
+	world.day_cycle.advance(19.0)
+	world.update_outdoor_wind(19.0)
 	ok=expect(absf(wind.wind.angle()-initial_wind.angle())>.05 and absf(wind.wind.length()-initial_wind.length())>.04,
 		"wind must vary in both strength and direction") and ok
 	var pier:=world.public_root.get_node_or_null("MadeiramentoDoPorto") as MeshInstance3D

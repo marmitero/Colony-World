@@ -1,4 +1,6 @@
 shader_type spatial;
+
+#include "res://world/visual/daylight.gdshaderinc"
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 deep_color : source_color = vec4(.075,.22,.29,1.0);
@@ -181,8 +183,13 @@ void fragment() {
 	float reflected = 0.0;
 	if (reflect_sky) {
 		vec3 direction = normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normalize(mix(NORMAL,disturbed,reflect_scene ? 1.0 : .54))));
-		vec2 sky_uv = vec2(fract(atan(direction.x,direction.z)/TAU),acos(clamp(direction.y,0.0,1.0))/PI);
-		vec3 sky = texture(sky_panorama,sky_uv).rgb;
+		vec3 sky = atmospheric_color(direction) + .66*celestial_glow(direction);
+		vec3 cloud_sample = texture(sky_panorama,cloud_coordinates(direction)).rgb;
+		float cloud = smoothstep(.02,.28,cloud_sample.r-cloud_sample.b*.78)
+			* smoothstep(.018,.26,direction.y);
+		vec3 cloud_color = mix(vec3(.10,.145,.235),vec3(.91,.92,.88),sky_daylight);
+		cloud_color = mix(cloud_color,vec3(.97,.60,.49),sky_twilight*.66);
+		sky = mix(sky,cloud_color,cloud*.74);
 		reflection = sky*mix(vec3(.72,.87,.94),vec3(.61,.77,.91),float(marine));
 		reflected = (marine ? .16 : .10)+fresnel*(marine ? .64 : .43);
 		if (reflect_scene) {
