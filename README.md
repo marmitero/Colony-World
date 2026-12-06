@@ -275,7 +275,7 @@ Zona PvP de níveis 49–50 ao norte do Jardim de Coral, com arcos de basalto, a
 
 ### I08 — Vale do Abismo
 
-Zona PvP de nível 50 a oeste das Falésias do Trovão, com uma caldeira vulcânica, obsidiana profunda e a Rota das Sondas. [Região e roteiro de validação](docs/p3/I08.md).
+Zona PvP de nível 50 a oeste das Falésias do Trovão, com uma caldeira vulcânica, obsidiana profunda e a Rota das Sondas. Aprovada em 05/12/2026. [Região e documentação](docs/p3/I08.md).
 
 ## P3.1 — Navegação costeira de Porto Junco
 
