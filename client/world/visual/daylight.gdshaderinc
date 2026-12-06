@@ -49,3 +49,9 @@ vec3 celestial_reflection(vec3 direction) {
 vec2 cloud_coordinates(vec3 direction) {
 	return direction.xz / max(.21, direction.y+.23)*.14 - sky_cloud_shift + vec2(.44,.23);
 }
+
+vec3 moonlit_albedo(vec3 pigment) {
+	float luma = dot(pigment,vec3(.2126,.7152,.0722));
+	vec3 muted = mix(pigment,vec3(luma)*vec3(.90,.97,1.09),.27);
+	return mix(muted,pigment,sky_daylight);
+}

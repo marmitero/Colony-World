@@ -19,6 +19,14 @@ func run() -> void:
 	clock.sample(clock.anchor)
 	late.sample(late.anchor)
 	var ok := clock.sun_direction.is_equal_approx(late.sun_direction)
+	for i in range(3):
+		var compass_angle:=deg_to_rad(float(Wind.AUTOMATIC_BEARINGS[i]))
+		var expected:=Vector2(sin(compass_angle),-cos(compass_angle))*1.3
+		var start:=i*Wind.SEGMENT_SECONDS
+		ok = ok and Wind.automatic_wind(start+30.0).is_equal_approx(expected)
+		ok = ok and is_equal_approx(Wind.automatic_wind(start+98.0).length(),1.3)
+		ok = ok and Wind.automatic_wind(start+74.999).distance_to(Wind.automatic_wind(start+75.001))<.001
+	ok = ok and Wind.automatic_wind(359.999).distance_to(Wind.automatic_wind(360.001))<.001
 	var wind := Wind.new()
 	wind.update(0.0,clock.anchor)
 	var first_cloud := wind.cloud_shift
@@ -128,13 +136,22 @@ func run() -> void:
 		world.day_cycle.anchor = 21.1*150.0
 		world.day_cycle.elapsed = Clock.LIGHT_INTERVAL
 		world.update_daylight(0.0)
+		var forest:=Vector2(-51.5,-7)
+		world.update_visual_cells(forest,true)
+		world.shoreline.focus(forest)
+		var forest_eye:=Vector3(forest.x,world.ground_at(forest)+1.65,forest.y)
+		world.camera.look_at_from_position(forest_eye,forest_eye+Vector3(1,.23,-.10))
+		await process_frame
+		await RenderingServer.frame_post_draw
+		path = String(args[0]).path_join("bosque-noturno.jpg")
+		ok = root.get_texture().get_image().save_jpg(path,.9)==OK and ok
 	ok = ok and not world.region_sun.shadow_enabled and world.region_sun.directional_shadow_max_distance<=35.0
 	world.show_instance("e04-smoke")
 	world.update_daylight(0.0)
 	ok = ok and not world.sky_dome.visible and world.region_sun.light_energy>.9
 	world.show_instance("")
 	world.update_daylight(0.0)
-	ok = ok and world.sky_dome.visible and world.region_sun.light_energy<.2
+	ok = ok and world.sky_dome.visible and world.region_sun.light_energy<.3
 	print("E04 luz: ",daylight_values)
 	if not ok:push_error("E04 clock, cycle, wind or lighting regression")
 	else:print("CW_DAYLIGHT_OK")

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
 #include "res://world/visual/wind.gdshaderinc"
+#include "res://world/visual/daylight.gdshaderinc"
 
 uniform sampler2D leaf_texture : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 leaf_color : source_color = vec4(1.0);
@@ -17,7 +18,7 @@ void vertex() {
 
 void fragment() {
 	vec4 leaf = texture(leaf_texture,UV) * leaf_color;
-	ALBEDO = leaf.rgb * vec3(1.07,1.0,.82);
+	ALBEDO = moonlit_albedo(leaf.rgb * vec3(1.07,1.0,.82));
 	ALPHA = leaf.a;
 	ALPHA_SCISSOR_THRESHOLD = .22;
 	ROUGHNESS = .91;

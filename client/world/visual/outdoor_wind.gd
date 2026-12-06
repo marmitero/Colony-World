@@ -4,30 +4,53 @@ extends RefCounted
 const MAX_FOOTFALLS := 8
 const RECOVERY_SECONDS := 1.15
 const SAMPLE_SECONDS := .13
+const AUTO_STRENGTH := 1.30
+const AUTOMATIC_BEARINGS := [64.0, 148.0, 244.0, 424.0]
+const SEGMENT_SECONDS := 120
+const DWELL_SECONDS := 75
+const WIND_PERIOD := SEGMENT_SECONDS*3
+const CLOUD_RATE := .0035
 
 var time := 0.0
 var sampling_time := 0.0
-var wind := Vector2(.6,.35)
+var wind := automatic_wind(0.0)
 var cloud_shift := Vector2.ZERO
 var manual := false
 var manual_wind := Vector2.ZERO
 var cloud_bias := Vector2.ZERO
-const CLOUD_RATE := .0035
+var cloud_travel := PackedVector2Array()
 var footfalls := PackedVector4Array()
 var last_positions: Dictionary = {}
+
+func _init() -> void:
+	# Integrate the periodic wind once. Clients joining later get the same cloud phase.
+	cloud_travel.resize(WIND_PERIOD+1)
+	var previous:=automatic_wind(0.0)
+	for i in range(1,WIND_PERIOD+1):
+		var next:=automatic_wind(i)
+		cloud_travel[i]=cloud_travel[i-1]+(previous+next)*.5*CLOUD_RATE
+		previous=next
+
+static func automatic_wind(weather:float)->Vector2:
+	var phase:=fposmod(weather,WIND_PERIOD)
+	var segment:=floori(phase/SEGMENT_SECONDS)
+	var fraction:=smoothstep(DWELL_SECONDS,SEGMENT_SECONDS,fposmod(phase,SEGMENT_SECONDS))
+	var angle:=deg_to_rad(lerpf(AUTOMATIC_BEARINGS[segment],AUTOMATIC_BEARINGS[segment+1],fraction))
+	return Vector2(sin(angle),-cos(angle))*AUTO_STRENGTH
+
+func automatic_cloud(weather:float)->Vector2:
+	var phase:=fposmod(weather,WIND_PERIOD)
+	var i:=floori(phase)
+	var active:=cloud_travel[i].lerp(cloud_travel[i+1],phase-i)
+	var cycles:=floorf(weather/WIND_PERIOD)
+	var total:=cloud_travel[WIND_PERIOD]
+	return wrap_cloud(active+Vector2(fposmod(float(total.x)*cycles,1.0),fposmod(float(total.y)*cycles,1.0)))
 
 func update(delta: float, weather_seconds: float = -1.0, visual_rate:float=1.0) -> void:
 	time += delta
 	var weather := time if weather_seconds<0.0 else weather_seconds
-	var kx := TAU*29.0/3600.0
-	var kz := TAU*19.0/3600.0
-	var ax := fposmod(weather,3600.0)*kx
-	var az := fposmod(weather,3600.0)*kz
-	wind = Vector2(.34+.49*cos(ax),.18+.47*sin(az))
-	# Analytic integral of both components. The texture repeats at the wrap.
-	var natural_cloud := Vector2(
-		fposmod((.34*weather+.49/kx*sin(ax))*CLOUD_RATE,1.0),
-		fposmod((.18*weather-.47/kz*cos(az))*CLOUD_RATE,1.0))
+	wind=automatic_wind(weather)
+	var natural_cloud:=automatic_cloud(weather)
 	if manual:
 		wind=manual_wind
 		cloud_shift=wrap_cloud(cloud_shift+wind*delta*visual_rate*CLOUD_RATE)

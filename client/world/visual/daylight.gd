@@ -27,7 +27,7 @@ func advance(delta:float)->void:
 	anchor+=delta
 	target+=delta
 	anchor=move_toward(anchor,target,delta*.30)
-	preview_offset=fposmod(preview_offset+delta*(preview_rate-1.0),CYCLE_SECONDS)
+	preview_offset+=delta*(preview_rate-1.0)
 	elapsed+=delta
 
 func visual_time()->float:
@@ -63,13 +63,17 @@ func illuminate(sun:DirectionalLight3D,env:Environment,cloud_shift:Vector2,light
 	# Limit grazing shadows near the horizon while the visible disk keeps its true orbit.
 	facing.y=maxf(.16,facing.y)
 	sun.look_at_from_position(Vector3.ZERO,-facing,Vector3.UP)
-	sun.light_color=Color("#9cbdfb").lerp(light_tint,day).lerp(Color("#ffab68"),warm*.73)
+	sun.light_color=Color("#c0d6ff").lerp(light_tint,day).lerp(Color("#ffab68"),warm*.73)
 	var solar:=smoothstep(-.015,.38,axis.y)
 	var lunar:=smoothstep(.03,.35,-axis.y)
-	sun.light_energy=.15*lunar+.98*solar
+	sun.light_energy=.28*lunar+.98*solar
 	sun.shadow_enabled=indoors or axis.y>.07 or (not reduced and axis.y<-.23)
 	sun.shadow_opacity=lerpf(.34,.9,smoothstep(.10,.47,absf(axis.y)))*(1.0 if axis.y>0 else .56)
-	env.ambient_light_color=Color("#93a8dd").lerp(ambient_tint,day).lerp(Color("#e1a690"),warm*.30)
-	env.ambient_light_energy=lerpf(.39,.70,day)
-	env.background_color=Color("#26374d").lerp(Color("#abc7c7"),day).lerp(Color("#c28e79"),warm*.58)
+	env.ambient_light_color=Color("#b3c2de").lerp(ambient_tint,day).lerp(Color("#e1a690"),warm*.30)
+	env.ambient_light_energy=lerpf(.50,.70,day)
+	env.background_color=Color("#202b43").lerp(Color("#abc7c7"),day).lerp(Color("#c28e79"),warm*.58)
 	env.fog_light_color=env.background_color
+	env.adjustment_enabled=not indoors
+	env.adjustment_brightness=lerpf(1.075,1.0,day)
+	env.adjustment_contrast=lerpf(1.045,1.0,day)
+	env.adjustment_saturation=lerpf(.84,1.0,day)

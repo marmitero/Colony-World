@@ -59,6 +59,6 @@ void fragment() {
 		vec3 ray = normalize(sight);
 		EMISSION = (atmospheric_color(ray)+celestial_glow(ray))*haze;
 	}
-	ALBEDO = base*(1.0-haze);
+	ALBEDO = moonlit_albedo(base)*(1.0-haze);
 	ROUGHNESS = .96;
 }

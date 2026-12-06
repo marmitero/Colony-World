@@ -111,11 +111,7 @@ func run()->void:
 		"walking east must leave a directional footfall") and ok
 	world.update_outdoor_wind(1.20)
 	ok=expect(wind.footfalls.is_empty(),"grass must recover after the footfall expires") and ok
-	var initial_wind:Vector2=wind.wind
-	world.day_cycle.advance(19.0)
-	world.update_outdoor_wind(19.0)
-	ok=expect(absf(wind.wind.angle()-initial_wind.angle())>.05 and absf(wind.wind.length()-initial_wind.length())>.04,
-		"wind must vary in both strength and direction") and ok
+	ok=expect(is_equal_approx(wind.wind.length(),1.30),"automatic wind must have strength 130%") and ok
 	var pier:=world.public_root.get_node_or_null("MadeiramentoDoPorto") as MeshInstance3D
 	ok=expect(pier!=null and pier.mesh.get_aabb().position.y<world.shoreline.level
 		and world.ground_at(Vector2(7,32))>=.13,"the pier needs submerged supports and a walkable deck") and ok

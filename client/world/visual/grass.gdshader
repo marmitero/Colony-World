@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled;
 
 #include "res://world/visual/wind.gdshaderinc"
+#include "res://world/visual/daylight.gdshaderinc"
 
 uniform float wind_strength = 1.0;
 uniform vec4 footfalls[8];
@@ -29,7 +30,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb * mix(vec3(.48,.59,.41),vec3(1.18,1.13,.85),tip);
+	ALBEDO = moonlit_albedo(COLOR.rgb * mix(vec3(.54,.62,.46),vec3(1.15,1.11,.90),tip));
 	ROUGHNESS = .96;
 	BACKLIGHT = COLOR.rgb * .16;
 }
