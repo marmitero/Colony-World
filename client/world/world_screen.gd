@@ -1,5 +1,7 @@
 extends Control
 const PROVISION_ITEMS=["fish_broth","wheat_stew","pumpkin_stew","herbal_tea","honey_tonic","travel_bread","honey_infusion"]
+const WeatherTools=preload("res://ui/weather_tools.gd")
+var weather_tools:PanelContainer
 const ContractsPanel=preload("res://ui/contracts_panel.gd")
 var contracts_panel:PanelContainer
 const GameFonts=preload("res://ui/game_fonts.gd")
@@ -686,6 +688,11 @@ func choose_map_destination(point:Vector2)->void:
 	village.player.walk_to(point)
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(weather_tools) and weather_tools.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+			close_weather_tools()
+			get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(naval_panel) and naval_panel.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_H,KEY_ESCAPE]:
 			close_naval()
@@ -2184,6 +2191,22 @@ func build_command_ui(style:StyleBoxFlat)->void:
 	box.add_child(command_input)
 	command_input.text_submitted.connect(submit_command)
 	command_panel.hide()
+	if OS.get_environment("CW_E04_TOOLS")=="1":
+		command_input.placeholder_text="/tools · /residence · /creative · /barco"
+		weather_tools=WeatherTools.new()
+		add_child(weather_tools)
+		weather_tools.setup(village.day_cycle,village.outdoor_wind,RPGUI.panel(style))
+		weather_tools.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+		weather_tools.offset_right=-18
+		weather_tools.offset_left=-350
+		weather_tools.offset_top=-135
+		weather_tools.grow_vertical=Control.GROW_DIRECTION_END
+		weather_tools.close_requested.connect(close_weather_tools)
+
+func close_weather_tools()->void:
+	weather_tools.hide()
+	village.dialog_open=false
+	village.player.interaction_locked=false
 
 func open_command(with_slash:bool=false)->void:
 	if not village.player.online or village.player.dead:return
@@ -2206,6 +2229,14 @@ func close_command()->void:
 func submit_command(value:String)->void:
 	close_command()
 	match value.strip_edges().to_lower():
+		"/tools":
+			if not is_instance_valid(weather_tools):
+				notify_hud("Ferramentas disponíveis na prévia local da E04.")
+				return
+			village.dialog_open=true
+			village.player.interaction_locked=true
+			weather_tools.refresh_status()
+			weather_tools.show()
 		"/residence":
 			village.player.action("/v1/world/dev/residence",{})
 		"/creative":

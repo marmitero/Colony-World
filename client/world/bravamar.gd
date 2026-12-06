@@ -948,7 +948,7 @@ func set_focus(pos:Vector3,size_:float)->void:
 	zoom=size_
 	update_camera()
 func update_outdoor_wind(delta:float)->void:
-	outdoor_wind.update(delta,day_cycle.anchor)
+	outdoor_wind.update(delta,day_cycle.visual_time(),day_cycle.preview_rate)
 	if outdoor_wind.sampling_time<OutdoorWind.SAMPLE_SECONDS:return
 	outdoor_wind.sampling_time=fmod(outdoor_wind.sampling_time,OutdoorWind.SAMPLE_SECONDS)
 	var previous:=outdoor_wind.last_positions

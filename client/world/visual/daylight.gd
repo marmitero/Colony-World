@@ -8,7 +8,8 @@ var last_server_ms := 0
 var anchor := 1800.0
 var target := 1800.0
 var elapsed := LIGHT_INTERVAL
-var weather_seconds := 1800.0
+var preview_rate := 1.0
+var preview_offset := 0.0
 var sun_direction := Vector3.UP
 var daylight := 1.0
 var twilight := 0.0
@@ -26,10 +27,18 @@ func advance(delta:float)->void:
 	anchor+=delta
 	target+=delta
 	anchor=move_toward(anchor,target,delta*.30)
+	preview_offset=fposmod(preview_offset+delta*(preview_rate-1.0),CYCLE_SECONDS)
 	elapsed+=delta
 
+func visual_time()->float:
+	return anchor+preview_offset
+
+func reset_preview()->void:
+	preview_rate=1.0
+	preview_offset=0.0
+	elapsed=LIGHT_INTERVAL
+
 func sample(seconds:float)->void:
-	weather_seconds=seconds
 	var angle:=TAU*(fposmod(seconds,CYCLE_SECONDS)/CYCLE_SECONDS-.25)
 	var elevation:=sin(angle)*.91
 	var axis:=Vector3(.91,0,-.41).normalized()
@@ -42,7 +51,7 @@ func illuminate(sun:DirectionalLight3D,env:Environment,cloud_shift:Vector2,light
 		ambient_tint:Color,indoors:bool,reduced:bool)->void:
 	if elapsed<LIGHT_INTERVAL:return
 	elapsed=fmod(elapsed,LIGHT_INTERVAL)
-	sample(anchor)
+	sample(visual_time())
 	RenderingServer.global_shader_parameter_set("sky_sun_direction",sun_direction)
 	RenderingServer.global_shader_parameter_set("sky_daylight",daylight)
 	RenderingServer.global_shader_parameter_set("sky_twilight",twilight)

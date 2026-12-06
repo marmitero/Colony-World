@@ -2,6 +2,8 @@ extends SceneTree
 
 const World = preload("res://world/bravamar.gd")
 const Clock = preload("res://world/visual/daylight.gd")
+const WeatherTools = preload("res://ui/weather_tools.gd")
+const RPGUI = preload("res://ui/rpg_ui.gd")
 const Wind = preload("res://world/visual/outdoor_wind.gd")
 
 func _initialize() -> void:
@@ -27,6 +29,25 @@ func run() -> void:
 	var cloud_delta := wind.cloud_shift-first_cloud
 	cloud_delta = Vector2(wrapf(cloud_delta.x,-.5,.5),wrapf(cloud_delta.y,-.5,.5))
 	ok = ok and cloud_delta.dot(first_wind)>0.0
+	var panel := WeatherTools.new()
+	root.add_child(panel)
+	panel.setup(clock,wind,RPGUI.panel(StyleBoxFlat.new()))
+	panel.rate.value=30
+	var now:=clock.visual_time()
+	var server_now:=clock.anchor
+	clock.advance(2.0)
+	ok = ok and is_equal_approx(clock.visual_time()-now,60.0)
+	ok = ok and is_equal_approx(clock.anchor-server_now,2.0)
+	panel.automatic.button_pressed=false
+	panel.force.value=150
+	panel.bearing.value=0
+	var old_cloud:=wind.cloud_shift
+	wind.update(.1,clock.visual_time(),clock.preview_rate)
+	ok = ok and wind.wind.is_equal_approx(Vector2(0,-1.5))
+	ok = ok and wrapf(wind.cloud_shift.y-old_cloud.y,-.5,.5)<0.0
+	panel.restore()
+	ok = ok and clock.preview_rate==1 and clock.preview_offset==0 and not wind.manual
+	panel.queue_free()
 	var world := World.new()
 	root.add_child(world)
 	world.set_process(false)
@@ -91,6 +112,19 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		var path := String(args[0]).path_join("mar-aberto-leve.jpg")
 		ok = root.get_texture().get_image().save_jpg(path,.9)==OK and ok
+		var tools_panel:=WeatherTools.new()
+		root.add_child(tools_panel)
+		tools_panel.setup(world.day_cycle,world.outdoor_wind,RPGUI.panel(StyleBoxFlat.new()))
+		tools_panel.position=Vector2(24,62)
+		tools_panel.show()
+		tools_panel.rate.value=30
+		tools_panel.refresh_status()
+		await process_frame
+		await RenderingServer.frame_post_draw
+		path = String(args[0]).path_join("ferramentas-e04.jpg")
+		ok = root.get_texture().get_image().save_jpg(path,.9)==OK and ok
+		tools_panel.restore()
+		tools_panel.queue_free()
 		world.day_cycle.anchor = 21.1*150.0
 		world.day_cycle.elapsed = Clock.LIGHT_INTERVAL
 		world.update_daylight(0.0)

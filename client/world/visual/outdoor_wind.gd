@@ -9,10 +9,14 @@ var time := 0.0
 var sampling_time := 0.0
 var wind := Vector2(.6,.35)
 var cloud_shift := Vector2.ZERO
+var manual := false
+var manual_wind := Vector2.ZERO
+var cloud_bias := Vector2.ZERO
+const CLOUD_RATE := .0035
 var footfalls := PackedVector4Array()
 var last_positions: Dictionary = {}
 
-func update(delta: float, weather_seconds: float = -1.0) -> void:
+func update(delta: float, weather_seconds: float = -1.0, visual_rate:float=1.0) -> void:
 	time += delta
 	var weather := time if weather_seconds<0.0 else weather_seconds
 	var kx := TAU*29.0/3600.0
@@ -21,12 +25,24 @@ func update(delta: float, weather_seconds: float = -1.0) -> void:
 	var az := fposmod(weather,3600.0)*kz
 	wind = Vector2(.34+.49*cos(ax),.18+.47*sin(az))
 	# Analytic integral of both components. The texture repeats at the wrap.
-	const CLOUD_RATE := .0035
-	cloud_shift = Vector2(
+	var natural_cloud := Vector2(
 		fposmod((.34*weather+.49/kx*sin(ax))*CLOUD_RATE,1.0),
 		fposmod((.18*weather-.47/kz*cos(az))*CLOUD_RATE,1.0))
+	if manual:
+		wind=manual_wind
+		cloud_shift=wrap_cloud(cloud_shift+wind*delta*visual_rate*CLOUD_RATE)
+		cloud_bias=wrap_cloud(cloud_shift-natural_cloud)
+	else:
+		cloud_shift=wrap_cloud(natural_cloud+cloud_bias)
 	RenderingServer.global_shader_parameter_set("outdoor_wind",wind)
 	sampling_time += delta
+
+func wrap_cloud(point:Vector2)->Vector2:
+	return Vector2(fposmod(point.x,1.0),fposmod(point.y,1.0))
+
+func set_compass_wind(strength:float,bearing:float)->void:
+	var angle:=deg_to_rad(bearing)
+	manual_wind=Vector2(sin(angle),-cos(angle))*strength
 
 func sample(id: String, point: Vector2) -> void:
 	var previous: Vector2 = last_positions.get(id,point)
