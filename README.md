@@ -279,7 +279,7 @@ Zona PvP de nível 50 a oeste das Falésias do Trovão, com uma caldeira vulcân
 
 ### I09 — Ponta da Tempestade
 
-Zona PvP de nível 50 a oeste do Vale do Abismo, com o Farol Quebrado, o Regente da Tempestade e a missão A Última Lanterna. [Região e roteiro de validação](docs/p3/I09.md).
+Zona PvP de nível 50 a oeste do Vale do Abismo, com o Farol Quebrado, o Regente da Tempestade e a missão A Última Lanterna. Aprovada em 06/12/2026 e publicada na main. [Região e documentação](docs/p3/I09.md).
 
 ## P3.1 — Navegação costeira de Porto Junco
 

@@ -56,7 +56,7 @@ A numeração após P1 é proposta de sequência geográfica. Antes de aprovar P
 | **[I06 · Jardim de Coral](p3/I06.md)** | Aprovada e publicada em 05/12/2026. Terraços de maré, canal navegável, coleta de coral fossilizado e missão da naturalista. |
 | **[I07 · Falésias do Trovão](p3/I07.md)** | Aprovada e publicada em 05/12/2026. Prateleiras rochosas, arcos atravessáveis, aves, golems e lapidação de quartzo carregado. |
 | **[I08 · Vale do Abismo](p3/I08.md)** | Aprovada em 05/12/2026 e publicada na main. Descida à caldeira, rotas laterais, obsidiana profunda e Rota das Sondas. |
-| **[I09 · Ponta da Tempestade](p3/I09.md)** | Implementada para validação. Farol Quebrado, elite com descarga evitável e encerramento da cadeia insular. |
+| **[I09 · Ponta da Tempestade](p3/I09.md)** | Aprovada em 06/12/2026 e publicada na main. Farol Quebrado, elite com descarga evitável e encerramento da cadeia insular. |
 | **[Otimização após a P3](ROADMAP_OTIMIZACAO.md)** | Após o polimento e a expansão naval, medir o mundo completo e aplicar as melhorias priorizadas por dados. |
 
 ## Decisões a confirmar
