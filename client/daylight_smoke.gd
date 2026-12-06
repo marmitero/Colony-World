@@ -69,6 +69,24 @@ func run() -> void:
 	world.set_low_effects(true)
 	world.day_cycle.elapsed = Clock.LIGHT_INTERVAL
 	world.update_daylight(0.0)
+	if capture:
+		world.day_cycle.anchor = 17.77*150.0
+		world.day_cycle.elapsed = Clock.LIGHT_INTERVAL
+		world.outdoor_wind.update(0.0,world.day_cycle.anchor)
+		world.update_daylight(0.0)
+		var offshore := Vector2(300,400)
+		world.shoreline.focus(offshore)
+		var eye := Vector3(offshore.x,2.5,offshore.y)
+		var direction := world.day_cycle.sun_direction
+		world.camera.look_at_from_position(eye,eye+direction)
+		world.coastal_reflection.update_reflection(world.camera,.08,false)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var path := String(args[0]).path_join("mar-aberto-leve.jpg")
+		ok = root.get_texture().get_image().save_jpg(path,.9)==OK and ok
+		world.day_cycle.anchor = 21.1*150.0
+		world.day_cycle.elapsed = Clock.LIGHT_INTERVAL
+		world.update_daylight(0.0)
 	ok = ok and not world.region_sun.shadow_enabled and world.region_sun.directional_shadow_max_distance<=35.0
 	world.show_instance("e04-smoke")
 	world.update_daylight(0.0)

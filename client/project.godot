@@ -34,3 +34,8 @@ sky_cloud_shift={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+
+terrain_air_range={
+"type": "vec2",
+"value": Vector2(48, 105)
+}

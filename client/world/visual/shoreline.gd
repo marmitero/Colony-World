@@ -5,6 +5,7 @@ const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
 const DayPanorama=preload("res://world/visual/day_sky.png")
 const DistanceField=preload("res://world/shore_distance.png")
 const Water=preload("res://water.gdshader")
+const Ocean=preload("res://world/visual/ocean.gdshader")
 const OCEAN_COLOR:=Color("#163753")
 const OCEAN_LIGHT:=Color("#448b93")
 
@@ -33,7 +34,7 @@ func bind_coast(shader:ShaderMaterial)->void:
 	shader.set_shader_parameter("coast_distance",DistanceField)
 	shader.set_shader_parameter("distance_scale",float(data["distance"]))
 	shader.set_shader_parameter("use_coast",true)
-	if shader.shader==Water:shader.set_shader_parameter("sea_level",level)
+	if shader.shader in [Water,Ocean]:shader.set_shader_parameter("sea_level",level)
 
 func attach(parent:Node3D,low:bool)->void:
 	var plane:=PlaneMesh.new()
@@ -41,7 +42,7 @@ func attach(parent:Node3D,low:bool)->void:
 	plane.subdivide_width=63
 	plane.subdivide_depth=63
 	material=ShaderMaterial.new()
-	material.shader=Water
+	material.shader=Ocean
 	material.set_shader_parameter("reflect_sky",true)
 	material.set_shader_parameter("sky_panorama",DayPanorama)
 	bind_coast(material)

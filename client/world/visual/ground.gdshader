@@ -1,9 +1,11 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_disabled;
+render_mode cull_disabled, diffuse_burley, specular_disabled, fog_disabled;
 
 uniform bool detail = true;
 uniform float soil : hint_range(0.0, 1.0) = 0.25;
 #include "res://world/visual/coast_distance.gdshaderinc"
+#include "res://world/visual/daylight.gdshaderinc"
+global uniform vec2 terrain_air_range;
 varying vec3 world_position;
 
 float hash(vec2 p) {
@@ -51,6 +53,12 @@ void fragment() {
 		float grain = patches(point * 16.0) * .58 + patches(point * 4.2) * .42;
 		base *= mix(1.0, .84 + grain * .31, close_fade);
 	}
-	ALBEDO = base;
+	vec3 sight = world_position-CAMERA_POSITION_WORLD;
+	float haze = smoothstep(terrain_air_range.x,terrain_air_range.y,length(sight));
+	if (haze>0.0) {
+		vec3 ray = normalize(sight);
+		EMISSION = (atmospheric_color(ray)+celestial_glow(ray))*haze;
+	}
+	ALBEDO = base*(1.0-haze);
 	ROUGHNESS = .96;
 }

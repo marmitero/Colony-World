@@ -1025,6 +1025,8 @@ func _process(delta:float)->void:
 		var foggy:=map_id=="ancoradouro_nevoa"
 		region_env.fog_depth_begin=lerpf(region_env.fog_depth_begin,25.0 if foggy else 34.0 if ash_valley else 48.0,minf(1,delta*1.5))
 		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,86.0 if foggy else 94.0 if ash_valley else 105.0,minf(1,delta*1.5))
+		RenderingServer.global_shader_parameter_set("terrain_air_range",
+			Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
 		if refresh_labels:
 			for marker in markers:
 				marker.visible=labels_enabled and marker.position.distance_to(player.position)<34
@@ -1452,6 +1454,7 @@ func show_instance(id:String)->void:
 	instance_id=id
 	day_cycle.elapsed=Daylight.LIGHT_INTERVAL
 	region_env.fog_enabled=id==""
+	RenderingServer.global_shader_parameter_set("terrain_air_range",Vector2(48,105))
 	if is_instance_valid(sky_dome):sky_dome.visible=id==""
 	if id!="" and not is_instance_valid(residence_root):build_residence()
 	if is_instance_valid(public_root):
