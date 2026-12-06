@@ -7,6 +7,8 @@ import (
 
 const stormPulseRadius = 3.6
 const stormChargeDuration = 1300 * time.Millisecond
+const stormRecovery = 700 * time.Millisecond
+const stormCooldown = 2400 * time.Millisecond
 
 func (c *Combat) advanceStormWarden(m *Mob, target Position, ids []string, now time.Time, dt float64) {
 	if !m.chargeUntil.IsZero() {
@@ -15,7 +17,7 @@ func (c *Combat) advanceStormWarden(m *Mob, target Position, ids []string, now t
 			return
 		}
 		m.chargeUntil = time.Time{}
-		m.nextAttack = now.Add(2400 * time.Millisecond)
+		m.nextAttack = now.Add(stormCooldown)
 		m.State = "attack"
 		m.Event++
 		m.Hit = 0
@@ -40,6 +42,10 @@ func (c *Combat) advanceStormWarden(m *Mob, target Position, ids []string, now t
 		return
 	}
 
+	if m.State == "attack" && now.Before(m.nextAttack.Add(stormRecovery-stormCooldown)) {
+		return
+	}
+
 	d := distance(m.X, m.Z, target.X, target.Z)
 	if d > .05 {
 		m.Heading = math.Atan2(target.X-m.X, target.Z-m.Z)
@@ -52,7 +58,7 @@ func (c *Combat) advanceStormWarden(m *Mob, target Position, ids []string, now t
 	if !now.Before(m.nextAttack) {
 		m.State = "charge"
 		m.chargeUntil = now.Add(stormChargeDuration)
-	} else if now.Add(1700 * time.Millisecond).After(m.nextAttack) {
+	} else {
 		m.State = "idle"
 	}
 }

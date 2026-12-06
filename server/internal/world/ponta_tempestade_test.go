@@ -88,7 +88,11 @@ func TestStormWardenTelegraphAndPulse(t *testing.T) {
 		t.Fatal("pulse should hit each player who stayed in the circle and spare who dodged")
 	}
 	now = now.Add(200 * time.Millisecond)
+	cs.touch(staying, Position{X: 2009.8, Z: -987.2, Map: "ponta_tempestade"}, true, true)
 	cs.advance(now)
+	if warden.State != "attack" {
+		t.Fatal("pulse animation must survive the target retreating")
+	}
 	if cs.players[staying.ID].hurtEvent != 1 {
 		t.Fatal("pulse hit twice")
 	}
