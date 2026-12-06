@@ -23,7 +23,7 @@ float sun_radius() {
 const float MOON_RADIUS = .119;
 
 vec3 sun_halo_color() {
-	return mix(vec3(1.0,.91,.73),vec3(1.0,.52,.23),sky_twilight);
+	return mix(vec3(1.0,.91,.73),vec3(1.0,.62,.34),sky_twilight);
 }
 
 vec3 celestial_glow(vec3 direction) {

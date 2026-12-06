@@ -29,6 +29,15 @@ float disk_coverage(float r) {
 	return 1.0-smoothstep(1.0-edge,1.0+edge,r);
 }
 
+float solar_veil(vec3 direction) {
+	vec2 drift = cloud_coordinates(direction);
+	// Thin horizontal strands use world-space cloud drift, independent of the solar disk.
+	vec2 strands = drift*vec2(19.0,63.0);
+	float wisps = .68*sky_noise(strands)+.32*sky_noise(strands*2.1+vec2(11.0,3.0));
+	float low_sun = 1.0-smoothstep(.10,.42,sky_sun_direction.y);
+	return mix(.22,.42,low_sun)+.37*smoothstep(.26,.80,wisps);
+}
+
 vec3 draw_disks(vec3 sky,vec3 direction) {
 	float horizon = smoothstep(-.005,.007,direction.y);
 	vec3 sun = sky_sun_direction;
@@ -36,12 +45,17 @@ vec3 draw_disks(vec3 sky,vec3 direction) {
 		vec2 surface = disk_coordinates(direction,sun,sun_radius());
 		float r = length(surface);
 		float limb = sqrt(max(0.0,1.0-r*r));
-		float granules = .61*sky_noise(surface*19.0)+.39*sky_noise(surface*51.0);
+		float veil = solar_veil(direction);
 		float air = 1.0-smoothstep(.015,.32,direction.y);
-		vec3 center = mix(vec3(1.0,.96,.85),vec3(1.0,.87,.60),air);
-		vec3 edge = mix(vec3(1.0,.71,.43),vec3(.96,.40,.15),air);
-		vec3 photosphere = mix(edge,center,pow(limb,.67))*(.94+.12*granules);
-		sky = mix(sky,photosphere,disk_coverage(r)*horizon);
+		vec3 center = mix(vec3(.98,.96,.90),vec3(1.0,.91,.76),air);
+		vec3 edge = mix(vec3(.83,.83,.79),vec3(.91,.66,.49),air);
+		vec3 photosphere = mix(edge,center,pow(limb,.57));
+		float disk = disk_coverage(r)*horizon;
+		vec3 mist = mix(vec3(.79,.83,.85),vec3(.86,.60,.46),air*.76);
+		float fringe = (1.0-smoothstep(.82,1.28,r))*horizon;
+		sky = mix(sky,mist,fringe*veil*.24);
+		sky = mix(sky,photosphere,disk*(1.0-veil*.58));
+		sky = mix(sky,mist,disk*veil*.25);
 	}
 	vec3 moon = -sun;
 	if (dot(direction,moon)>.987) {

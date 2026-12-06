@@ -30,6 +30,13 @@ func run() -> void:
 	var world := World.new()
 	root.add_child(world)
 	world.set_process(false)
+	# Advance through the same update called while the game is running.
+	world.day_cycle.synchronize(1_781_222_400_000)
+	world.update_daylight(0.0)
+	var initial_direction:Vector3 = world.day_cycle.sun_direction
+	for frame in range(90):
+		world._process(1.0/30.0)
+	ok = ok and initial_direction.angle_to(world.day_cycle.sun_direction)>.001
 	var hours := [6.18,12.0,17.48,21.1]
 	var daylight_values: Array[float] = []
 	var colors: Array[Color] = []
