@@ -115,7 +115,7 @@ func build_tuft()->void:
 	grass_material.shader=Grass
 	update_grass_material()
 	tuft_mesh=build_blade_mesh(10,3,false)
-	low_tuft_mesh=build_blade_mesh(6,2,false)
+	low_tuft_mesh=build_blade_mesh(5,2,false)
 	reed_mesh=build_blade_mesh(5,2,true)
 
 	var st:=SurfaceTool.new()
@@ -197,17 +197,23 @@ func dress_cell(parent:Node3D,terrain:RefCounted,cell:Vector2i,cell_size:float,s
 	var origin:=Vector2(cell)*cell_size+Vector2(section%2,section>>1)*sector
 	var center:=Vector3(origin.x+sector*.5,0,origin.y+sector*.5)
 	# Each 12 m tile is built independently to keep long streaming jobs bounded.
-	const SLOTS:=20
+	const SLOTS:=24
+	var spacing:=sector/SLOTS
 	for x in SLOTS:
 		for z in SLOTS:
-			var jitter:=Vector2(rng.randf_range(.06,.94),rng.randf_range(.06,.94))
-			var point:=origin+(Vector2(x,z)+jitter)*(sector/SLOTS)
-			var cover:=cover_at(point)
-			if rng.randf()>lerpf(.29,.98,cover):continue
+			# Height and color vary in patches while every eligible site is planted.
+			var jitter:=Vector2(rng.randf_range(.18,.82),rng.randf_range(.18,.82))
+			var corner:=origin+Vector2(x,z)*spacing
+			var point:=corner+jitter*spacing
 			var ground:Vector4=terrain.grass_sample(point)
-			if not is_finite(ground.w):continue
-			var spread:=rng.randf_range(.72,1.44)
-			var height:=rng.randf_range(.66,1.25)*lerpf(.66,1.06,cover)
+			if not is_finite(ground.w):
+				point=corner+Vector2.ONE*(spacing*.5)
+				ground=terrain.grass_sample(point)
+				if not is_finite(ground.w):continue
+			var cover:=cover_at(point)
+			var spread:=rng.randf_range(1.0,1.51)
+			var size:=rng.randf()
+			var height:=lerpf(.34,1.20,pow(size,1.36))*lerpf(.86,1.05,cover)
 			var basis:=Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3(spread,height,spread))
 			transforms.append(Transform3D(basis,Vector3(point.x,ground.w-.012,point.y)-center))
 			var tint:=Color(ground.x,ground.y,ground.z)
@@ -225,15 +231,6 @@ func dress_cell(parent:Node3D,terrain:RefCounted,cell:Vector2i,cell_size:float,s
 			if cover>.49 and rng.randf()<.022:
 				flowers.append(Transform3D(basis,Vector3(point.x,ground.w-.008,point.y)-center))
 				flower_colors.append(Color("#d4c297").lerp(Color("#b589ae"),rng.randf()))
-	# The lower instance budget retains a uniform subset across the tile.
-	for i in range(transforms.size()-1,0,-1):
-		var j:=rng.randi_range(0,i)
-		var transform:=transforms[i]
-		var color:=colors[i]
-		transforms[i]=transforms[j]
-		colors[i]=colors[j]
-		transforms[j]=transform
-		colors[j]=color
 	add_plant_group(parent,"Grama_%d"%section,tuft_mesh,transforms,colors,center)
 	add_plant_group(parent,"FloresSilvestres_%d"%section,wildflower_mesh,flowers,flower_colors,center)
 
@@ -276,8 +273,9 @@ func dress_bank(parent:Node3D,points:Array,sizes:Array,cell:Vector2i)->void:
 func limit_grass(group:MultiMeshInstance3D)->void:
 	# Per-instance distance fading is done in the shader; this is a conservative tile cull.
 	group.visibility_range_end=40.0 if low else 63.0
-	group.multimesh.visible_instance_count=ceili(group.multimesh.instance_count*.55) if low else -1
-	if group.name.begins_with("Grama_"):
+	var meadow_tile:=group.name.begins_with("Grama_")
+	group.multimesh.visible_instance_count=ceili(group.multimesh.instance_count*.55) if low and not meadow_tile else -1
+	if meadow_tile:
 		group.multimesh.mesh=low_tuft_mesh if low else tuft_mesh
 	if low:
 		group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

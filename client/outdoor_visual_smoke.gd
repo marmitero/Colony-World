@@ -88,7 +88,7 @@ func run()->void:
 	var grass:=world.visual_cell_roots[cell].get_node("Grama_0") as MultiMeshInstance3D
 	var count:=grass.multimesh.instance_count
 	var first:=grass.multimesh.get_instance_transform(0)
-	ok=expect(count>80 and (DisplayServer.get_name()=="headless" or world.visual_cell_key(Vector2(grass.to_global(first.origin).x,grass.to_global(first.origin).z))==cell),
+	ok=expect(count>400 and (DisplayServer.get_name()=="headless" or world.visual_cell_key(Vector2(grass.to_global(first.origin).x,grass.to_global(first.origin).z))==cell),
 		"meadow needs dense grass rooted in its own cell") and ok
 	var copy:=Node3D.new()
 	root.add_child(copy)
@@ -101,7 +101,7 @@ func run()->void:
 		"only the nearest grass tiles should cast shadows in Normal") and ok
 	world.set_low_effects(true)
 	ok=expect(world.grass_shadow_tiles.is_empty(),"grass should stop casting shadows in Leve") and ok
-	ok=expect(grass.multimesh.visible_instance_count==ceili(count*.55) and grass.multimesh.mesh==world.palette.low_tuft_mesh,"low grass budget must apply") and ok
+	ok=expect(grass.multimesh.visible_instance_count==-1 and grass.multimesh.mesh==world.palette.low_tuft_mesh,"Leve must retain ground coverage with a simpler mesh") and ok
 	world.set_low_effects(false)
 	ok=expect(not is_finite(world.terrain.grass_sample(Vector2(-95,-3)).w),
 		"forest road must stay clear") and ok
