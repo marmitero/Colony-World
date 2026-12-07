@@ -2,7 +2,7 @@ extends RefCounted
 
 const Hydrology=preload("res://world/visual/hydrology.gd")
 const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
-const DayPanorama=preload("res://world/visual/day_sky.png")
+const CloudDensity=preload("res://world/visual/cloud_density.png")
 const DistanceField=preload("res://world/shore_distance.png")
 const Water=preload("res://water.gdshader")
 const Ocean=preload("res://world/visual/ocean.gdshader")
@@ -44,7 +44,7 @@ func attach(parent:Node3D,low:bool)->void:
 	material=ShaderMaterial.new()
 	material.shader=Ocean
 	material.set_shader_parameter("reflect_sky",true)
-	material.set_shader_parameter("sky_panorama",DayPanorama)
+	material.set_shader_parameter("cloud_density",CloudDensity)
 	bind_coast(material)
 	material.set_shader_parameter("deep_color",OCEAN_COLOR)
 	material.set_shader_parameter("glow_color",OCEAN_LIGHT)
