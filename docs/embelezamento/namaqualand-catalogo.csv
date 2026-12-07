@@ -1,13 +1,13 @@
 id,nome,tipo,autoria,url,licenca,uso,variante_gltf,triangulos_origem,triangulos_derivado,largura_m,profundidade_m,altura_m
-bark_debris_01,Bark Debris 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/bark_debris_01,CC0,catalogado,,,,,,
+bark_debris_01,Bark Debris 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/bark_debris_01,CC0,N4: casca junto a raízes e galhos,bark_debris_01_c,65062,480,0.147,0.572,0.098
 cheiridopsis_succulent,Cheiridopsis Succulent,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/cheiridopsis_succulent,CC0,suculentas em clareiras e terraços secos,cheiridopsis_succulent_a_LOD0,1567,550,0.434,0.382,0.4
 cliff_side,Cliff Side,textura,"James Ray Cock, Jenelle van Heerden, Dario Barresi",https://polyhaven.com/a/cliff_side,CC0,pedra das falésias marítimas,,,,,,
 crystalline_iceplant,Crystalline Iceplant,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/crystalline_iceplant,CC0,N1: suculenta nos terraços secos da Costa Cortante e das Falésias,crystalline_iceplant_b_LOD0,2576,938,0.732,0.8,0.172
-dead_quiver_branch_01,Dead Quiver Branch 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/dead_quiver_branch_01,CC0,catalogado,,,,,,
-dead_quiver_branch_02,Dead Quiver Branch 02,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/dead_quiver_branch_02,CC0,catalogado,,,,,,
-dead_quiver_trunk,Dead Quiver Trunk,modelo,"James Ray Cock, Dario Barresi, Rico Cilliers",https://polyhaven.com/a/dead_quiver_trunk,CC0,catalogado,,,,,,
+dead_quiver_branch_01,Dead Quiver Branch 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/dead_quiver_branch_01,CC0,N4: galhos baixos nas clareiras,dead_quiver_branch_01,14834,840,0.402,0.227,0.284
+dead_quiver_branch_02,Dead Quiver Branch 02,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/dead_quiver_branch_02,CC0,N4: galhos secos alongados nos grupos de detritos,dead_quiver_branch_02,14386,840,0.552,0.201,0.313
+dead_quiver_trunk,Dead Quiver Trunk,modelo,"James Ray Cock, Dario Barresi, Rico Cilliers",https://polyhaven.com/a/dead_quiver_trunk,CC0,N4: troncos caídos com colisores no núcleo,dead_quiver_trunk_LOD0,17978,1699,1.977,0.268,0.644
 didelta_spinosa,Didelta Spinosa,modelo,Jenelle van Heerden,https://polyhaven.com/a/didelta_spinosa,CC0,"N2: arbusto florido no Baixio, na Encosta e na Escarpa",didelta_spinosa_small_LOD0,38795,1187,0.797,1.028,0.91
-dry_quiver_leaf,Dry Quiver Leaf,modelo,"Greg Zaal, Rico Cilliers",https://polyhaven.com/a/dry_quiver_leaf,CC0,catalogado,,,,,,
+dry_quiver_leaf,Dry Quiver Leaf,modelo,"Greg Zaal, Rico Cilliers",https://polyhaven.com/a/dry_quiver_leaf,CC0,N4: folhas secas junto às bases e aos galhos,dry_quiver_leaf_a,25700,339,0.406,0.192,0.16
 flower_empodium,Flower Empodium,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_empodium,CC0,N1: flores em manchas no Baixio e na Encosta,flower_empodium_a_LOD0,758,650,0.342,0.394,0.42
 flower_gazania,Flower Gazania,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/flower_gazania,CC0,flores em áreas secas continentais,flower_gazania_f_LOD0,2728,650,0.66,0.649,0.232
 flower_heliophila,Flower Heliophila,modelo,Jenelle van Heerden,https://polyhaven.com/a/flower_heliophila,CC0,N1: acentos claros nas manchas do Baixio e da Encosta,flower_heliophila_small,17593,1452,0.57,0.455,0.448

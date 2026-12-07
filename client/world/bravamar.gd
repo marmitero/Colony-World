@@ -735,6 +735,7 @@ func set_low_effects(value:bool)->void:
 	for cell in visual_cell_roots.values():
 		for child in cell.get_children():
 			if child is MultiMeshInstance3D:palette.limit_grass(child)
+			elif child.has_meta("normal_only"):child.visible=not value
 	if meadow_focus.is_finite():refresh_grass_shadows(meadow_focus,true)
 	if is_instance_valid(air_motes):
 		air_motes.emitting=not value and instance_id==""
@@ -872,7 +873,7 @@ func placement_asset_path(p:Dictionary)->String:
 	if p.get("region")=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
 	if p.get("region")=="ferrugem" and ResourceLoader.exists("res://world/rust_assets/"+id+".glb"):path="res://world/rust_assets/"+id+".glb"
 	var source:=String(p.get("asset_source",""))
-	if source in ["namaqualand","namaqualand_rock"]:
+	if source in ["namaqualand","namaqualand_rock","namaqualand_debris"]:
 		path=Namaqualand.Assets+"cw_nama_"+id+".glb"
 	elif source!="":
 		path="res://world/"+source+"_assets/"+id+".glb"
@@ -924,6 +925,13 @@ func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 		node.position.y+=terrain.ground(Vector2(node.position.x,node.position.z))
 	if p.get("asset_source","")=="namaqualand_rock":
 		palette.dress_rock(node,p.get("region",""),asset!="namaqualand_stones_01")
+	elif p.get("asset_source","")=="namaqualand_debris":
+		if asset!="dead_quiver_trunk":
+			for piece:MeshInstance3D in node.find_children("*","MeshInstance3D",true,false):
+				piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if p.get("normal_only",false):
+			node.set_meta("normal_only",true)
+			node.visible=not low_effects
 	elif p.get("asset_source","")=="namaqualand":
 		palette.dress_tree(node,true,asset=="quiver_tree_02")
 	elif asset in ["tree","pine"]:
