@@ -116,21 +116,29 @@ func dress_timber(model:Node3D,sea_level:float,horizontal:bool)->void:
 				timber_materials[material_id]=timber
 			piece.set_surface_override_material(surface,timber_materials[material_id])
 
-func dress_tree(tree:Node3D)->void:
+func dress_tree(tree:Node3D,woody:bool=false,tall_tree:bool=false)->void:
 	for child in tree.find_children("*","MeshInstance3D",true,false):
 		var leaf_mesh:=child as MeshInstance3D
 		for surface in range(leaf_mesh.mesh.get_surface_count()):
 			var source:=leaf_mesh.get_active_material(surface) as StandardMaterial3D
-			if source==null or not source.resource_name.to_lower().contains("leav") or source.albedo_texture==null:continue
+			if source==null or source.albedo_texture==null:continue
+			if not woody and not source.resource_name.to_lower().contains("leav"):continue
 			if not foliage_materials.has(source):
 				var mat:=ShaderMaterial.new()
 				mat.shader=Leaves
 				mat.set_shader_parameter("leaf_texture",source.albedo_texture)
 				mat.set_shader_parameter("leaf_color",source.albedo_color)
 				mat.set_shader_parameter("wind_strength",.45 if low else 1.0)
+				if woody:
+					var height:=leaf_mesh.mesh.get_aabb().end.y
+					mat.set_shader_parameter("woody_plant",true)
+					mat.set_shader_parameter("canopy_range",Vector2(height*(.46 if tall_tree else .18),height))
+					mat.set_shader_parameter("bend_strength",.14 if tall_tree else .09)
 				foliage_materials[source]=mat
 			leaf_mesh.set_surface_override_material(surface,foliage_materials[source])
 			leaf_mesh.extra_cull_margin=.4
+			if woody and not tall_tree:
+				leaf_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func build_tuft()->void:
 	grass_material=ShaderMaterial.new()
