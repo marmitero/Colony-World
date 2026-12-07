@@ -124,6 +124,8 @@ const CELL_FRAME_BUDGET_US:=2000
 var visual_cells:Dictionary={}
 var visual_cell_roots:Dictionary={}
 var visual_cell_progress:Dictionary={}
+var meadow_focus:=Vector2(INF,INF)
+var grass_shadow_tiles:Array[MultiMeshInstance3D]=[]
 var cell_asset_requests:Dictionary={}
 var cell_asset_cache:Dictionary={}
 var pilot_dust:CPUParticles3D
@@ -512,6 +514,8 @@ func prepare_surfaces()->Array[Rect2]:
 	return port_footprints
 
 func add_public_placement(placement:Dictionary)->void:
+	if placement["asset"] in ["pine","tree"]:
+		terrain.add_crown(Vector2(placement["x"],placement["z"]))
 	var kind:=String(placement["kind"])
 	if kind=="decor" or (kind=="prop" and placement["asset"]!="fence"):
 		var key:=visual_cell_key(Vector2(placement["x"],placement["z"]))
@@ -557,6 +561,7 @@ func finish_cell_asset_requests()->void:
 		cell_asset_requests.erase(path)
 
 func update_visual_cells(point:Vector2,immediate:bool=false)->void:
+	RenderingServer.global_shader_parameter_set("meadow_focus",point)
 	for key in visual_cell_roots.keys():
 		if cell_distance_squared(point,key)<=CELL_KEEP_RADIUS*CELL_KEEP_RADIUS:continue
 		var root:Node3D=visual_cell_roots[key]
@@ -573,7 +578,7 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 			var key:=Vector2i(x,z)
 			if not visual_cells.has(key) or cell_distance_squared(point,key)>CELL_LOAD_RADIUS*CELL_LOAD_RADIUS:continue
 			var cell:Dictionary=visual_cells[key]
-			var count:int=cell["surfaces"].size()+cell["props"].size()
+			var count:int=cell["surfaces"].size()+cell["props"].size()+4
 			if int(visual_cell_progress.get(key,0))<count:pending.append(key)
 	var center:=visual_cell_key(point)
 	pending.sort_custom(func(a:Vector2i,b:Vector2i)->bool:
@@ -587,14 +592,16 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 			root.name="Cell_%d_%d"%[key.x,key.y]
 			public_root.add_child(root)
 			visual_cell_roots[key]=root
-			palette.dress_cell(root,terrain,key,CELL_SIZE)
 			palette.dress_bank(root,visual_cells[key]["reeds"],visual_cells[key]["reed_sizes"],key)
 		var cell:Dictionary=visual_cells[key]
 		var surfaces:Array=cell["surfaces"]
 		var props:Array=cell["props"]
 		var index:int=visual_cell_progress.get(key,0)
-		while index<surfaces.size()+props.size():
-			if index<surfaces.size():
+		var authored_count:=surfaces.size()+props.size()
+		while index<authored_count+4:
+			if index>=authored_count:
+				palette.dress_cell(visual_cell_roots[key],terrain,key,CELL_SIZE,index-authored_count)
+			elif index<surfaces.size():
 				make_surface(surfaces[index],visual_cell_roots[key])
 			else:
 				var placement:Dictionary=props[index-surfaces.size()]
@@ -610,7 +617,34 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 						mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			index+=1
 			visual_cell_progress[key]=index
-			if not immediate and Time.get_ticks_usec()>=deadline:return
+			if not immediate and Time.get_ticks_usec()>=deadline:
+				refresh_grass_shadows(point)
+				return
+	refresh_grass_shadows(point,immediate or not pending.is_empty())
+
+func refresh_grass_shadows(point:Vector2,force:bool=false)->void:
+	if not force and point.distance_squared_to(meadow_focus)<4.0:return
+	meadow_focus=point
+	for tile in grass_shadow_tiles:
+		if is_instance_valid(tile):tile.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	grass_shadow_tiles.clear()
+	if low_effects:return
+	var nearby:Array[MultiMeshInstance3D]=[]
+	var first:=visual_cell_key(point-Vector2.ONE*13.0)
+	var last:=visual_cell_key(point+Vector2.ONE*13.0)
+	for x in range(first.x,last.x+1):
+		for z in range(first.y,last.y+1):
+			var cell:Node3D=visual_cell_roots.get(Vector2i(x,z))
+			if cell==null:continue
+			for child in cell.get_children():
+				if child is MultiMeshInstance3D and child.name.begins_with("Grama_"):
+					var at:=Vector2(child.position.x,child.position.z)
+					if at.distance_squared_to(point)<169.0:nearby.append(child)
+	nearby.sort_custom(func(a:MultiMeshInstance3D,b:MultiMeshInstance3D)->bool:
+		return Vector2(a.position.x,a.position.z).distance_squared_to(point) < Vector2(b.position.x,b.position.z).distance_squared_to(point))
+	for tile in nearby.slice(0,2):
+		tile.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		grass_shadow_tiles.append(tile)
 
 func setup_pilot_dust()->void:
 	pilot_dust=CPUParticles3D.new()
@@ -677,9 +711,9 @@ func set_low_effects(value:bool)->void:
 	region_sun.directional_shadow_max_distance=35.0 if value else 85.0
 	palette.set_low(value)
 	for cell in visual_cell_roots.values():
-		for name in ["Grama","Juncos","FloresSilvestres"]:
-			var group:=cell.get_node_or_null(name) as MultiMeshInstance3D
-			if group!=null:palette.limit_grass(group)
+		for child in cell.get_children():
+			if child is MultiMeshInstance3D:palette.limit_grass(child)
+	if meadow_focus.is_finite():refresh_grass_shadows(meadow_focus,true)
 	if is_instance_valid(air_motes):
 		air_motes.emitting=not value and instance_id==""
 		air_motes.visible=not value
@@ -781,7 +815,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	st.index()
 	var distant:bool=data.get("distant",false)
 	var is_water:bool=data.get("water",false)
-	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,data.get("road",false))
+	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,data.get("road",false),data.get("grass",false))
 	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
 	if data.get("magma",false):
 		if fissure_material==null:

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled, fog_disabled;
 
 uniform bool detail = true;
+uniform bool meadow = false;
 uniform float soil : hint_range(0.0, 1.0) = 0.25;
 #include "res://world/visual/coast_distance.gdshaderinc"
 #include "res://world/visual/daylight.gdshaderinc"
@@ -33,6 +34,16 @@ void fragment() {
 	vec3 moss = base * vec3(.99, 1.13, .80);
 	vec3 earth = base * vec3(1.18, .99, .78);
 	base = mix(moss, earth, smoothstep(.32, .82, large + .15 * small) * (0.65 + soil * .35));
+	if (meadow) {
+		float field = sin(point.x*.125 + sin(point.y*.081)*1.4) + .72*cos(point.y*.19-point.x*.087);
+		float flecks = .18*sin(point.x*.65+point.y*.44)*cos(point.y*.61-point.x*.21);
+		float cover = smoothstep(-1.4,1.44,field+flecks);
+		float luma = dot(base,vec3(.2126,.7152,.0722));
+		vec3 neutral = luma * vec3(.93,.99,.83);
+		vec3 understory = mix(neutral,base,.62) * mix(vec3(.83,.76,.64),vec3(.51,.66,.43),cover);
+		float litter = patches(point*2.1)*.57 + patches(point*5.2)*.43;
+		base = understory * (.79+.38*litter);
+	}
 	if (use_coast) {
 		float distance = shore_distance(point);
 		float sand_cover = smoothstep(-14.0,-.7,distance+large*5.2+small*2.7-3.5);
