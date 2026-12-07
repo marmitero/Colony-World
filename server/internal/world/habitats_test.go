@@ -110,13 +110,14 @@ func TestHabitatLimitsAndPatrolSleep(t *testing.T) {
 	if c.stepMob(m, m.homeX+30, m.homeZ, 30, 0) {
 		t.Fatal("mob left its permitted territory")
 	}
-	ch := auth.Character{ID: "nearby", Level: 1}
-	e := c.get(ch)
-	c.touch(ch, Position{Map: "bosque", X: m.X + 2, Z: m.Z}, false, false)
+	ch := auth.Character{ID: "nearby", Level: 1, Inventory: []auth.ItemStack{{ItemID: "weapon_wood_sword", Quantity: 1}}}
+	c.movement.states[ch.ID] = entry{Position: Position{CharacterID: ch.ID, Map: "bosque", X: m.X + 1.7, Z: m.Z}}
 	now = now.Add(worldStepInterval)
-	c.advance(now)
-	if !m.aggro || m.target != ch.ID || e.hp <= 0 {
-		t.Fatal("approach did not activate the habitat")
+	if _, err := c.Attack(ch, m.ID, "basic", func(int, string) (auth.KillResult, error) {
+		t.Fatal("fixture should survive the hit")
+		return auth.KillResult{}, nil
+	}); err != nil || !m.aggro || m.target != ch.ID {
+		t.Fatal("attack did not provoke the habitat mob", err)
 	}
 	c.touch(ch, Position{Map: "bosque", X: m.homeX + m.leash() + 2, Z: m.Z}, false, false)
 	now = now.Add(100 * time.Millisecond)
@@ -154,7 +155,7 @@ func BenchmarkHabitatPilot(b *testing.B) {
 	}
 }
 
-func TestLowLevelCreaturesDoNotPileOntoOnePlayer(t *testing.T) {
+func TestLowLevelCreaturesFightOnlyWhenAttacked(t *testing.T) {
 	s := New()
 	c := NewCombat(s)
 	now := time.Unix(1000, 0)
@@ -168,23 +169,40 @@ func TestLowLevelCreaturesDoNotPileOntoOnePlayer(t *testing.T) {
 		c.mobs[i].ID = fmt.Sprintf("fixture-%d", i)
 	}
 	ch := auth.Character{ID: "hunter", Level: 1, Inventory: []auth.ItemStack{{ItemID: "weapon_wood_sword", Quantity: 1}}}
+	c.mobs[1].Level = 10
 	p := Position{CharacterID: ch.ID, Map: "bosque", X: mob.X + 1.7, Z: mob.Z}
 	s.states[ch.ID] = entry{Position: p}
 	c.State(ch)
 
-	if !c.mobs[0].aggro || c.mobs[1].aggro || c.mobs[2].aggro {
-		t.Fatal("only one low-level creature may initiate")
+	for _, m := range c.mobs {
+		if m.aggro || m.target != "" {
+			t.Fatalf("unprovoked level %d creature started a fight", m.Level)
+		}
 	}
-	if _, err := c.Attack(ch, c.mobs[1].ID, "basic", func(int, string) (auth.KillResult, error) {
-		t.Fatal("fixture should survive the hit")
-		return auth.KillResult{}, nil
-	}); err != nil {
-		t.Fatal(err)
+	for i := 0; i < 2; i++ {
+		if _, err := c.Attack(ch, c.mobs[i].ID, "basic", func(int, string) (auth.KillResult, error) {
+			t.Fatal("fixture should survive the hit")
+			return auth.KillResult{}, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(900 * time.Millisecond)
 	}
-	now = now.Add(100 * time.Millisecond)
 	c.State(ch)
-	if !c.mobs[1].aggro || c.mobs[1].target != ch.ID || c.mobs[2].aggro {
-		t.Fatal("the provoked creature must be able to defend itself without drawing another")
+	for i := 0; i < 2; i++ {
+		if !c.mobs[i].aggro || c.mobs[i].target != ch.ID {
+			t.Fatalf("provoked level %d creature lost its target", c.mobs[i].Level)
+		}
+	}
+	if c.mobs[2].aggro {
+		t.Fatal("an unprovoked neighbor joined the fight")
+	}
+
+	c.mobs[2].Level = 11
+	now = now.Add(worldStepInterval)
+	c.State(ch)
+	if !c.mobs[2].aggro || c.mobs[2].target != ch.ID {
+		t.Fatal("the hostile level 11 creature should react to proximity")
 	}
 }
 

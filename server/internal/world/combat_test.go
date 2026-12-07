@@ -87,7 +87,7 @@ func TestPatrolAndSlimeTiming(t *testing.T) {
 	now := time.Now()
 	m.now = func() time.Time { return now }
 	c.now = m.now
-	ch := auth.Character{ID: "patrol", Level: 1}
+	ch := auth.Character{ID: "patrol", Level: 1, Inventory: []auth.ItemStack{{ItemID: "weapon_wood_sword", Quantity: 1}}}
 	e := c.get(ch)
 	for i := range c.mobs {
 		mob := &c.mobs[i]
@@ -121,6 +121,12 @@ func TestPatrolAndSlimeTiming(t *testing.T) {
 	p.X = mob.X + 1.3
 	p.Z = mob.Z
 	m.states[ch.ID] = p
+	if _, err := c.Attack(ch, mob.ID, "basic", func(int, string) (auth.KillResult, error) {
+		t.Fatal("fixture should survive the hit")
+		return auth.KillResult{}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	now = now.Add(worldStepInterval)
 	c.State(ch)
 	if mob.State != "attack" || mob.nextAttack.Sub(now) != 1467*time.Millisecond {
