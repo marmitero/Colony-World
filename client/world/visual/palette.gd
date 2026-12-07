@@ -1,6 +1,7 @@
 extends RefCounted
 
 const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
+const Biomes=preload("res://world/visual/world_biomes.gd")
 const Ground=preload("res://world/visual/ground.gdshader")
 const DaylightSky=preload("res://world/visual/daylight_sky.gdshader")
 const DayPanorama=preload("res://world/visual/day_sky.png")
@@ -11,6 +12,7 @@ const Leaves=preload("res://world/visual/leaves.gdshader")
 const Grass=preload("res://world/visual/grass.gdshader")
 const Fern=preload("res://world/forest_assets/fern.glb")
 
+var biomes:=Biomes.new()
 var timber_materials:Dictionary={}
 var ground_materials:Dictionary={}
 var foliage_materials:Dictionary={}
@@ -48,17 +50,19 @@ func sky_dome()->MeshInstance3D:
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return dome
 
-func ground(distant:bool,road:bool,meadow:bool,trails:RefCounted=null)->ShaderMaterial:
-	var id:=Vector4i(int(distant),int(road),int(meadow),int(trails!=null))
+func ground(distant:bool,road:bool,meadow:bool,trails:RefCounted=null,rock:bool=false)->ShaderMaterial:
+	var id:=Vector4i(int(distant),int(road),int(meadow)+2*int(rock),int(trails!=null))
 	if not ground_materials.has(id):
 		var mat:=ShaderMaterial.new()
 		mat.shader=Ground
 		mat.set_shader_parameter("detail",not low and not distant)
 		mat.set_shader_parameter("soil",.85 if road else .25)
 		mat.set_shader_parameter("meadow",meadow)
+		mat.set_shader_parameter("exposed_rock",rock)
 		if trails!=null:
 			mat.set_shader_parameter("use_trails",true)
 			trails.bind(mat)
+			biomes.bind_grade(mat)
 		ground_materials[id]=mat
 	return ground_materials[id]
 
@@ -216,13 +220,15 @@ func dress_cell(parent:Node3D,terrain:RefCounted,cell:Vector2i,cell_size:float,s
 			var cover:=cover_at(point)
 			var spread:=rng.randf_range(1.0,1.51)
 			var size:=rng.randf()
-			var height:=lerpf(.34,1.20,pow(size,1.36))*lerpf(.86,1.05,cover)
+			var shelter:=.5+.5*sin(point.x*.027+sin(point.y*.033)*1.9)
+			var height:=lerpf(.34,1.20,pow(size,1.36))*lerpf(.78,1.12,cover)*lerpf(.92,1.12,shelter)
 			var basis:=Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3(spread,height,spread))
 			transforms.append(Transform3D(basis,Vector3(point.x,ground.w-.012,point.y)-center))
-			var tint:=Color(ground.x,ground.y,ground.z)
+			var transition:=biomes.grade_at(point)
+			var tint:=Color(ground.x,ground.y,ground.z).lerp(Color(transition,1.0),transition.a)
 			var verdant:=Color("#6d854b").lerp(Color("#a4a260"),rng.randf())
 			var straw:=Color("#c0ae76").lerp(verdant,cover)
-			colors.append(tint.lerp(straw,.73).darkened(rng.randf_range(.0,.22)))
+			colors.append(tint.lerp(straw,lerpf(.48,.67,cover)).darkened(rng.randf_range(.0,.22)))
 			if cover>.34 and fern_count<2 and rng.randf()<.038 and terrain.under_crown(point):
 				var fern:=Fern.instantiate() as Node3D
 				parent.add_child(fern)

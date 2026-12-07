@@ -3,6 +3,9 @@ render_mode cull_disabled, diffuse_burley, specular_disabled, fog_disabled;
 
 uniform bool detail = true;
 uniform bool meadow = false;
+uniform bool exposed_rock = false;
+uniform sampler2D world_grade : filter_linear, repeat_disable;
+uniform vec4 world_grade_extent;
 uniform float soil : hint_range(0.0, 1.0) = 0.25;
 #include "res://world/visual/coast_distance.gdshaderinc"
 #include "res://world/visual/daylight.gdshaderinc"
@@ -31,7 +34,22 @@ void fragment() {
 	vec2 point = world_position.xz;
 	float large = patches(point * .115);
 	float small = patches(point * .61);
-	vec3 base = pow(COLOR.rgb, vec3(1.7)) * (.79 + large * .26 + small * .13);
+	vec3 ground_tint = COLOR.rgb;
+	float grade_weight = 0.0;
+	float up = abs(normalize(mat3(INV_VIEW_MATRIX)*NORMAL).y);
+	if (exposed_rock) {
+		float strata = .5+.5*sin(world_position.y*1.92+large*.8);
+		vec3 stone = mix(vec3(.49,.47,.44),vec3(.33,.34,.33),strata*.55);
+		ground_tint = mix(ground_tint,stone,1.0-smoothstep(.56,.89,up));
+	}
+	if (use_trails && world_grade_extent.z > 0.0 && world_position.y > -.08) {
+		vec2 grade_uv = (point-world_grade_extent.xy)/world_grade_extent.zw;
+		float flatness = smoothstep(.69,.9,up);
+		vec4 grade = texture(world_grade,grade_uv);
+		grade_weight = grade.a*flatness;
+		ground_tint = mix(ground_tint,grade.rgb,grade_weight);
+	}
+	vec3 base = pow(ground_tint, vec3(1.7)) * (.79 + large * .26 + small * .13);
 	vec3 moss = base * vec3(.99, 1.13, .80);
 	vec3 earth = base * vec3(1.18, .99, .78);
 	base = mix(moss, earth, smoothstep(.32, .82, large + .15 * small) * (0.65 + soil * .35));
@@ -43,7 +61,7 @@ void fragment() {
 		vec3 neutral = luma * vec3(.93,.99,.83);
 		vec3 understory = mix(neutral,base,.62) * mix(vec3(.83,.76,.64),vec3(.51,.66,.43),cover);
 		float litter = patches(point*2.1)*.57 + patches(point*5.2)*.43;
-		base = understory * (.79+.38*litter);
+		base = mix(understory * (.79+.38*litter),base,grade_weight*.8);
 	}
 	if (use_coast) {
 		float distance = shore_distance(point);
@@ -71,7 +89,6 @@ void fragment() {
 		float edge=(large-.5)*.13+(small-.5)*.17;
 		float cover=smoothstep(.15,.77,path+edge*smoothstep(.03,.28,path));
 		if (cover>.001) {
-			float up=max(.18,abs(normalize(mat3(INV_VIEW_MATRIX)*NORMAL).y));
 			cover*=smoothstep(.49,.80,up);
 			vec2 uv=point/2.25;
 			vec3 surface=texture(sand_surface,uv).rgb;

@@ -24,6 +24,7 @@ var terrain:=OutdoorTerrain.new()
 var palette:=OutdoorPalette.new()
 const OutdoorWind=preload("res://world/visual/outdoor_wind.gd")
 var outdoor_wind:=OutdoorWind.new()
+const WorldBiomes=preload("res://world/visual/world_biomes.gd")
 const Daylight=preload("res://world/visual/daylight.gd")
 var day_cycle:=Daylight.new()
 var authored_surfaces:Array=[]
@@ -218,6 +219,7 @@ func _ready()->void:
 			placement["x"]+=origin[0]
 			placement["z"]+=origin[1]
 			add_public_placement(placement)
+	palette.biomes.build_grade()
 	var port_footprints:=prepare_surfaces()
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
@@ -231,8 +233,12 @@ func _ready()->void:
 	env.fog_mode=Environment.FOG_MODE_DEPTH
 	env.fog_density=.92
 	env.fog_sky_affect=0.0
-	env.fog_depth_begin=48.0
-	env.fog_depth_end=105.0
+	var initial_profile:=WorldBiomes.profile(map_id)
+	var visibility:Vector2=initial_profile[2]
+	region_light_tint=initial_profile[0]
+	region_ambient_tint=initial_profile[1]
+	env.fog_depth_begin=visibility.x
+	env.fog_depth_end=visibility.y
 	env.fog_depth_curve=1.3
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#c9dbed")
@@ -367,7 +373,7 @@ func _ready()->void:
 	public_root.add_child(TimberPier.build(shoreline.level,port_footprints))
 	surf=CoastalSurf.new()
 	add_child(surf)
-	surf.setup(shoreline.level,shoreline.material,shoreline.outlines,voyage["piers"],port_footprints)
+	surf.setup(shoreline.level,shoreline.material,shoreline.outlines,voyage["piers"],port_footprints,terrain.ground)
 	for beach in shoreline.apron_meshes():
 		terrain.index(beach,terrain.beaches,false,shoreline.level)
 		make_surface(beach,public_root)
@@ -765,23 +771,13 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var base:=Color(data["color"])
 	var boards:int=data.get("boards",0)
 	var raft:=boards>0 and String(data["id"]).contains("_balsa_")
-	var exposed_rock:bool=data.get("exposed_rock",false)
 	for face in data["faces"]:
-		var face_base:=base
-		if exposed_rock:
-			var a:=Vector3(data["vertices"][face[0]][0],data["vertices"][face[0]][1],data["vertices"][face[0]][2])
-			var b:=Vector3(data["vertices"][face[1]][0],data["vertices"][face[1]][1],data["vertices"][face[1]][2])
-			var c:=Vector3(data["vertices"][face[2]][0],data["vertices"][face[2]][1],data["vertices"][face[2]][2])
-			var cliff:=1.0-absf((b-a).cross(c-a).normalized().y)
-			var strata:=.5+.5*sin((a.y+b.y+c.y)*1.46)
-			var stone:=Color("#7e7b73").lerp(Color("#555755"),strata*.55)
-			face_base=base.lerp(stone,smoothstep(.11,.44,cliff))
 		for idx in face:
 			var p:Array=data["vertices"][int(idx)]
 			var v:=Vector3(p[0],p[1],p[2])
 			var factor:=1.0
 			if data["variation"]:factor=.94+.09*sin(v.x*.69+v.z*.37)*cos(v.z*.74)
-			var tint:=face_base
+			var tint:=base
 			if data["id"]=="rust_floor":
 				tint=base.lerp(Color("#a0a46b"),1.0-smoothstep(rust_offset.x-47.0,rust_offset.x-31.0,v.x))
 			elif data["id"]=="rust_trail_0":
@@ -823,7 +819,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	st.index()
 	var distant:bool=data.get("distant",false)
 	var is_water:bool=data.get("water",false)
-	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,data.get("road",false),data.get("grass",false),terrain.trails if data.get("ground",false) or data.get("littoral",false) else null)
+	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,data.get("road",false),data.get("grass",false),terrain.trails if data.get("ground",false) or data.get("littoral",false) else null,data.get("exposed_rock",false))
 	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
 	if data.get("magma",false):
 		if fissure_material==null:
@@ -1029,18 +1025,18 @@ func update_outdoor_wind(delta:float)->void:
 	terrain.trails.upload(palette.ground_materials)
 
 func update_daylight(delta:float)->void:
-	var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#f4e2a4") if map_id=="prado" else Color("#ffd3a4")
-	var ambient_target:=Color("#e0e6df") if map_id=="bravamar" else Color("#d5e2cc") if map_id=="bosque" else Color("#e4e5bf") if map_id=="prado" else Color("#e4cabb")
-	var cape:=map_id=="ponta_tempestade"
-	var ash_valley:=map_id=="vale_abismo"
-	if ash_valley:
-		light_target=Color("#e8be99")
-		ambient_target=Color("#bdb1bc")
-	elif cape:
-		light_target=Color("#e1d4bc")
-		ambient_target=Color("#9eaec6")
-	region_light_tint=region_light_tint.lerp(light_target,minf(1.0,delta*1.8))
-	region_ambient_tint=region_ambient_tint.lerp(ambient_target,minf(1.0,delta*1.8))
+	var profile:=WorldBiomes.profile("bravamar" if instance_id!="" else map_id)
+	var light_target:Color=profile[0]
+	var ambient_target:Color=profile[1]
+	var visibility:Vector2=profile[2]
+	var blend:=1.0-exp(-delta*.84)
+	region_light_tint=region_light_tint.lerp(light_target,blend)
+	region_ambient_tint=region_ambient_tint.lerp(ambient_target,blend)
+	if instance_id=="":
+		region_env.fog_depth_begin=lerpf(region_env.fog_depth_begin,visibility.x,blend)
+		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,visibility.y,blend)
+		RenderingServer.global_shader_parameter_set("terrain_air_range",
+			Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
 	day_cycle.illuminate(region_sun,region_env,outdoor_wind.cloud_shift,region_light_tint,
 		region_ambient_tint,instance_id!="",low_effects)
 
@@ -1084,12 +1080,6 @@ func _process(delta:float)->void:
 	var refresh_labels:=label_clock>=.20
 	if refresh_labels:label_clock=0.0
 	if is_instance_valid(player):
-		var ash_valley:=map_id=="vale_abismo"
-		var foggy:=map_id=="ancoradouro_nevoa"
-		region_env.fog_depth_begin=lerpf(region_env.fog_depth_begin,25.0 if foggy else 34.0 if ash_valley else 48.0,minf(1,delta*1.5))
-		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,86.0 if foggy else 94.0 if ash_valley else 105.0,minf(1,delta*1.5))
-		RenderingServer.global_shader_parameter_set("terrain_air_range",
-			Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
 		if refresh_labels:
 			for marker in markers:
 				marker.visible=labels_enabled and marker.position.distance_to(player.position)<34

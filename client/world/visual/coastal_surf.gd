@@ -29,7 +29,7 @@ var impacts := 0
 var foam_contacts := PackedVector4Array()
 
 func setup(sea_level:float, material:ShaderMaterial, outlines:Array[PackedVector2Array],
-		piers:Array, decks:Array[Rect2]) -> void:
+		piers:Array, decks:Array[Rect2], ground:Callable) -> void:
 	level=sea_level
 	ocean=material
 	foam_contacts.resize(POOL_SIZE)
@@ -42,9 +42,7 @@ func setup(sea_level:float, material:ShaderMaterial, outlines:Array[PackedVector
 			if point.distance_squared_to(previous)<17.0*17.0:continue
 			var tangent:=outline[i-1].direction_to(outline[(i+1)%outline.size()])
 			var outward:=Vector2(tangent.y,-tangent.x)*signf(area)
-			var hard:=false
-			for cliff in HARD_COAST:hard=hard or point.distance_squared_to(cliff)<37.0*37.0
-			add_site(point+outward*.75,outward,1.0 if hard else 0.0)
+			add_site(point+outward*.75,outward,shore_hardness(point,outward,level,ground))
 			previous=point
 	for dock in piers:
 		var quay:=Vector2(dock["quay"][0],dock["quay"][1])
@@ -101,6 +99,14 @@ func setup(sea_level:float, material:ShaderMaterial, outlines:Array[PackedVector
 		spray.color_ramp=gradient
 		add_child(spray)
 		splashes.append(spray)
+
+static func shore_hardness(point:Vector2,outward:Vector2,sea_level:float,ground:Callable)->float:
+	for cliff in HARD_COAST:
+		if point.distance_squared_to(cliff)<37.0*37.0:return 1.0
+	var rim:float=ground.call(point-outward*2.0)
+	var slope:float=ground.call(point-outward*6.0)
+	# Gradual sand ramps stay in beach mode. The visible face of a steep bank catches the crest.
+	return smoothstep(1.7,3.75,maxf(rim,slope)-sea_level)*smoothstep(.75,2.3,slope-rim)
 
 func add_site(point:Vector2, outward:Vector2, hardness:float)->void:
 	sites.append(Vector4(point.x,point.y,outward.angle(),hardness))

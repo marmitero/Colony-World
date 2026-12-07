@@ -13,21 +13,8 @@ const STATIONS = [
 ]
 
 # X/Z at the contact and a unit vector along the approach.
-const JOINS = [
-	["bravamar-bosque", -47.5, -2, 1, 0], ["bosque-prado", -142.5, -4, 1, 0],
-	["prado-corredor", -237.5, -22, 1, 0], ["corredor-baixio", -290, -22, 1, 0],
-	["baixio-forjaponte", -340, -25, 1, 0], ["forjaponte-encosta", -402, -40, 1, 0],
-	["encosta-muralha", -802, -40, 1, 0], ["bravamar-recanto", 47.5, -2, 1, 0],
-	["recanto-ferrugem", 447.5, -3, 1, 0], ["ferrugem-mata", 542.5, -3, 1, 0],
-	["mata-vigilia-alta", 942.5, 247, 1, 0], ["vigilia-alta-cedros", 1142.5, 260, 1, 0],
-	["bosque-varzea", -106, 41.5, 0, 1], ["varzea-charco", -215, 441.5, 0, 1],
-	["charco-junco", -375, 841.5, 0, 1], ["junco-costa", -475, 947, 1, 0],
-	["farol-ancoradouro", 1907, -485, 1, 0], ["ancoradouro-costa-cortante", 1777, -568, 0, 1],
-	["costa-cortante-escarpa", 1753, -750, 0, 1], ["escarpa-coroa", 1900, -894, 1, 0],
-	["farol-ruinas", 2001, -593, 0, 1], ["ruinas-coroa", 2024, -660, 0, 1],
-	["coroa-jardim", 2100, -772, 1, 0], ["jardim-falesias", 2280, -785, 0, 1],
-	["falesias-vale", 2248, -909, 1, 0], ["vale-ponta", 2104, -907, 1, 0],
-]
+const Biomes = preload("res://world/visual/world_biomes.gd")
+const JOINS = Biomes.JOINS
 
 func _initialize() -> void:
 	call_deferred("run")
