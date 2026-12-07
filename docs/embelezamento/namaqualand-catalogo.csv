@@ -2,16 +2,16 @@ id,nome,tipo,autoria,url,licenca,uso,variante_gltf,triangulos_origem,triangulos_
 bark_debris_01,Bark Debris 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/bark_debris_01,CC0,catalogado,,,,,,
 cheiridopsis_succulent,Cheiridopsis Succulent,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/cheiridopsis_succulent,CC0,suculentas em clareiras e terraços secos,cheiridopsis_succulent_a_LOD0,1567,550,0.434,0.382,0.4
 cliff_side,Cliff Side,textura,"James Ray Cock, Jenelle van Heerden, Dario Barresi",https://polyhaven.com/a/cliff_side,CC0,pedra das falésias marítimas,,,,,,
-crystalline_iceplant,Crystalline Iceplant,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/crystalline_iceplant,CC0,catalogado,,,,,,
+crystalline_iceplant,Crystalline Iceplant,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/crystalline_iceplant,CC0,N1: suculenta nos terraços secos da Costa Cortante e das Falésias,crystalline_iceplant_b_LOD0,2576,938,0.732,0.8,0.172
 dead_quiver_branch_01,Dead Quiver Branch 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/dead_quiver_branch_01,CC0,catalogado,,,,,,
 dead_quiver_branch_02,Dead Quiver Branch 02,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/dead_quiver_branch_02,CC0,catalogado,,,,,,
 dead_quiver_trunk,Dead Quiver Trunk,modelo,"James Ray Cock, Dario Barresi, Rico Cilliers",https://polyhaven.com/a/dead_quiver_trunk,CC0,catalogado,,,,,,
 didelta_spinosa,Didelta Spinosa,modelo,Jenelle van Heerden,https://polyhaven.com/a/didelta_spinosa,CC0,catalogado,,,,,,
 dry_quiver_leaf,Dry Quiver Leaf,modelo,"Greg Zaal, Rico Cilliers",https://polyhaven.com/a/dry_quiver_leaf,CC0,catalogado,,,,,,
-flower_empodium,Flower Empodium,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_empodium,CC0,catalogado,,,,,,
+flower_empodium,Flower Empodium,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_empodium,CC0,N1: flores em manchas no Baixio e na Encosta,flower_empodium_a_LOD0,758,650,0.342,0.394,0.42
 flower_gazania,Flower Gazania,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/flower_gazania,CC0,flores em áreas secas continentais,flower_gazania_f_LOD0,2728,650,0.66,0.649,0.232
-flower_heliophila,Flower Heliophila,modelo,Jenelle van Heerden,https://polyhaven.com/a/flower_heliophila,CC0,catalogado,,,,,,
-flower_stinkkruid,Flower Stinkkruid,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_stinkkruid,CC0,catalogado,,,,,,
+flower_heliophila,Flower Heliophila,modelo,Jenelle van Heerden,https://polyhaven.com/a/flower_heliophila,CC0,N1: acentos claros nas manchas do Baixio e da Encosta,flower_heliophila_small,17593,1452,0.57,0.455,0.448
+flower_stinkkruid,Flower Stinkkruid,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_stinkkruid,CC0,N1: flores altas nas clareiras do Baixio e da Encosta,flower_stinkkruid_b_LOD0,31681,1680,0.66,0.554,0.405
 flower_ursinia,Flower Ursinia,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_ursinia,CC0,flores continentais e costeiras,flower_ursinia_b_LOD0,5806,890,0.65,0.609,0.308
 goegap,Goegap,HDRI,Greg Zaal,https://polyhaven.com/a/goegap,CC0,catalogado,,,,,,
 goegap_road,Goegap Road,HDRI,"Greg Zaal, James Ray Cock",https://polyhaven.com/a/goegap_road,CC0,catalogado,,,,,,
@@ -20,7 +20,7 @@ klippad_dawn_1,Klippad Dawn 1,HDRI,Greg Zaal,https://polyhaven.com/a/klippad_daw
 klippad_dawn_2,Klippad Dawn 2,HDRI,Greg Zaal,https://polyhaven.com/a/klippad_dawn_2,CC0,amostra de cor no lado do amanhecer,,,,,,
 klippad_sunrise_1,Klippad Sunrise 1,HDRI,Greg Zaal,https://polyhaven.com/a/klippad_sunrise_1,CC0,catalogado,,,,,,
 klippad_sunrise_2,Klippad Sunrise 2,HDRI,Greg Zaal,https://polyhaven.com/a/klippad_sunrise_2,CC0,catalogado,,,,,,
-leipoldtia_schultzei,Leipoldtia Schultzei,modelo,Jenelle van Heerden,https://polyhaven.com/a/leipoldtia_schultzei,CC0,catalogado,,,,,,
+leipoldtia_schultzei,Leipoldtia Schultzei,modelo,Jenelle van Heerden,https://polyhaven.com/a/leipoldtia_schultzei,CC0,N1: suculenta florida nos terraços secos da Costa Cortante e das Falésias,leipoldtia_schultzei_Small_LOD0,53920,1479,0.818,0.84,0.277
 namaqualand_boulder_02,Namaqualand Boulder 02,modelo,"Greg Zaal, Rico Cilliers",https://polyhaven.com/a/namaqualand_boulder_02,CC0,rochedos baixos,boulder_02,97964,869,1.3,0.634,0.453
 namaqualand_boulder_03,Namaqualand Boulder 03,modelo,"Jenelle van Heerden, Dario Barresi",https://polyhaven.com/a/namaqualand_boulder_03,CC0,catalogado,,,,,,
 namaqualand_boulder_04,Namaqualand Boulder 04,modelo,Jenelle van Heerden,https://polyhaven.com/a/namaqualand_boulder_04,CC0,catalogado,,,,,,

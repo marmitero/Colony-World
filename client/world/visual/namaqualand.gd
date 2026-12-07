@@ -12,7 +12,15 @@ const GroundMaterials := [
 const Models := [
 	"flower_gazania","flower_ursinia","cheiridopsis_succulent","wild_rooibos_bush",
 	"namaqualand_rocks_01","namaqualand_boulder_02","namaqualand_cliff_01","quiver_tree_01",
+	"flower_empodium","flower_heliophila","flower_stinkkruid","crystalline_iceplant","leipoldtia_schultzei",
 ]
+const N1PlantsPerCell := 18
+const MeadowSpecies := [8,9,10]
+const TerraceSpecies := [11,12]
+const N1Species := {
+	"baixio":MeadowSpecies, "encosta":MeadowSpecies,
+	"costa_cortante":TerraceSpecies, "falesias_trovao":TerraceSpecies,
+}
 # The first entries of each palette supply the main accents; specimen trees stay rare.
 const Mixes := [[], [0,1,0,2,3,4,5,7], [0,1,2,3,3,4,5,7],
 	[1,2,2,3,4,5,6,6], [4,4,5,6,6,4,2,3]]
@@ -105,11 +113,56 @@ func placements(terrain:RefCounted,key:Vector2i,cell_size:float,region_at:Callab
 				if region_at.call(neighbor.x,neighbor.y)!=patch[0]:continue
 				var root_height:=placement_height(terrain,neighbor,authored)
 				if is_finite(root_height):transforms.append(decor_transform(neighbor,root_height,id,rng))
+	add_n1_patches(terrain,key,cell_size,region_at,authored,patches,groups)
 	return groups
+
+func add_n1_patches(terrain:RefCounted,key:Vector2i,cell_size:float,region_at:Callable,authored:Array,
+		patches:Array,groups:Dictionary)->void:
+	var eligible:=patches.filter(func(patch:Array)->bool:return N1Species.has(patch[0]))
+	if eligible.is_empty():return
+	# Separate seed keeps earlier Namaqualand assets in their original positions.
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=hash(Vector3i(key.x,key.y,17641))
+	var bounds:=Rect2(Vector2(key)*cell_size,Vector2.ONE*cell_size)
+	var occupied:=PackedVector2Array()
+	var remaining:=N1PlantsPerCell
+	for group:Array in groups.values():
+		for item:Transform3D in group:
+			occupied.append(Vector2(item.origin.x,item.origin.z))
+	for attempt in 12:
+		var anchor:=bounds.position+Vector2(rng.randf(),rng.randf())*cell_size
+		var patch:=find_patch(eligible,anchor,region_at)
+		if patch.is_empty():continue
+		var strength:=1.0-smoothstep(.24,1.0,anchor.distance_to(patch[1])/float(patch[2]))
+		if rng.randf()>strength*.74:continue
+		var species:Array=N1Species[patch[0]]
+		var id:int=species[rng.randi_range(0,species.size()-1)]
+		var coastal:=id>=TerraceSpecies[0]
+		var added:=0
+		for stem in 5:
+			var point:=anchor if stem==0 else anchor+Vector2.from_angle(rng.randf_range(0,TAU))*rng.randf_range(.65,1.75)
+			if not bounds.has_point(point) or region_at.call(point.x,point.y)!=patch[0]:continue
+			var height:=placement_height(terrain,point,authored)
+			if not is_finite(height) or (coastal and height<.30):continue
+			if overlaps_plant(occupied,point):continue
+			if not groups.has(id):groups[id]=[] as Array[Transform3D]
+			groups[id].append(decor_transform(point,height,id,rng))
+			occupied.append(point)
+			remaining-=1
+			if remaining==0:return
+			added+=1
+			if added>=(3 if coastal else 4):break
+
+func overlaps_plant(points:PackedVector2Array,point:Vector2)->bool:
+	for at in points:
+		if point.distance_squared_to(at)<.52*.52:return true
+	return false
 
 func decor_transform(point:Vector2,height:float,id:int,rng:RandomNumberGenerator)->Transform3D:
 	var scale:=rng.randf_range(.70,1.16)
 	var size:=Vector3(1.08,2.28,1.08)*scale if id<2 else Vector3.ONE*scale
+	if id in MeadowSpecies:size*=Vector3(1.17,2.45,1.17)
+	elif id in TerraceSpecies:size*=Vector3(1.08,1.62,1.08)
 	var basis:=Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(size)
 	return Transform3D(basis,Vector3(point.x,height-.025,point.y))
 

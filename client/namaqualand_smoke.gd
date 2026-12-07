@@ -3,10 +3,11 @@ extends SceneTree
 const World := preload("res://world/bravamar.gd")
 const Nama := preload("res://world/visual/namaqualand.gd")
 const Stations := [
-	["baixio",Vector2(-302,-14),Vector2(-.84,-.54)],
-	["encosta",Vector2(-439,-51),Vector2(-1,.55)],
-	["costa_cortante",Vector2(1777,-583),Vector2(-.15,-1)],
-	["falesias_trovao",Vector2(2276,-812),Vector2(.85,-.5)],
+	["baixio",Vector2(-308,-56),Vector2(-.84,-.54),8],
+	["encosta",Vector2(-530,-54),Vector2(1,-.55),9],
+	["encosta",Vector2(-621,-37),Vector2(.8,.5),10],
+	["costa_cortante",Vector2(1777,-592),Vector2(-.15,-1),11],
+	["falesias_trovao",Vector2(2280,-812),Vector2(.85,-.5),12],
 ]
 
 func _initialize()->void:
@@ -34,6 +35,7 @@ func run()->void:
 	var unique_names:Dictionary={}
 	for region:String in Nama.Clusters:
 		var hits:=0
+		var n1_counts:Dictionary={}
 		for cluster:Vector3 in Nama.Clusters[region]:
 			var at:=Vector2(cluster.x,cluster.y)
 			world.update_visual_cells(at,true)
@@ -44,12 +46,22 @@ func run()->void:
 					for item:Transform3D in groups[id]:
 						var pos:=item.origin
 						var point:=Vector2(pos.x,pos.z)
-						if world.inland_region_at(point.x,point.y)==region:hits+=1
+						var at_region:=world.inland_region_at(point.x,point.y)
+						if at_region==region:hits+=1
+						if id>=Nama.MeadowSpecies[0]:
+							if not Nama.N1Species.get(at_region,[]).has(id) or (id in Nama.TerraceSpecies and pos.y<.274):
+								push_error("Espécie N1 fora da região ou acima da arrebentação: %s %s"%[Nama.Models[id],at_region])
+								ok=false
+							if at_region==region:n1_counts[id]=true
 						if absf(world.ground_at(point)-pos.y)>=.09 or world.terrain.trails.coverage(point)>.12:
 							push_error("Posição de decoração: %s terreno %.2f"%[pos,world.ground_at(point)])
 							ok=false
 		print("Namaqualand ",region," ",hits)
 		ok=hits>0 and ok
+		for id:int in Nama.N1Species.get(region,[]):
+			if not n1_counts.has(id):
+				push_error("Espécie N1 ausente em %s: %s"%[region,Nama.Models[id]])
+				ok=false
 	if unique_names.size()!=Nama.Models.size():
 		push_error("Variedades encontradas: "+str(unique_names.keys()))
 		ok=false
@@ -99,17 +111,17 @@ func photos(world:Node3D,folder:String)->bool:
 		var facing:Vector2=station[2].normalized()
 		world.map_id=station[0]
 		world.update_visual_cells(at,true)
-		var preferred:=0 if station[0]=="encosta" or station[0]=="baixio" else 2
+		var preferred:int=station[3]
 		var target:=nearest_decoration(world,at,preferred)
-		var eye:=target-facing*3.2
+		var eye:=target-facing*2.5
 		world.shoreline.focus(at)
-		world.camera.look_at_from_position(Vector3(eye.x,world.ground_at(eye)+2.4,eye.y),
+		world.camera.look_at_from_position(Vector3(eye.x,world.ground_at(eye)+1.75,eye.y),
 			Vector3(target.x,world.ground_at(target)+.28,target.y))
 		for mode in ["antes","normal","leve"]:
 			world.set_low_effects(mode=="leve")
-			for group in decorations(world):group.visible=mode!="antes"
-			for id:Vector4i in world.palette.ground_materials:
-				if id.z>=4:world.palette.ground_materials[id].set_shader_parameter("nama_detail",mode!="antes")
+			for group in decorations(world):
+				var model_id:=Nama.Models.find(String(group.name).trim_prefix("Namaqualand_"))
+				group.visible=mode!="antes" or model_id<Nama.MeadowSpecies[0]
 			world.day_cycle.anchor=2430.0 if station[0]=="falesias_trovao" else 1720.0
 			world.day_cycle.elapsed=1.0
 			world.update_daylight(8.0)
@@ -117,7 +129,7 @@ func photos(world:Node3D,folder:String)->bool:
 			for i in 2:
 				await process_frame
 				await RenderingServer.frame_post_draw
-			var target_path:=folder.path_join("%s-%s.jpg"%[station[0],mode])
+			var target_path:=folder.path_join("%s-%s.jpg"%[Nama.Models[preferred],mode])
 			if root.get_texture().get_image().save_jpg(target_path,.89)!=OK:return false
 	return true
 
