@@ -4,6 +4,11 @@ render_mode cull_disabled, diffuse_burley, specular_disabled, fog_disabled;
 uniform bool detail = true;
 uniform bool meadow = false;
 uniform bool exposed_rock = false;
+uniform bool nama_detail = false;
+uniform sampler2D nama_sediment_color : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D nama_sediment_surface : filter_linear_mipmap, repeat_enable;
+uniform sampler2D nama_rock_color : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D nama_rock_surface : filter_linear_mipmap, repeat_enable;
 uniform sampler2D world_grade : filter_linear, repeat_disable;
 uniform vec4 world_grade_extent;
 uniform float soil : hint_range(0.0, 1.0) = 0.25;
@@ -63,8 +68,9 @@ void fragment() {
 		float litter = patches(point*2.1)*.57 + patches(point*5.2)*.43;
 		base = mix(understory * (.79+.38*litter),base,grade_weight*.8);
 	}
+	float shore = use_coast ? shore_distance(point) : -20.0;
 	if (use_coast) {
-		float distance = shore_distance(point);
+		float distance = shore;
 		float sand_cover = smoothstep(-14.0,-.7,distance+large*5.2+small*2.7-3.5);
 		sand_cover *= 1.0-smoothstep(.18,1.9,world_position.y);
 		// Split the straight sand edge into curved patches near the tidal mouth.
@@ -84,8 +90,36 @@ void fragment() {
 		base *= mix(1.0, .84 + grain * .31, close_fade);
 	}
 	float roughness=.96;
+	float path=use_trails ? trail_mask(point) : 0.0;
+	if (nama_detail) {
+		float distance_fade = 1.0-smoothstep(16.0,35.0,length(VERTEX));
+		float amount = distance_fade*(1.0-grade_weight)*smoothstep(.23,.72,large+.10*small);
+		amount *= smoothstep(-.2,.06,world_position.y);
+		if (use_trails) amount *= 1.0-smoothstep(.08,.62,path);
+		if (use_coast) amount *= 1.0-smoothstep(-8.0,-1.6,shore);
+		if (amount>.01) {
+			vec3 world_normal = normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+			float stone = max(1.0-smoothstep(.68,.84,up),smoothstep(.61,.76,large));
+			vec2 cliff_uv = vec2(dot(point,abs(world_normal.x)>abs(world_normal.z)?
+				vec2(0,1):vec2(1,0)),world_position.y);
+			vec2 uv=point*.63;
+			vec2 rock_uv=up<.69 ? cliff_uv*.52 : uv;
+			vec3 pigment=vec3(0.0);
+			if (stone<.999) pigment += texture(nama_sediment_color,uv).rgb*(1.0-stone);
+			if (stone>.001) pigment += texture(nama_rock_color,rock_uv).rgb*stone;
+			float luminance = dot(pigment,vec3(.2126,.7152,.0722));
+			vec3 mottled = base*(.69 + .70*sqrt(luminance)) + pigment*.095;
+			base = mix(base,mottled,amount*.74);
+			if (detail) {
+				vec3 relief=vec3(0.0);
+				if (stone<.999) relief += texture(nama_sediment_surface,uv).rgb*(1.0-stone);
+				if (stone>.001) relief += texture(nama_rock_surface,rock_uv).rgb*stone;
+				if (up>.78) NORMAL=trail_normal(NORMAL,(relief.rg*2.0-1.0)*amount*.28,VIEW_MATRIX,INV_VIEW_MATRIX);
+				roughness=mix(roughness,relief.b,amount*.54);
+			}
+		}
+	}
 	if (use_trails) {
-		float path=trail_mask(point);
 		float edge=(large-.5)*.13+(small-.5)*.17;
 		float cover=smoothstep(.15,.77,path+edge*smoothstep(.03,.28,path));
 		if (cover>.001) {

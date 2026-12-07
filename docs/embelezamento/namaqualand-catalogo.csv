@@ -1,0 +1,46 @@
+id,nome,tipo,autoria,url,licenca,uso,variante_gltf,triangulos_origem,triangulos_derivado,largura_m,profundidade_m,altura_m
+bark_debris_01,Bark Debris 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/bark_debris_01,CC0,catalogado,,,,,,
+cheiridopsis_succulent,Cheiridopsis Succulent,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/cheiridopsis_succulent,CC0,suculentas em clareiras e terraços secos,cheiridopsis_succulent_a_LOD0,1567,550,0.434,0.382,0.4
+cliff_side,Cliff Side,textura,"James Ray Cock, Jenelle van Heerden, Dario Barresi",https://polyhaven.com/a/cliff_side,CC0,pedra das falésias marítimas,,,,,,
+crystalline_iceplant,Crystalline Iceplant,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/crystalline_iceplant,CC0,catalogado,,,,,,
+dead_quiver_branch_01,Dead Quiver Branch 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/dead_quiver_branch_01,CC0,catalogado,,,,,,
+dead_quiver_branch_02,Dead Quiver Branch 02,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/dead_quiver_branch_02,CC0,catalogado,,,,,,
+dead_quiver_trunk,Dead Quiver Trunk,modelo,"James Ray Cock, Dario Barresi, Rico Cilliers",https://polyhaven.com/a/dead_quiver_trunk,CC0,catalogado,,,,,,
+didelta_spinosa,Didelta Spinosa,modelo,Jenelle van Heerden,https://polyhaven.com/a/didelta_spinosa,CC0,catalogado,,,,,,
+dry_quiver_leaf,Dry Quiver Leaf,modelo,"Greg Zaal, Rico Cilliers",https://polyhaven.com/a/dry_quiver_leaf,CC0,catalogado,,,,,,
+flower_empodium,Flower Empodium,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_empodium,CC0,catalogado,,,,,,
+flower_gazania,Flower Gazania,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/flower_gazania,CC0,flores em áreas secas continentais,flower_gazania_f_LOD0,2728,650,0.66,0.649,0.232
+flower_heliophila,Flower Heliophila,modelo,Jenelle van Heerden,https://polyhaven.com/a/flower_heliophila,CC0,catalogado,,,,,,
+flower_stinkkruid,Flower Stinkkruid,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_stinkkruid,CC0,catalogado,,,,,,
+flower_ursinia,Flower Ursinia,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/flower_ursinia,CC0,flores continentais e costeiras,flower_ursinia_b_LOD0,5806,890,0.65,0.609,0.308
+goegap,Goegap,HDRI,Greg Zaal,https://polyhaven.com/a/goegap,CC0,catalogado,,,,,,
+goegap_road,Goegap Road,HDRI,"Greg Zaal, James Ray Cock",https://polyhaven.com/a/goegap_road,CC0,catalogado,,,,,,
+gravelly_sand,Gravelly Sand,textura,Dario Barresi,https://polyhaven.com/a/gravelly_sand,CC0,sedimento do Baixio e da costa vulcânica,,,,,,
+klippad_dawn_1,Klippad Dawn 1,HDRI,Greg Zaal,https://polyhaven.com/a/klippad_dawn_1,CC0,catalogado,,,,,,
+klippad_dawn_2,Klippad Dawn 2,HDRI,Greg Zaal,https://polyhaven.com/a/klippad_dawn_2,CC0,amostra de cor no lado do amanhecer,,,,,,
+klippad_sunrise_1,Klippad Sunrise 1,HDRI,Greg Zaal,https://polyhaven.com/a/klippad_sunrise_1,CC0,catalogado,,,,,,
+klippad_sunrise_2,Klippad Sunrise 2,HDRI,Greg Zaal,https://polyhaven.com/a/klippad_sunrise_2,CC0,catalogado,,,,,,
+leipoldtia_schultzei,Leipoldtia Schultzei,modelo,Jenelle van Heerden,https://polyhaven.com/a/leipoldtia_schultzei,CC0,catalogado,,,,,,
+namaqualand_boulder_02,Namaqualand Boulder 02,modelo,"Greg Zaal, Rico Cilliers",https://polyhaven.com/a/namaqualand_boulder_02,CC0,rochedos baixos,boulder_02,97964,869,1.3,0.634,0.453
+namaqualand_boulder_03,Namaqualand Boulder 03,modelo,"Jenelle van Heerden, Dario Barresi",https://polyhaven.com/a/namaqualand_boulder_03,CC0,catalogado,,,,,,
+namaqualand_boulder_04,Namaqualand Boulder 04,modelo,Jenelle van Heerden,https://polyhaven.com/a/namaqualand_boulder_04,CC0,catalogado,,,,,,
+namaqualand_boulder_05,Namaqualand Boulder 05,modelo,"Jenelle van Heerden, Dario Barresi",https://polyhaven.com/a/namaqualand_boulder_05,CC0,catalogado,,,,,,
+namaqualand_boulder_06,Namaqualand Boulder 06,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/namaqualand_boulder_06,CC0,catalogado,,,,,,
+namaqualand_boulders_01,Namaqualand Boulders 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/namaqualand_boulders_01,CC0,catalogado,,,,,,
+namaqualand_cliff_01,Namaqualand Cliff 01,modelo,"Jenelle van Heerden, Rico Cilliers",https://polyhaven.com/a/namaqualand_cliff_01,CC0,afloramentos rochosos baixos,drone_rock_01,94369,1050,1.118,0.593,0.67
+namaqualand_cliff_02,Namaqualand Cliff 02,modelo,"Dario Barresi, Rico Cilliers",https://polyhaven.com/a/namaqualand_cliff_02,CC0,catalogado,,,,,,
+namaqualand_rocks_01,Namaqualand Rocks 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/namaqualand_rocks_01,CC0,pedras em grupos,namaqualand_rocks_02_a,13582,389,0.387,0.37,0.26
+namaqualand_stones_01,Namaqualand Stones 01,modelo,"Greg Zaal, Jenelle van Heerden",https://polyhaven.com/a/namaqualand_stones_01,CC0,catalogado,,,,,,
+othonna_cerarioides,Othonna Cerarioides,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/othonna_cerarioides,CC0,catalogado,,,,,,
+quiver_tree_01,Quiver Tree 01,modelo,"James Ray Cock, Dario Barresi, Rico Cilliers",https://polyhaven.com/a/quiver_tree_01,CC0,árvore jovem pontual no continente,quiver_tree_01,150124,1750,0.731,0.599,1.68
+quiver_tree_02,Quiver Tree 02,modelo,"Dario Barresi, Rico Cilliers",https://polyhaven.com/a/quiver_tree_02,CC0,catalogado,,,,,,
+rock_face,Rock Face,textura,"Greg Zaal, Dario Barresi",https://polyhaven.com/a/rock_face,CC0,pedra do Baixio,,,,,,
+rogland_clear_night,Rogland Clear Night,HDRI,Greg Zaal,https://polyhaven.com/a/rogland_clear_night,CC0,catalogado,,,,,,
+rogland_moonlit_night,Rogland Moonlit Night,HDRI,Greg Zaal,https://polyhaven.com/a/rogland_moonlit_night,CC0,catalogado,,,,,,
+rogland_overcast,Rogland Overcast,HDRI,Greg Zaal,https://polyhaven.com/a/rogland_overcast,CC0,catalogado,,,,,,
+rogland_sunset,Rogland Sunset,HDRI,Greg Zaal,https://polyhaven.com/a/rogland_sunset,CC0,amostra de cor no lado do poente,,,,,,
+sandy_gravel_02,Sandy Gravel 02,textura,Dario Barresi,https://polyhaven.com/a/sandy_gravel_02,CC0,"sedimento da Encosta, da Muralha e de falésias",,,,,,
+searsia_burchellii,Searsia Burchellii,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/searsia_burchellii,CC0,catalogado,,,,,,
+searsia_lucida,Searsia Lucida,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/searsia_lucida,CC0,catalogado,,,,,,
+tiger_rock,Tiger Rock,textura,Dario Barresi,https://polyhaven.com/a/tiger_rock,CC0,"pedra da Encosta, da Muralha e da costa vulcânica",,,,,,
+wild_rooibos_bush,Wild Rooibos Bush,modelo,"James Ray Cock, Jenelle van Heerden",https://polyhaven.com/a/wild_rooibos_bush,CC0,moitas em chão seco,wild_rooibos_bush_a,13151,780,0.762,0.922,0.59

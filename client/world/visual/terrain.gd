@@ -189,11 +189,15 @@ func under_crown(point:Vector2)->bool:
 				closest=minf(closest,point.distance_squared_to(crown))
 	return closest>=6.25 and closest<=43.56
 
-func grass_sample(point:Vector2)->Vector4:
-	var cell:=key(point)
-	for exclusion in grass_exclusions.get(cell,[]):
+func excluded(point:Vector2)->bool:
+	for exclusion in grass_exclusions.get(key(point),[]):
 		var local:Vector2=(point-exclusion[0]).rotated(exclusion[2]).abs()
-		if local.x<exclusion[1].x and local.y<exclusion[1].y:return Vector4(0,0,0,-INF)
+		if local.x<exclusion[1].x and local.y<exclusion[1].y:return true
+	return false
+
+func grass_sample(point:Vector2)->Vector4:
+	if excluded(point):return Vector4(0,0,0,-INF)
+	var cell:=key(point)
 	var selected:=Vector4(0,0,0,-INF)
 	for patch in grass_faces.get(cell,[]):
 		var height:=triangle_height(point,patch[0])

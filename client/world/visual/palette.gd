@@ -1,6 +1,7 @@
 extends RefCounted
 
 const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
+const Namaqualand=preload("res://world/visual/namaqualand.gd")
 const Biomes=preload("res://world/visual/world_biomes.gd")
 const Ground=preload("res://world/visual/ground.gdshader")
 const DaylightSky=preload("res://world/visual/daylight_sky.gdshader")
@@ -50,8 +51,8 @@ func sky_dome()->MeshInstance3D:
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return dome
 
-func ground(distant:bool,road:bool,meadow:bool,trails:RefCounted=null,rock:bool=false)->ShaderMaterial:
-	var id:=Vector4i(int(distant),int(road),int(meadow)+2*int(rock),int(trails!=null))
+func ground(distant:bool,road:bool,meadow:bool,trails:RefCounted=null,rock:bool=false,nama_profile:int=0)->ShaderMaterial:
+	var id:=Vector4i(int(distant),int(road),int(meadow)+2*int(rock)+4*nama_profile,int(trails!=null))
 	if not ground_materials.has(id):
 		var mat:=ShaderMaterial.new()
 		mat.shader=Ground
@@ -63,6 +64,7 @@ func ground(distant:bool,road:bool,meadow:bool,trails:RefCounted=null,rock:bool=
 			mat.set_shader_parameter("use_trails",true)
 			trails.bind(mat)
 			biomes.bind_grade(mat)
+		Namaqualand.bind_ground(mat,nama_profile)
 		ground_materials[id]=mat
 	return ground_materials[id]
 

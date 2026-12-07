@@ -35,6 +35,10 @@ sky_twilight={
 "type": "float",
 "value": 0.0
 }
+sky_nama_horizon={
+"type": "vec4",
+"value": Vector4(0.58, 0.73, 1, 0)
+}
 sky_cloud_shift={
 "type": "vec2",
 "value": Vector2(0, 0)

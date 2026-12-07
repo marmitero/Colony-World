@@ -24,6 +24,7 @@ var terrain:=OutdoorTerrain.new()
 var palette:=OutdoorPalette.new()
 const OutdoorWind=preload("res://world/visual/outdoor_wind.gd")
 var outdoor_wind:=OutdoorWind.new()
+const Namaqualand=preload("res://world/visual/namaqualand.gd")
 const WorldBiomes=preload("res://world/visual/world_biomes.gd")
 const Daylight=preload("res://world/visual/daylight.gd")
 var day_cycle:=Daylight.new()
@@ -116,6 +117,8 @@ var sky_dome:MeshInstance3D
 var region_env:Environment
 var label_clock:=0.0
 var region_sun:DirectionalLight3D
+var namaqualand:=Namaqualand.new()
+var nama_horizon_strength:=0.0
 var region_light_tint:=Color("#ffe0b8")
 var region_ambient_tint:=Color("#e0e6df")
 const CELL_SIZE:=24.0
@@ -220,6 +223,7 @@ func _ready()->void:
 			placement["z"]+=origin[1]
 			add_public_placement(placement)
 	palette.biomes.build_grade()
+	namaqualand.index_clusters(CELL_SIZE)
 	var port_footprints:=prepare_surfaces()
 	for npc in JSON.parse_string(FileAccess.get_file_as_string("res://world/npcs.json")):
 		npc_catalog[npc["id"]]=npc
@@ -475,7 +479,10 @@ func prepare_surfaces()->Array[Rect2]:
 			if mesh.get("authored_relief",false):
 				terrain.index(mesh,terrain.surfaces)
 				mesh["raised"]=true
-			else:mesh["raised"]=terrain.prepare_ground(mesh)
+			else:
+				mesh["raised"]=terrain.prepare_ground(mesh)
+				if not mesh["raised"] and Namaqualand.surface_profile(id)>0:
+					terrain.index(mesh,terrain.surfaces)
 			mesh["grass"]=not mesh.get("bare_ground",false) and not id.begins_with("rust_") and not id.begins_with("muralha_")
 			if mesh["grass"]:terrain.index(mesh,terrain.grass_faces,false,-.25,Color(mesh["color"]))
 	for mesh in authored_surfaces:
@@ -605,6 +612,7 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 			public_root.add_child(root)
 			visual_cell_roots[key]=root
 			palette.dress_bank(root,visual_cells[key]["reeds"],visual_cells[key]["reed_sizes"],key)
+			namaqualand.scatter(root,terrain,key,CELL_SIZE,inland_region_at,visual_cells[key]["props"],palette)
 		var cell:Dictionary=visual_cells[key]
 		var surfaces:Array=cell["surfaces"]
 		var props:Array=cell["props"]
@@ -819,7 +827,11 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	st.index()
 	var distant:bool=data.get("distant",false)
 	var is_water:bool=data.get("water",false)
-	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,data.get("road",false),data.get("grass",false),terrain.trails if data.get("ground",false) or data.get("littoral",false) else null,data.get("exposed_rock",false))
+	var has_ground:bool=data.get("ground",false)
+	var nama_profile:=Namaqualand.surface_profile(data["id"]) if has_ground and not distant else 0
+	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,
+		data.get("road",false),data.get("grass",false),terrain.trails if has_ground or data.get("littoral",false) else null,
+		data.get("exposed_rock",false),nama_profile)
 	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
 	if data.get("magma",false):
 		if fissure_material==null:
@@ -1030,6 +1042,8 @@ func update_daylight(delta:float)->void:
 	var ambient_target:Color=profile[1]
 	var visibility:Vector2=profile[2]
 	var blend:=1.0-exp(-delta*.84)
+	var has_nama:=instance_id=="" and Namaqualand.Profiles.has(map_id)
+	nama_horizon_strength=lerpf(nama_horizon_strength,1.0 if has_nama else 0.0,blend)
 	region_light_tint=region_light_tint.lerp(light_target,blend)
 	region_ambient_tint=region_ambient_tint.lerp(ambient_target,blend)
 	if instance_id=="":
@@ -1039,6 +1053,9 @@ func update_daylight(delta:float)->void:
 			Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
 	day_cycle.illuminate(region_sun,region_env,outdoor_wind.cloud_shift,region_light_tint,
 		region_ambient_tint,instance_id!="",low_effects)
+	var sky_sample:=Namaqualand.DawnLight if day_cycle.sun_direction.x>=0 else Namaqualand.SunsetLight
+	RenderingServer.global_shader_parameter_set("sky_nama_horizon",
+		Vector4(sky_sample.x,sky_sample.y,sky_sample.z,nama_horizon_strength))
 
 func _process(delta:float)->void:
 	if not is_instance_valid(camera):return

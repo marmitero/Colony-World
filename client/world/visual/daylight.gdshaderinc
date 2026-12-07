@@ -2,6 +2,7 @@ global uniform vec3 sky_sun_direction;
 global uniform float sky_daylight;
 global uniform float sky_twilight;
 global uniform vec2 sky_cloud_shift;
+global uniform vec4 sky_nama_horizon;
 
 vec3 atmospheric_color(vec3 direction) {
 	float height = clamp(direction.y, 0.0, 1.0);
@@ -12,6 +13,9 @@ vec3 atmospheric_color(vec3 direction) {
 	vec3 rim = mix(vec3(.105,.153,.26),vec3(.71,.83,.84),sky_daylight);
 	vec3 sunset = mix(vec3(.60,.28,.33),vec3(1.0,.57,.31),pow(heading,3.0));
 	rim = mix(rim,sunset,sky_twilight*.87);
+	float last_light = 1.0-smoothstep(.07,.38,abs(sky_sun_direction.y));
+	float sample_weight = sky_nama_horizon.w*last_light*(1.0-pow(heading,5.0))*.24;
+	rim = mix(rim,sky_nama_horizon.xyz*.70,sample_weight);
 	return mix(zenith,rim,horizon);
 }
 

@@ -6,6 +6,8 @@ Planejamento de 06/12/2026, após a I09. Ordem de trabalho proposta: E01–E08, 
 
 A referência mostra um vale em que a estrada de terra, a linha das copas e o curso da água ajudam a localizar a vila de longe. O preenchimento vem da alternância entre clareiras, grupos de árvores de tamanhos diferentes e manchas de vegetação baixa. Em Colony World, manter essa leitura também na câmera ao nível do personagem. Preservar o basalto exposto da Ponta, o terreno mineral do Baixio, os juncais da Várzea e as clareiras de caça do Bosque. Em regiões antigas, substituir fileiras que funcionavam como fim de mapa por encostas e manchas que continuem pelos dois lados da divisa.
 
+Um [lote complementar de ambientação com a coleção Namaqualand](embelezamento/NAMAQUALAND.md) está em validação após a E07.
+
 ## Sequência e critérios de entrega
 
 | Lote | Trabalho | Como aceitar |

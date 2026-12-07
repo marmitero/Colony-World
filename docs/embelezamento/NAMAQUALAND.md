@@ -1,0 +1,26 @@
+# Namaqualand no Colony World
+
+**Em validação.** A coleção do Poly Haven contém 45 assets CC0, sendo 30 modelos, cinco texturas e dez HDRIs. A referência da cena veio do render e do artigo oficiais. O arquivo Blender completo tem cerca de 1,15 GB e o mapa ilustrado usa a alternância entre corredores de areia, rocha exposta, arbustos baixos e manchas de flores.
+
+| Fonte | Uso no jogo |
+|---|---|
+| Gazania, Ursinia, Cheiridopsis e Wild Rooibos | Manchas de flores e suculentas entre as touceiras e arbustos existentes |
+| Boulder 02, Cliff 01 e Rocks 01 | Pedras e afloramentos pequenos nas encostas e terraços |
+| Quiver Tree 01 | Espécimes jovens, espaçados nos trechos secos continentais |
+| Gravelly Sand e Sandy Gravel 02 | Variação em manchas no solo fora das trilhas |
+| Rock Face, Cliff Side e Tiger Rock | Textura, relevo por mapa de normais e rugosidade nos afloramentos |
+| Klippad Dawn 2 e Rogland Sunset | Amostras de cor da faixa do céu acima do horizonte, misturadas ao amanhecer e ao poente pelo mesmo shader usado no céu e nos reflexos |
+
+As composições foram aplicadas no Baixio, Encosta, Muralha, Costa Cortante, Escarpa, Falésias, Vale e Ponta. Vegetação, texturas e modelos novos compõem as áreas já construídas. Pedras e plantas são decoração baixa, verificadas contra posicionamentos, água, inclinações altas e a máscara dos caminhos. Os modelos estáticos foram reduzidos a 389–1.750 triângulos por peça, com mapas embutidos nos GLBs. As texturas de solo usam mapas de 384 × 384 e perdem influência junto às passagens, margens e à distância. O perfil Leve reduz as instâncias visíveis e usa o mapa de cor do solo. A operação aproveita as células visuais de 24 m e o agrupamento de instâncias existente.
+
+O [catálogo por asset](namaqualand-catalogo.csv) registra os 45 itens e as escolhas desta aplicação. O [manifesto de origem](namaqualand-origem.csv) identifica cada arquivo utilizado, URL e SHA-256. A conversão usou Blender 4.3.2, com recorte das variações, pivô inferior em metros, redução de malha, ajuste de saturação e texturas embutidas. Para os HDRIs, foram extraídas as medianas RGB lineares de uma faixa acima do horizonte, com corte dos extremos de luminância.
+
+![Comparação do mesmo trecho antes e depois, nos perfis Normal e Leve](namaqualand-comparacao.jpg)
+
+A verificação inclui texturas carregadas no Godot, ancoragem no chão, preservação do caminho e distribuição determinística ao recarregar a célula. As capturas comparam o mesmo enquadramento nos perfis Normal e Leve com o Godot 4.7.2 em Compatibility. A medição de FPS em vídeo integrado do Windows continua na etapa de otimização.
+
+Para testar a prévia, extraia o ZIP da branch `validacao/namaqualand` em uma pasta própria e abra o `jogar.bat` dela com o jogo anterior fechado.
+
+- [Coleção](https://polyhaven.com/collections/namaqualand)
+- [Cena e artigo do Poly Haven](https://blog.polyhaven.com/namaqualand/)
+- [Licença CC0](https://polyhaven.com/license)
