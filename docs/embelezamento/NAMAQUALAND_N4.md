@@ -1,6 +1,6 @@
 # Namaqualand N4 — Madeira seca e detritos naturais
 
-**Implementada em prévia para validação.** A etapa acrescenta **66 peças decorativas** em 15 grupos na Encosta das Brasas, na Muralha Rubra e na Ponta da Tempestade. Cascas e folhas se acumulam no entorno de árvores e vestígios. Galhos secos e troncos caídos ocupam as clareiras e as bordas secas, fora dos caminhos e dos pontos de coleta.
+**Aprovada e publicada na `main` em 07/12/2026.** A etapa acrescenta **66 peças decorativas** em 15 grupos na Encosta das Brasas, na Muralha Rubra e na Ponta da Tempestade. Cascas e folhas se acumulam no entorno de árvores e vestígios. Galhos secos e troncos caídos ocupam as clareiras e as bordas secas, fora dos caminhos e dos pontos de coleta.
 
 | Modelo | Aplicação | Triângulos |
 |---|---|---:|
