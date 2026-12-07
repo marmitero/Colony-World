@@ -3,6 +3,9 @@ global uniform float sky_daylight;
 global uniform float sky_twilight;
 global uniform vec2 sky_cloud_shift;
 global uniform vec4 sky_nama_horizon;
+global uniform vec4 sky_grade_horizon;
+global uniform vec3 sky_grade_zenith;
+global uniform vec4 sky_grade_glow;
 
 vec3 atmospheric_color(vec3 direction) {
 	float height = clamp(direction.y, 0.0, 1.0);
@@ -16,6 +19,11 @@ vec3 atmospheric_color(vec3 direction) {
 	float last_light = 1.0-smoothstep(.07,.38,abs(sky_sun_direction.y));
 	float sample_weight = sky_nama_horizon.w*last_light*(1.0-pow(heading,5.0))*.24;
 	rim = mix(rim,sky_nama_horizon.xyz*.70,sample_weight);
+	zenith = mix(zenith,sky_grade_zenith,sky_grade_horizon.w*.5);
+	rim = mix(rim,sky_grade_horizon.xyz,sky_grade_horizon.w*.48);
+	float east = pow(heading,4.0)*sky_grade_glow.w;
+	vec3 dawn = sky_grade_glow.xyz * mix(.30,.91,sky_daylight);
+	rim = mix(rim,dawn,east*.5);
 	return mix(zenith,rim,horizon);
 }
 
@@ -27,7 +35,8 @@ float sun_radius() {
 const float MOON_RADIUS = .119;
 
 vec3 sun_halo_color() {
-	return mix(vec3(1.0,.91,.73),vec3(1.0,.62,.34),sky_twilight);
+	vec3 halo = mix(vec3(1.0,.91,.73),vec3(1.0,.62,.34),sky_twilight);
+	return mix(halo,sky_grade_glow.xyz,sky_grade_glow.w*.33);
 }
 
 vec3 celestial_glow(vec3 direction) {

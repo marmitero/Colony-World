@@ -179,3 +179,8 @@ dry_quiver_leaf,textures/dry_quiver_leaf_nor_gl_1k.jpg,https://dl.polyhaven.org/
 dry_quiver_leaf,textures/dry_quiver_leaf_arm_1k.jpg,https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dry_quiver_leaf/dry_quiver_leaf_arm_1k.jpg,aeaa717a0d12fc95d9488c3fd7dc0ad7e4790e6b9c0b8137dbeb1fd3d6a78d57
 dry_quiver_leaf,textures/dry_quiver_leaf_diff_1k.jpg,https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dry_quiver_leaf/dry_quiver_leaf_diff_1k.jpg,c2284188ad31640ff6d42fffe76733b800389aa3782212b8f9a0f11f238ddc36
 dry_quiver_leaf,dry_quiver_leaf.bin,https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dry_quiver_leaf/dry_quiver_leaf.bin,a750ec4a371d2b1c0cbcdd0d94d885cd12dc26c38730683176c5a2ad471cd6f1
+goegap,goegap_1k.hdr,https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/goegap_1k.hdr,56bb97ac7fcbfcbc91116adfb96e26b9da54475dabb7ec2c442f41bf99cda085
+goegap_road,goegap_road_1k.hdr,https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/goegap_road_1k.hdr,544775ddc487ba57b5710685aa3a1f073bb46def36c8ca9f96d8eb0f049d097a
+klippad_dawn_1,klippad_dawn_1_1k.hdr,https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/klippad_dawn_1_1k.hdr,768b969e52ef1ed64ef28fea3f9f4d6bbd718ec172c02efd83c4fe96f6b9c232
+klippad_sunrise_1,klippad_sunrise_1_1k.hdr,https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/klippad_sunrise_1_1k.hdr,497d9d9410292079e58d204ea02dde2e0500142fc122c2638efa8d10aeed85bd
+klippad_sunrise_2,klippad_sunrise_2_1k.hdr,https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/klippad_sunrise_2_1k.hdr,ab36ba8538ffa9a4ae90497b76eeab4bd7cd2233f7572c295381ecfaff1de6bb

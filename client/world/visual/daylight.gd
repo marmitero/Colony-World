@@ -3,6 +3,7 @@ extends RefCounted
 
 const CYCLE_SECONDS := 3600.0
 const LIGHT_INTERVAL := 1.0/15.0
+const NamaqualandDay := preload("res://world/visual/namaqualand_day.gd")
 
 var last_server_ms := 0
 var anchor := 1800.0
@@ -48,7 +49,7 @@ func sample(seconds:float)->void:
 	twilight=(1.0-smoothstep(.05,.39,absf(sun_direction.y)))*smoothstep(-.23,-.07,sun_direction.y)
 
 func illuminate(sun:DirectionalLight3D,env:Environment,cloud_shift:Vector2,light_tint:Color,
-		ambient_tint:Color,indoors:bool,reduced:bool)->void:
+		ambient_tint:Color,indoors:bool,reduced:bool,dry_light:float)->void:
 	if elapsed<LIGHT_INTERVAL:return
 	elapsed=fmod(elapsed,LIGHT_INTERVAL)
 	sample(visual_time())
@@ -64,7 +65,18 @@ func illuminate(sun:DirectionalLight3D,env:Environment,cloud_shift:Vector2,light
 	facing.y=maxf(.16,facing.y)
 	sun.look_at_from_position(Vector3.ZERO,-facing,Vector3.UP)
 	var low_sun:=solar_glow(axis.y) if not indoors else 0.0
+	var hour:=fposmod(visual_time(),CYCLE_SECONDS)*24.0/CYCLE_SECONDS
+	var strength:=0.0 if indoors else NamaqualandDay.weight(hour)
+	var grade:=NamaqualandDay.sample(hour,dry_light)
+	var rim:=grade[1].lerp(Vector3.ONE,.21)*lerpf(.28,.86,day)
+	var zenith:=grade[0]*lerpf(.13,.81,day)
+	var sunrise:=(1.0-smoothstep(6.90,9.40,hour))*strength
+	var glow:=grade[2]
+	RenderingServer.global_shader_parameter_set("sky_grade_horizon",Vector4(rim.x,rim.y,rim.z,strength))
+	RenderingServer.global_shader_parameter_set("sky_grade_zenith",zenith)
+	RenderingServer.global_shader_parameter_set("sky_grade_glow",Vector4(glow.x,glow.y,glow.z,sunrise))
 	sun.light_color=Color("#c0d6ff").lerp(light_tint,day).lerp(Color("#ffb570"),maxf(warm*.73,low_sun*.52))
+	sun.light_color=sun.light_color.lerp(Color(glow.x,glow.y,glow.z),sunrise*low_sun*.25)
 	var solar:=smoothstep(-.015,.38,axis.y)
 	var lunar:=smoothstep(.03,.35,-axis.y)
 	sun.light_energy=.28*lunar+.98*solar+.14*low_sun
@@ -73,6 +85,7 @@ func illuminate(sun:DirectionalLight3D,env:Environment,cloud_shift:Vector2,light
 	env.ambient_light_color=Color("#b3c2de").lerp(ambient_tint,day).lerp(Color("#e1a690"),warm*.30)
 	env.ambient_light_energy=lerpf(.50,.70,day)-low_sun*.095
 	env.background_color=Color("#202b43").lerp(Color("#abc7c7"),day).lerp(Color("#c28e79"),warm*.58)
+	env.background_color=env.background_color.lerp(Color(rim.x,rim.y,rim.z).linear_to_srgb(),strength*.28)
 	env.fog_light_color=env.background_color
 	env.adjustment_enabled=not indoors
 	env.adjustment_brightness=lerpf(1.075,1.0,day)

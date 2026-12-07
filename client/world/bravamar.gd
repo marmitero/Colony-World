@@ -119,6 +119,7 @@ var label_clock:=0.0
 var region_sun:DirectionalLight3D
 var namaqualand:=Namaqualand.new()
 var nama_horizon_strength:=0.0
+var nama_dry_light:=0.0
 var region_light_tint:=Color("#ffe0b8")
 var region_ambient_tint:=Color("#e0e6df")
 const CELL_SIZE:=24.0
@@ -1061,6 +1062,7 @@ func update_daylight(delta:float)->void:
 	var blend:=1.0-exp(-delta*.84)
 	var has_nama:=instance_id=="" and Namaqualand.Profiles.has(map_id)
 	nama_horizon_strength=lerpf(nama_horizon_strength,1.0 if has_nama else 0.0,blend)
+	nama_dry_light=lerpf(nama_dry_light,1.0 if map_id in ["encosta","muralha"] else 0.0,blend)
 	region_light_tint=region_light_tint.lerp(light_target,blend)
 	region_ambient_tint=region_ambient_tint.lerp(ambient_target,blend)
 	if instance_id=="":
@@ -1069,7 +1071,7 @@ func update_daylight(delta:float)->void:
 		RenderingServer.global_shader_parameter_set("terrain_air_range",
 			Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
 	day_cycle.illuminate(region_sun,region_env,outdoor_wind.cloud_shift,region_light_tint,
-		region_ambient_tint,instance_id!="",low_effects)
+		region_ambient_tint,instance_id!="",low_effects,nama_dry_light)
 	var sky_sample:=Namaqualand.DawnLight if day_cycle.sun_direction.x>=0 else Namaqualand.SunsetLight
 	RenderingServer.global_shader_parameter_set("sky_nama_horizon",
 		Vector4(sky_sample.x,sky_sample.y,sky_sample.z,nama_horizon_strength))
