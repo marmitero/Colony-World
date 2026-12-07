@@ -1,6 +1,6 @@
 # Namaqualand N2 — Arbustos e árvores
 
-**Disponível para validação.** A etapa acrescenta **39 exemplares** em clareiras do Baixio da Ferraria, da Encosta das Brasas e das encostas protegidas da Escarpa do Vento. Os elementos de vegetação foram posicionados fora das trilhas, da água e das áreas de coleta.
+**Aprovada e publicada na `main` em 07/12/2026.** A etapa acrescenta **39 exemplares** em clareiras do Baixio da Ferraria, da Encosta das Brasas e das encostas protegidas da Escarpa do Vento. Os elementos de vegetação foram posicionados fora das trilhas, da água e das áreas de coleta.
 
 | Modelo | Uso | Triângulos |
 |---|---|---:|
