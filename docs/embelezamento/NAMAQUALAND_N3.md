@@ -1,6 +1,6 @@
 # Namaqualand N3 — Rochas e afloramentos
 
-**Implementada e disponível em prévia para validação.** A N3 acrescenta **49 formações rochosas** em quatro regiões. Os sete modelos CC0 da Poly Haven complementam as rochas existentes com blocos de tamanhos variados, faces de afloramento e conjuntos de pedras pequenas.
+**Aprovada e publicada na `main` em 07/12/2026.** A N3 acrescenta **49 formações rochosas** em quatro regiões. Os sete modelos CC0 da Poly Haven complementam as rochas existentes com blocos de tamanhos variados, faces de afloramento e conjuntos de pedras pequenas.
 
 | Região | Peças | Colisores | Distribuição |
 |---|---:|---:|---|
