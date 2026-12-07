@@ -74,7 +74,7 @@ func run()->void:
 	var water:MeshInstance3D=world.public_root.get_node("baixio_riacho")
 	ok=expect(water.mesh.surface_get_material(0) is ShaderMaterial and world.region_env.sky!=null,"sky and water materials missing") and ok
 	var sky_material:=world.sky_dome.material_override as ShaderMaterial
-	ok=expect(world.sky_dome.visible and sky_material!=null and sky_material.get_shader_parameter("cloud_panorama")!=null,
+	ok=expect(world.sky_dome.visible and sky_material!=null and sky_material.get_shader_parameter("cloud_density")!=null,
 		"outdoors must have a textured sky outside the fog pass") and ok
 	for mode in [0,1,2]:
 		world.set_camera_mode(mode)

@@ -74,6 +74,9 @@ func run() -> void:
 	if capture and DirAccess.make_dir_recursive_absolute(args[0])!=OK:
 		quit(1)
 		return
+	if capture and args.size()>1 and args[1]=="nuvens":
+		quit(0 if await capture_clouds(world,String(args[0])) and ok else 1)
+		return
 	world.update_visual_cells(Vector2(9,30),true)
 	world.shoreline.focus(Vector2(9,30))
 	for hour in hours:
@@ -156,3 +159,30 @@ func run() -> void:
 	if not ok:push_error("E04 clock, cycle, wind or lighting regression")
 	else:print("CW_DAYLIGHT_OK")
 	quit(0 if ok else 1)
+
+func capture_clouds(world: Node3D, output: String) -> bool:
+	var valley := Vector2(230,160)
+	world.update_visual_cells(valley,true)
+	world.shoreline.focus(valley)
+	var eye := Vector3(valley.x,world.ground_at(valley)+1.65,valley.y)
+	world.camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	world.camera.fov = 73
+	var headings := [Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.LEFT]
+	for hour in [12.0,21.1]:
+		var night:bool = hour>18.0
+		world.set_low_effects(night)
+		world.day_cycle.anchor=hour*150.0
+		world.day_cycle.target=world.day_cycle.anchor
+		world.day_cycle.elapsed=Clock.LIGHT_INTERVAL
+		world.outdoor_wind.update(0.0,world.day_cycle.anchor)
+		world.update_daylight(0.0)
+		for i in headings.size():
+			var direction:Vector3 = headings[i]+Vector3.UP*.40
+			world.camera.look_at_from_position(eye,eye+direction)
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var path := output.path_join("varzea-%s-%s.jpg"%[hour,i])
+			if root.get_texture().get_image().save_jpg(path,.9)!=OK:
+				return false
+	print("CW_CLOUD_COVERAGE_CAPTURED")
+	return true

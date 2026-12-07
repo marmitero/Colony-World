@@ -1,4 +1,4 @@
-"""Bake Colony World's daylight gradient and clouds into a panorama."""
+"""Bake the daylight panorama and the seamless dynamic cloud density map."""
 
 from pathlib import Path
 
@@ -23,11 +23,14 @@ def noise_hash(x,z):
     return fract((a+b+2*dot)*(c+dot))
 
 
-def noise(x,z):
+def noise(x,z,period=None):
     a,b = np.floor(x),np.floor(z)
     f,g = ramp(0,1,fract(x)),ramp(0,1,fract(z))
-    lo = noise_hash(a,b)*(1-f)+noise_hash(a+1,b)*f
-    hi = noise_hash(a,b+1)*(1-f)+noise_hash(a+1,b+1)*f
+    next_a,next_b = a+1,b+1
+    if period is not None:
+        a,b,next_a,next_b = (np.mod(cell,period) for cell in (a,b,next_a,next_b))
+    lo = noise_hash(a,b)*(1-f)+noise_hash(next_a,b)*f
+    hi = noise_hash(a,next_b)*(1-f)+noise_hash(next_a,next_b)*f
     return lo*(1-g)+hi*g
 
 
@@ -55,5 +58,19 @@ def main():
         ROOT/"client/world/visual/day_sky.png", optimize=True)
 
 
+def bake_cloud_density():
+    size = 256
+    u,v = np.meshgrid((np.arange(size)+.5)/size,(np.arange(size)+.5)/size)
+    density = (
+        .58*noise(u*12+2,v*12+7,12)
+        + .25*noise(u*24+5,v*24+11,24)
+        + .12*noise(u*48+9,v*48+3,48)
+        + .05*noise(u*96+17,v*96+13,96)
+    )
+    Image.fromarray(np.rint(density*255).astype(np.uint8)).save(
+        ROOT/"client/world/visual/cloud_density.png", optimize=True)
+
+
 if __name__=="__main__":
     main()
+    bake_cloud_density()

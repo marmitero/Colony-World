@@ -50,6 +50,21 @@ vec2 cloud_coordinates(vec3 direction) {
 	return direction.xz / max(.21, direction.y+.23)*.14 - sky_cloud_shift + vec2(.44,.23);
 }
 
+// Project a seamless horizontal cloud field over the entire upper hemisphere.
+vec2 cloud_field_coordinates(vec3 direction) {
+	return direction.xz * (.44 / (max(0.0,direction.y)+.31)) - sky_cloud_shift;
+}
+
+float cloud_opacity(float density, vec3 direction) {
+	return smoothstep(.39,.68,density) * smoothstep(.0,.12,direction.y);
+}
+
+vec3 cloud_shading(float density) {
+	vec3 shade = mix(vec3(.10,.145,.235),vec3(.91,.92,.88),sky_daylight);
+	shade = mix(shade,vec3(.97,.60,.49),sky_twilight*.66);
+	return shade * mix(.79,1.0,smoothstep(.43,.73,density));
+}
+
 vec3 moonlit_albedo(vec3 pigment) {
 	float luma = dot(pigment,vec3(.2126,.7152,.0722));
 	vec3 muted = mix(pigment,vec3(luma)*vec3(.90,.97,1.09),.27);
