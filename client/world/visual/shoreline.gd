@@ -38,9 +38,9 @@ func bind_coast(shader:ShaderMaterial)->void:
 
 func attach(parent:Node3D,low:bool)->void:
 	var plane:=PlaneMesh.new()
-	plane.size=Vector2(768,768)
-	plane.subdivide_width=63
-	plane.subdivide_depth=63
+	plane.size=Vector2(672,672)
+	plane.subdivide_width=95 if low else 127
+	plane.subdivide_depth=95 if low else 127
 	material=ShaderMaterial.new()
 	material.shader=Ocean
 	material.set_shader_parameter("reflect_sky",true)
@@ -48,7 +48,7 @@ func attach(parent:Node3D,low:bool)->void:
 	bind_coast(material)
 	material.set_shader_parameter("deep_color",OCEAN_COLOR)
 	material.set_shader_parameter("glow_color",OCEAN_LIGHT)
-	material.set_shader_parameter("wave_height",.105)
+	material.set_shader_parameter("wave_height",.19)
 	material.set_shader_parameter("profile",4)
 	material.set_shader_parameter("sheltered_cove",Vector4(-121.0,415.0,77.0,70.0))
 	material.set_shader_parameter("fine_ripples",not low)
@@ -84,4 +84,8 @@ func focus(at:Vector2)->void:
 	ocean.position=Vector3(origin.x,level,origin.y)
 
 func set_low(low:bool)->void:
-	if is_instance_valid(material):material.set_shader_parameter("fine_ripples",not low)
+	if not is_instance_valid(material):return
+	material.set_shader_parameter("fine_ripples",not low)
+	var plane:=ocean.mesh as PlaneMesh
+	plane.subdivide_width=95 if low else 127
+	plane.subdivide_depth=plane.subdivide_width

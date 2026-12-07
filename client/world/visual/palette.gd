@@ -6,9 +6,11 @@ const DaylightSky=preload("res://world/visual/daylight_sky.gdshader")
 const DayPanorama=preload("res://world/visual/day_sky.png")
 const CloudDensity=preload("res://world/visual/cloud_density.png")
 const Water=preload("res://water.gdshader")
+const Timber=preload("res://world/visual/timber_pier.gd")
 const Leaves=preload("res://world/visual/leaves.gdshader")
 const Grass=preload("res://world/visual/grass.gdshader")
 
+var timber_materials:Dictionary={}
 var ground_materials:Dictionary={}
 var foliage_materials:Dictionary={}
 var water_materials:Dictionary={}
@@ -70,6 +72,23 @@ func water(color:Color,sea:bool=false,distant:bool=false,mode:String="",current:
 		mat.set_meta("distant",distant)
 		water_materials[id]=mat
 	return water_materials[id]
+
+func dress_timber(model:Node3D,sea_level:float,horizontal:bool)->void:
+	for child in model.find_children("*","MeshInstance3D",true,false):
+		var piece:=child as MeshInstance3D
+		if piece.mesh==null:continue
+		for surface in piece.mesh.get_surface_count():
+			var source:=piece.get_active_material(surface) as StandardMaterial3D
+			if source==null or source.albedo_texture!=null:continue
+			if not source.resource_name.to_lower().contains("wood"):continue
+			var material_id:=str(source.albedo_color)+str(horizontal)
+			if not timber_materials.has(material_id):
+				var timber:=Timber.material(sea_level,false)
+				timber.set_shader_parameter("model_timber",true)
+				timber.set_shader_parameter("timber_tint",source.albedo_color)
+				timber.set_shader_parameter("horizontal_timber",horizontal)
+				timber_materials[material_id]=timber
+			piece.set_surface_override_material(surface,timber_materials[material_id])
 
 func dress_tree(tree:Node3D)->void:
 	for child in tree.find_children("*","MeshInstance3D",true,false):

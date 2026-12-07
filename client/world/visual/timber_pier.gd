@@ -48,6 +48,36 @@ static func build(level:float,footprints:Array[Rect2])->MeshInstance3D:
 	result.mesh=mesh.commit()
 	return result
 
+static func deck_edges(vertices:Array,faces:Array,level:float,tint:Color)->MeshInstance3D:
+	var boundary:Dictionary={}
+	for face in faces:
+		for i in 3:
+			var a:int=face[i]
+			var b:int=face[(i+1)%3]
+			var edge:=Vector2i(mini(a,b),maxi(a,b))
+			boundary[edge]=int(boundary.get(edge,0))+1
+	var mesh:=SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for key:Vector2i in boundary:
+		if boundary[key]!=1:continue
+		var a:Array=vertices[key.x]
+		var b:Array=vertices[key.y]
+		var start:=Vector3(a[0],a[1]-.11,a[2])
+		var end:=Vector3(b[0],b[1]-.11,b[2])
+		if start.distance_squared_to(end)<.04:continue
+		timber(mesh,start,end,.085,.18,.018,tint.darkened(.15))
+		var span:=start.distance_to(end)
+		if span<3.0:continue
+		for point in [start.lerp(end,.20),start.lerp(end,.80)]:
+			var bottom:=Vector3(point.x,minf(level-.55,point.y-.33),point.z)
+			timber(mesh,bottom,point,.22,.22,.036,tint.darkened(.20))
+	mesh.index()
+	mesh.set_material(material(level,false))
+	var result:=MeshInstance3D.new()
+	result.name="VigasEEstacas"
+	result.mesh=mesh.commit()
+	return result
+
 static func timber(mesh:SurfaceTool,start:Vector3,end:Vector3,width:float,thickness:float,bevel:float,tint:Color)->void:
 	var along:=start.direction_to(end)
 	var length:=start.distance_to(end)

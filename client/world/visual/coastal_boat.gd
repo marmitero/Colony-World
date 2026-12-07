@@ -1,6 +1,7 @@
 extends Node3D
 
 const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
+const Surf=preload("res://world/visual/coastal_surf.gd")
 const Hull=preload("res://menu_assets/boat.glb")
 const Foam=preload("res://world/visual/boat_wake.gdshader")
 const SEATS:Array[Vector3]=[Vector3(0,.42,-1.32),Vector3(-.42,.42,.85),Vector3(.42,.42,.85)]
@@ -13,6 +14,7 @@ var moored:=true
 var strength:=0.0
 var low_fx:=false
 var sea_level:float
+var sea_phase:=0.0
 
 func setup(low:bool,level:float)->void:
 	low_fx=low
@@ -52,9 +54,9 @@ func _process(delta:float)->void:
 	position.z=lerpf(position.z,target.y,1.0-exp(-12.0*delta))
 	rotation.y=lerp_angle(rotation.y,heading,1.0-exp(-10.0*delta))
 	var elapsed:=Time.get_ticks_msec()*.001
-	var phase:=position.x*.18+position.z*.61+elapsed*1.31
+	var phase:=Vector2(position.x,position.z).dot(Surf.WAVE_VECTOR)+sea_phase
 	var swell:=sin(phase)+.4*sin(-position.x*.29+position.z*.41+elapsed*.92+.7*sin(position.x*.23))
-	position.y=sea_level+.08+swell*(.024 if moored else .086)
+	position.y=sea_level+.08+swell*(.024 if moored else .14)
 	hull.rotation.x=sin(phase+.6)*(.016 if moored else .04)
 	hull.rotation.z=sin(elapsed*.86+position.x*.1)*(.018 if moored else .042)
 	var speed:=Vector2(position.x-previous.x,position.z-previous.z).length()/maxf(delta,.001)

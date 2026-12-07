@@ -37,10 +37,13 @@ var peer_nodes:Dictionary={}
 var pvp_targets:Dictionary={}
 const Shoreline=preload("res://world/visual/shoreline.gd")
 const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
+const CoastalSurf=preload("res://world/visual/coastal_surf.gd")
+var surf:CoastalSurf
 const TimberPier=preload("res://world/visual/timber_pier.gd")
 
 var coastal_reflection:Node3D
 var deck_material:ShaderMaterial
+var raft_material:ShaderMaterial
 var masonry_material:ShaderMaterial
 var basalt_material:ShaderMaterial
 var fissure_material:ShaderMaterial
@@ -243,6 +246,7 @@ func _ready()->void:
 	add_child(sun)
 	var first_public:=get_child_count()
 	deck_material=TimberPier.material(shoreline.level,true)
+	raft_material=TimberPier.material(shoreline.level,false)
 	for m in layout["meshes"]:
 		make_surface(m)
 	for p in layout["placements"]:
@@ -369,6 +373,9 @@ func _ready()->void:
 			shoreline.bind_tidal_channel(channel)
 			break
 	public_root.add_child(TimberPier.build(shoreline.level,port_footprints))
+	surf=CoastalSurf.new()
+	add_child(surf)
+	surf.setup(shoreline.level,shoreline.material,shoreline.outlines,voyage["piers"],port_footprints)
 	for beach in shoreline.apron_meshes():
 		terrain.index(beach,terrain.beaches,false,shoreline.level)
 		make_surface(beach,public_root)
@@ -725,6 +732,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base:=Color(data["color"])
 	var boards:int=data.get("boards",0)
+	var raft:=boards>0 and String(data["id"]).contains("_balsa_")
 	var exposed_rock:bool=data.get("exposed_rock",false)
 	for face in data["faces"]:
 		var face_base:=base
@@ -764,6 +772,13 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 				var uv:Array=data["water_uv"][idx]
 				st.set_uv(Vector2(uv[0],uv[1]))
 				st.set_uv2(Vector2(uv[2],uv[3]))
+			elif raft:
+				var beam:=floori(float(idx)/8.0)*8
+				var origin:Array=data["vertices"][beam]
+				var cap:Array=data["vertices"][beam+1]
+				var axis:=Vector2(origin[0],origin[2]).direction_to(Vector2(cap[0],cap[2]))
+				var point:=Vector2(v.x-origin[0],v.z-origin[2])
+				st.set_uv(Vector2(point.cross(axis)+float(beam)*.217,point.dot(axis)))
 			elif boards>0:
 				st.set_uv(Vector2(v.x,v.z) if boards==1 else Vector2(v.z,v.x))
 			elif data.get("littoral",false):
@@ -776,7 +791,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	st.index()
 	var distant:bool=data.get("distant",false)
 	var is_water:bool=data.get("water",false)
-	var material:=deck_material if boards>0 else palette.ground(distant,data.get("road",false))
+	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,data.get("road",false))
 	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
 	if data.get("magma",false):
 		if fissure_material==null:
@@ -803,6 +818,8 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	var surface:=st.commit()
 	surface.surface_set_material(0,material)
 	node.mesh=surface
+	if boards>0 and not raft:
+		node.add_child(TimberPier.deck_edges(data["vertices"],data["faces"],shoreline.level,base))
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if data.get("cast_shadow",false) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(self if parent==null else parent).add_child(node)
 
@@ -860,7 +877,10 @@ func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 	node.position=Vector3(p["x"],p["y"],p["z"])
 	if (parent==null or parent!=residence_root) and p["kind"]!="boat":
 		node.position.y+=terrain.ground(Vector2(node.position.x,node.position.z))
-	if p["asset"] in ["tree","pine"]:palette.dress_tree(node)
+	if asset in ["tree","pine"]:
+		palette.dress_tree(node)
+	elif p["kind"] in ["prop","building","landmark","fence","boat","decoration","decor"] or asset.begins_with("house"):
+		palette.dress_timber(node,shoreline.level,asset in ["bench","fence","cart"])
 	node.rotation_degrees.y=p["rotation"]
 	node.scale=Vector3.ONE*float(p["scale"])
 	if p.has("scale_xyz"):
@@ -992,6 +1012,9 @@ func _process(delta:float)->void:
 	day_cycle.advance(delta)
 	update_outdoor_wind(delta)
 	update_daylight(delta)
+	var listener:=player.position if is_instance_valid(player) else camera.position
+	surf.update_surf(delta,listener,instance_id=="",is_instance_valid(coastal_boat),outdoor_wind.wind,low_effects)
+	if is_instance_valid(coastal_boat):coastal_boat.sea_phase=surf.phase
 	coastal_reflection.update_reflection(camera,delta,instance_id=="" and not low_effects)
 	finish_cell_asset_requests()
 	if is_instance_valid(air_motes) and is_instance_valid(player):
@@ -1014,7 +1037,8 @@ func _process(delta:float)->void:
 	if animate:
 		elapsed+=delta
 		for i in range(boats.size()):
-			boats[i].position.y=shoreline.level+.12+sin(elapsed*.8+i)*.08
+			var mooring:=Vector2(boats[i].position.x,boats[i].position.z)
+			boats[i].position.y=shoreline.level+.12+sin(mooring.dot(CoastalSurf.WAVE_VECTOR)+surf.phase)*.055
 			boats[i].rotation.z=sin(elapsed*.7+i)*.025
 	if not enabled:return
 	label_clock+=delta

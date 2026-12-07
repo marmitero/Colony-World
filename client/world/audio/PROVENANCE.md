@@ -19,3 +19,13 @@ Fontes já adquiridas do OpenGameArt, CC0 conforme SOURCE.md e manifesto. M02 To
 | level.ogg | S02 item_gem_02.ogg | a5f4b0b3ae0e272765619289ef6709513e0dfa0785d7559e8a223176a8bcf181 |
 
 Pipeline: tools/p14/import_audio.py; transcodificação pode produzir diferenças binárias em OGG conforme versão do FFmpeg. Hashes acima correspondem aos arquivos efetivamente publicados.
+
+## E05 — Mar e ondas
+
+As três faixas são sínteses originais em Ogg Vorbis mono a 22.050 Hz, criadas para Colony World. O gerador `tools/p1/bake_surf_audio.py` usa ruído filtrado, envelopes e uma semente fixa.
+
+| Arquivo | Uso | SHA-256 |
+|---|---|---|
+| sea_wash.ogg | Ambiência contínua de litoral e alto-mar | `5d38925ef5d2daab20661878998575d02605b27bc9fbdb90c520b0abda1de9a7` |
+| wave_beach.ogg | Onda desmanchando na areia | `a2d0a2e1cbb4c466da4dc749726ee791def2f338fc0354a18ba98ab94c440cef` |
+| wave_rock.ogg | Onda batendo em rocha ou estaca | `9c2b2926e53a507eade6dbf0a8758ec4ffbe1d4455e3061d3ba7b15b4d6e33e3` |

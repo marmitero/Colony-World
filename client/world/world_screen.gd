@@ -1742,6 +1742,8 @@ func show_region_banner()->void:
 func configure_audio()->void:
 	if not is_instance_valid(world_audio):return
 	world_audio.configure(float(app.config.get_value("menu","volume",.45)),float(app.config.get_value("audio","music",.55)),float(app.config.get_value("audio","effects",.65)),float(app.config.get_value("audio","ambient",.45)))
+	if is_instance_valid(village.surf):
+		village.surf.volume=world_audio.master_gain*world_audio.ambient_gain
 
 func set_audio_option(key:String,value:float)->void:
 	if key=="master":app.set_volume(value)

@@ -14,6 +14,8 @@ uniform bool reflect_scene = false;
 uniform sampler2D reflection_frame : source_color, filter_linear, repeat_disable;
 uniform vec3 reflection_eye;
 uniform mat4 reflection_projection;
+uniform float sea_phase = 0.0;
+uniform vec4 foam_contacts[4]; // World X/Z, lifetime remaining, impact strength.
 uniform vec4 sheltered_cove = vec4(0.0);
 uniform vec4 tidal_bounds = vec4(0.0); // First/last X and min/max Z.
 uniform float tidal_texel = 0.0;
@@ -50,6 +52,10 @@ float tidal_influence(float bank, float coast) {
 	return smoothstep(0.0,.38,bank)*(1.0-smoothstep(-6.5,3.2,coast));
 }
 
+float marine_phase(vec2 point) {
+	return dot(point,vec2(.12,.36))+sea_phase;
+}
+
 void vertex() {
 	water_world = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	vec2 p = water_world.xz;
@@ -68,7 +74,8 @@ void vertex() {
 		VERTEX.y = mix(VERTEX.y,sea_level+.012,estuary);
 	}
 	VERTEX.y += coast_fade * wave_height * (
-		sin(dot(p,vec2(.18,.61))+TIME*1.31) + .40*sin(dot(p,vec2(-.29,.41))+TIME*.92+.7*sin(p.x*.23)));
+		sin(profile==4 ? marine_phase(p) : dot(p,vec2(.18,.61))+TIME*1.31)
+		+ .35*sin(dot(p,vec2(-.29,.41))+TIME*.92+.7*sin(p.x*.23)));
 	water_world.y = (MODEL_MATRIX * vec4(VERTEX,1.0)).y;
 }
 
@@ -111,7 +118,7 @@ void fragment() {
 		a = dot(detail_uv,vec2(.85,2.9))+1.10*sin(detail_uv.x*.83)+1.1*noise_2d(detail_uv*.85);
 		b = dot(detail_uv,vec2(1.97,-4.3))+.71*sin(detail_uv.x*1.17+detail_uv.y)+1.4*noise_2d(detail_uv*1.13);
 	} else {
-		float swell = sin(dot(p,vec2(.18,.61))+TIME*1.31);
+		float swell = sin(profile==4 ? marine_phase(p) : dot(p,vec2(.18,.61))+TIME*1.31);
 		a = dot(p,vec2(.95,1.77))+TIME*1.65+.88*sin(p.x*.49)+2.60*noise_2d(p*.34);
 		b = dot(p,vec2(-1.52,2.15))+TIME*2.16+.74*sin(p.y*.43)+2.40*noise_2d(p*.41)+.62*swell;
 	}
@@ -168,13 +175,29 @@ void fragment() {
 
 	float foam = 0.0;
 	if (profile==2 || profile==4) {
-		float swell = sin(bank*1.65+TIME*1.42+noise_2d(p*.08)*3.5);
+		// Breakers brighten on the incoming crest and thin as they wash over sand.
+		float swell = sin(marine_phase(p)-bank*.28);
 		float beach_rim = 1.0-smoothstep(.08,1.95,bank);
 		float breaking = smoothstep(.55,1.6,bank)*(1.0-smoothstep(2.5,6.1,bank));
 		foam = (beach_rim*.83+breaking*.72)*smoothstep(.28,.94,swell+.46*noise_2d(p*.74+TIME*.1));
 		// Keep open-sea breakers on the beach and bend the foam into the channel.
 		float opening = smoothstep(0.0,.70,channel_bank)*(1.0-smoothstep(1.0,5.0,coast));
 		foam = max(foam*(1.0-opening),clamp(bank_impact*tide,0.0,1.0));
+#ifdef WATER_OCEAN
+		if (bank<17.0) {
+			for (int i=0; i<4; i++) {
+				vec4 contact=foam_contacts[i];
+				float age=1.0-contact.z;
+				float radius=.80+age*1.8;
+				vec2 offset=p-contact.xy;
+				if (contact.z>.0 && dot(offset,offset)<radius*radius) {
+					float feather=1.0-smoothstep(.20,radius,length(offset));
+					float filaments=smoothstep(.31,.77,noise_2d(p*5.5));
+					foam=max(foam,feather*contact.z*(.45+contact.w*.55)*(.51+.49*filaments));
+				}
+			}
+		}
+#endif
 	} else if (profile==1) {
 		float flecks = noise_2d(detail_uv*vec2(2.2,5.2));
 		float channel_centre = smoothstep(.13,.95,bank);
