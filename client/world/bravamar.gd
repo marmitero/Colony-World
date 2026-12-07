@@ -872,7 +872,7 @@ func placement_asset_path(p:Dictionary)->String:
 	if p.get("region")=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
 	if p.get("region")=="ferrugem" and ResourceLoader.exists("res://world/rust_assets/"+id+".glb"):path="res://world/rust_assets/"+id+".glb"
 	var source:=String(p.get("asset_source",""))
-	if source=="namaqualand":
+	if source in ["namaqualand","namaqualand_rock"]:
 		path=Namaqualand.Assets+"cw_nama_"+id+".glb"
 	elif source!="":
 		path="res://world/"+source+"_assets/"+id+".glb"
@@ -922,7 +922,9 @@ func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 	node.position=Vector3(p["x"],p["y"],p["z"])
 	if (parent==null or parent!=residence_root) and p["kind"]!="boat":
 		node.position.y+=terrain.ground(Vector2(node.position.x,node.position.z))
-	if p.get("asset_source","")=="namaqualand":
+	if p.get("asset_source","")=="namaqualand_rock":
+		palette.dress_rock(node,p.get("region",""),asset!="namaqualand_stones_01")
+	elif p.get("asset_source","")=="namaqualand":
 		palette.dress_tree(node,true,asset=="quiver_tree_02")
 	elif asset in ["tree","pine"]:
 		palette.dress_tree(node)

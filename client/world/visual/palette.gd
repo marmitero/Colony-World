@@ -17,6 +17,7 @@ var biomes:=Biomes.new()
 var timber_materials:Dictionary={}
 var ground_materials:Dictionary={}
 var foliage_materials:Dictionary={}
+var geology_materials:Dictionary={}
 var water_materials:Dictionary={}
 var grass_material:ShaderMaterial
 var tuft_mesh:ArrayMesh
@@ -115,6 +116,26 @@ func dress_timber(model:Node3D,sea_level:float,horizontal:bool)->void:
 				timber.set_shader_parameter("horizontal_timber",horizontal)
 				timber_materials[material_id]=timber
 			piece.set_surface_override_material(surface,timber_materials[material_id])
+
+func dress_rock(model:Node3D,region:String,casts_shadow:bool)->void:
+	# Grade the scans against the existing local ground palettes and keep their baked surface maps.
+	var tints:={
+		"muralha":Color("#e2b6a0"), "escarpa_vento":Color("#c1beb0"),
+		"falesias_trovao":Color("#b0bdc1"), "vale_abismo":Color("#a29a96"),
+	}
+	var tint:Color=tints.get(region,Color.WHITE)
+	if not geology_materials.has(region):geology_materials[region]={}
+	var cache:Dictionary=geology_materials[region]
+	for rock:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+		if not casts_shadow:rock.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for surface in rock.mesh.get_surface_count():
+			var source:=rock.get_active_material(surface) as StandardMaterial3D
+			if source==null:continue
+			if not cache.has(source):
+				var stone:=source.duplicate() as StandardMaterial3D
+				stone.albedo_color*=tint
+				cache[source]=stone
+			rock.set_surface_override_material(surface,cache[source])
 
 func dress_tree(tree:Node3D,woody:bool=false,tall_tree:bool=false)->void:
 	for child in tree.find_children("*","MeshInstance3D",true,false):
