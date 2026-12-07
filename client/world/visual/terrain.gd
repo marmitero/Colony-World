@@ -30,6 +30,7 @@ var overlays:Dictionary={}
 var planted:Dictionary={}
 var grass_faces:Dictionary={}
 var grass_exclusions:Dictionary={}
+var crowns:Dictionary={}
 
 static func key(point:Vector2)->Vector2i:
 	return Vector2i((point/INDEX_METERS).floor())
@@ -172,6 +173,21 @@ func exclude_grass(box:Dictionary)->void:
 			if not grass_exclusions.has(cell):grass_exclusions[cell]=[]
 			grass_exclusions[cell].append([center,half,angle])
 
+func add_crown(point:Vector2)->void:
+	var region:=key(point)
+	if not crowns.has(region):crowns[region]=PackedVector2Array()
+	crowns[region].append(point)
+
+func under_crown(point:Vector2)->bool:
+	var first:=key(point-Vector2.ONE*6.6)
+	var last:=key(point+Vector2.ONE*6.6)
+	var closest:=INF
+	for x in range(first.x,last.x+1):
+		for z in range(first.y,last.y+1):
+			for crown:Vector2 in crowns.get(Vector2i(x,z),PackedVector2Array()):
+				closest=minf(closest,point.distance_squared_to(crown))
+	return closest>=6.25 and closest<=43.56
+
 func grass_sample(point:Vector2)->Vector4:
 	var cell:=key(point)
 	for exclusion in grass_exclusions.get(cell,[]):
@@ -181,6 +197,9 @@ func grass_sample(point:Vector2)->Vector4:
 	for patch in grass_faces.get(cell,[]):
 		var height:=triangle_height(point,patch[0])
 		if height>selected.w:
+			var triangle:PackedVector3Array=patch[0]
+			var normal:Vector3=(triangle[1]-triangle[0]).cross(triangle[2]-triangle[0]).normalized()
+			if absf(normal.y)<.73:continue
 			var tint:Color=patch[1]
 			selected=Vector4(tint.r,tint.g,tint.b,height)
 	if selected.w<-.25 or not decorated(point):return Vector4(0,0,0,-INF)

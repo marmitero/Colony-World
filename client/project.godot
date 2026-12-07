@@ -18,6 +18,11 @@ outdoor_wind={
 "value": Vector2(0.6, 0.35)
 }
 
+meadow_focus={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+
 sky_sun_direction={
 "type": "vec3",
 "value": Vector3(0.3, 0.91, 0.28)
