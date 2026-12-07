@@ -1,6 +1,6 @@
 # Trilhas de terra e areia
 
-**Disponível para validação.** As trilhas existentes compartilham uma máscara em coordenadas do mundo. As bordas são arredondadas na geração e ganham irregularidades de largura no material. Desenhar a trilha sobre o terreno evita sobrepor tiras de areia nos cruzamentos. A vegetação lê a mesma máscara e surge da borda para fora.
+**Aprovadas pelo usuário em 07/12/2026 e publicadas na `main`.** As trilhas existentes compartilham uma máscara em coordenadas do mundo. As bordas são arredondadas na geração e ganham irregularidades de largura no material. Desenhar a trilha sobre o terreno evita sobrepor tiras de areia nos cruzamentos. A vegetação lê a mesma máscara e surge da borda para fora.
 
 ## Ligações revisadas
 
@@ -20,7 +20,7 @@ O personagem local deixa marcas alternadas conforme a distância dos passos. Na 
 
 ## Validação
 
-Abra o `jogar.bat` do ZIP da prévia e feche outras versões que estejam usando o servidor local. Caminhe entre o Bosque e o Prado com a câmera baixa. Observe a granulação sob luz lateral, atravesse o encontro das trilhas e confira as pegadas. Alterne entre Normal e Leve para comparar o relevo e a poeira.
+Abra a versão publicada pelo launcher. Caminhe entre o Bosque e o Prado com a câmera baixa. Observe a granulação sob luz lateral, atravesse o encontro das trilhas e confira as pegadas. Alterne entre Normal e Leve para comparar o relevo e a poeira.
 
 Os testes no Godot Compatibility em Linux cobriram as sete ligações, a exclusão de grama, a alternância e expiração das pegadas e os percursos de litoral e navegação. O desempenho no Windows ainda precisa ser medido.
 
