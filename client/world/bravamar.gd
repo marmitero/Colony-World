@@ -620,7 +620,9 @@ func update_visual_cells(point:Vector2,immediate:bool=false)->void:
 		var authored_count:=surfaces.size()+props.size()
 		while index<authored_count+4:
 			if index>=authored_count:
-				palette.dress_cell(visual_cell_roots[key],terrain,key,CELL_SIZE,index-authored_count)
+				var section:=index-authored_count
+				var section_center:=(Vector2(key)+Vector2(.25+.5*(section%2),.25+.5*(section>>1)))*CELL_SIZE
+				palette.dress_cell(visual_cell_roots[key],terrain,key,CELL_SIZE,section,inland_region_at(section_center.x,section_center.y))
 			elif index<surfaces.size():
 				make_surface(surfaces[index],visual_cell_roots[key])
 			else:

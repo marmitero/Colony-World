@@ -90,6 +90,18 @@ func run()->void:
 	var first:=grass.multimesh.get_instance_transform(0)
 	ok=expect(count>400 and (DisplayServer.get_name()=="headless" or world.visual_cell_key(Vector2(grass.to_global(first.origin).x,grass.to_global(first.origin).z))==cell),
 		"meadow needs dense grass rooted in its own cell") and ok
+	var flowers:Array[Node]=world.visual_cell_roots[cell].find_children("FloresSilvestres_*","MultiMeshInstance3D",false,false)
+	var flower_count:=0
+	for flower in flowers:
+		var batch:MultiMesh=flower.multimesh
+		flower_count+=batch.instance_count
+		ok=expect(batch.instance_count<=world.palette.FlowerLimit,"flower batches must remain capped") and ok
+		if DisplayServer.get_name()!="headless":
+			for i in batch.instance_count:
+				var flower_root:Vector3=flower.to_global(batch.get_instance_transform(i).origin)
+				ok=expect(world.terrain.trails.coverage(Vector2(flower_root.x,flower_root.z))<=.12,
+					"flower roots must leave the route clear") and ok
+	ok=expect(flower_count>=30,"the forest meadow should have visible wildflower patches") and ok
 	var copy:=Node3D.new()
 	root.add_child(copy)
 	world.palette.dress_cell(copy,world.terrain,cell,world.CELL_SIZE,0)
@@ -101,6 +113,10 @@ func run()->void:
 		"only the nearest grass tiles should cast shadows in Normal") and ok
 	world.set_low_effects(true)
 	ok=expect(world.grass_shadow_tiles.is_empty(),"grass should stop casting shadows in Leve") and ok
+	for flower in flowers:
+		var batch:MultiMesh=flower.multimesh
+		ok=expect(batch.visible_instance_count==ceili(batch.instance_count*.55),
+			"Leve must budget wildflower instances") and ok
 	ok=expect(grass.multimesh.visible_instance_count==-1 and grass.multimesh.mesh==world.palette.low_tuft_mesh,"Leve must retain ground coverage with a simpler mesh") and ok
 	world.set_low_effects(false)
 	ok=expect(not is_finite(world.terrain.grass_sample(Vector2(-95,-3)).w),

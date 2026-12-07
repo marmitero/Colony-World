@@ -23,6 +23,19 @@ var tuft_mesh:ArrayMesh
 var low_tuft_mesh:ArrayMesh
 var reed_mesh:ArrayMesh
 var wildflower_mesh:ArrayMesh
+const FlowerColors := [
+	[Color("#ffc84a"),Color("#ec668f"),Color("#fff2bc")],
+	[Color("#9963dd"),Color("#e46cae"),Color("#dec8fc")],
+	[Color("#ffbe3f"),Color("#ff9455"),Color("#cb67d9")],
+	[Color("#fbb944"),Color("#fb895e"),Color("#ffe2a2")],
+	[Color("#c86bd8"),Color("#8b7ae2"),Color("#e6adef")],
+	[Color("#f9d259"),Color("#ec649a"),Color("#c4a0f2")],
+	[Color("#a48aec"),Color("#e581c2"),Color("#cbd5ff")],
+	[Color("#ffac62"),Color("#b977df"),Color("#ffe7ae")],
+	[Color("#f5a761"),Color("#c379d6"),Color("#ffd182")],
+]
+const FlowerDensity := [.83,.70,1.0,.74,.72,.80,.65,.68,.47]
+const FlowerLimit := 52
 var low:=false
 
 func sky() -> Sky:
@@ -127,23 +140,37 @@ func build_tuft()->void:
 	low_tuft_mesh=build_blade_mesh(5,2,false)
 	reed_mesh=build_blade_mesh(5,2,true)
 
-	var st:=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	wildflower_mesh=build_wildflowers()
+
+func build_wildflowers()->ArrayMesh:
+	var mesh:=SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 3:
 		var angle:=float(i)*2.4
-		var stem:=Vector3(cos(angle)*.10,.29+.056*i,sin(angle)*.10)
-		var side:=Vector3(cos(angle),0,sin(angle))*.012
-		for vertex in [Vector3.ZERO-side,Vector3.ZERO+side,stem]:
-			st.add_vertex(vertex)
-		for petal in range(5):
-			var a:=TAU*petal/5.0+angle
-			var b:=a+TAU/5.0
-			st.add_vertex(stem)
-			st.add_vertex(stem+Vector3(cos(a),.18,sin(a))*.044)
-			st.add_vertex(stem+Vector3(cos(b),.18,sin(b))*.044)
-	st.generate_normals()
-	st.set_material(grass_material)
-	wildflower_mesh=st.commit()
+		var radial:=Vector3(cos(angle),0,sin(angle))
+		var side:=Vector3(-radial.z,0,radial.x)*.015
+		var bloom:=radial*.17+Vector3.UP*(.55+.105*i)
+		flower_face(mesh,Vector3.ZERO-side,Vector3.ZERO+side,bloom,.25)
+		var joint:=bloom*.42
+		flower_face(mesh,joint,joint+Vector3.UP*.14,joint+radial*.14+Vector3.UP*.12,.25)
+		for petal in 5:
+			var a:=angle+TAU*petal/5.0
+			var ray:=Vector3(cos(a),0,sin(a))
+			var edge:=Vector3(-ray.z,0,ray.x)
+			var outer:=bloom+ray*.084+Vector3.UP*.028
+			flower_face(mesh,bloom+edge*.015,outer+edge*.040,outer+ray*.038,.98)
+			flower_face(mesh,bloom+edge*.015,outer+ray*.038,outer-edge*.040,.98)
+			var end:=a+TAU/5.0
+			flower_face(mesh,bloom+Vector3.UP*.018,bloom+ray*.030+Vector3.UP*.013,
+				bloom+Vector3(cos(end),.43,sin(end))*.030,.62)
+	mesh.generate_normals()
+	mesh.set_material(grass_material)
+	return mesh.commit()
+
+func flower_face(mesh:SurfaceTool,a:Vector3,b:Vector3,c:Vector3,part:float)->void:
+	for point in [a,b,c]:
+		mesh.set_uv(Vector2(part,clampf(point.y/.83,0,1)))
+		mesh.add_vertex(point)
 
 func build_blade_mesh(blades:int,segments:int,reed:bool)->ArrayMesh:
 	var mesh:=SurfaceTool.new()
@@ -193,13 +220,18 @@ func cover_at(point:Vector2)->float:
 	var flecks:=.18*sin(point.x*.65+point.y*.44)*cos(point.y*.61-point.x*.21)
 	return smoothstep(-1.4,1.44,field+flecks)
 
-func dress_cell(parent:Node3D,terrain:RefCounted,cell:Vector2i,cell_size:float,section:int)->void:
+func dress_cell(parent:Node3D,terrain:RefCounted,cell:Vector2i,cell_size:float,section:int,region:String="bravamar")->void:
 	if tuft_mesh==null:build_tuft()
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(Vector3i(cell.x,cell.y,section))
 	var transforms:Array[Transform3D]=[]
 	var colors:Array[Color]=[]
 	var flowers:Array[Transform3D]=[]
+	var flower_rng:=RandomNumberGenerator.new()
+	flower_rng.seed=hash(Vector3i(cell.x,cell.y,section+3079))
+	var biome:int=Biomes.PROFILES.get(region,0)
+	var flower_palette:Array=FlowerColors[biome]
+	var flower_density:float=FlowerDensity[biome]
 	var flower_colors:Array[Color]=[]
 	var fern_count:=0
 	var sector:=cell_size*.5
@@ -239,9 +271,21 @@ func dress_cell(parent:Node3D,terrain:RefCounted,cell:Vector2i,cell_size:float,s
 				fern.rotation.y=rng.randf_range(0,TAU)
 				dress_tree(fern)
 				fern_count+=1
-			if cover>.49 and rng.randf()<.022:
-				flowers.append(Transform3D(basis,Vector3(point.x,ground.w-.008,point.y)-center))
-				flower_colors.append(Color("#d4c297").lerp(Color("#b589ae"),rng.randf()))
+			# Keep the original grass and fern random stream stable.
+			var original_flower:=cover>.49 and rng.randf()<.022
+			if original_flower:rng.randf()
+			if flowers.size()>=FlowerLimit:continue
+			if not original_flower and (x%2!=0 or z%2!=0):continue
+			var patch:=cover_at(point*.57+Vector2(70,-90))
+			if not original_flower and flower_rng.randf()>patch*patch*.94*flower_density:continue
+			if terrain.trails.coverage(point)>.12:continue
+			var stem_scale:=Vector3(.92,flower_rng.randf_range(.88,1.34),.92)
+			var flower_basis:=Basis(Vector3.UP,flower_rng.randf_range(0,TAU)).scaled(stem_scale)
+			var color_patch:=cover_at(point*.33+Vector2(-139,62))
+			var color_index:=mini(2,floori(color_patch*3.0))
+			if flower_rng.randf()<.30:color_index=(color_index+1+flower_rng.randi_range(0,1))%3
+			flowers.append(Transform3D(flower_basis,Vector3(point.x,ground.w-.008,point.y)-center))
+			flower_colors.append(flower_palette[color_index].lerp(flower_palette[(color_index+1)%3],flower_rng.randf()*.20))
 	add_plant_group(parent,"Grama_%d"%section,tuft_mesh,transforms,colors,center)
 	add_plant_group(parent,"FloresSilvestres_%d"%section,wildflower_mesh,flowers,flower_colors,center)
 

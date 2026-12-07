@@ -11,8 +11,10 @@ uniform vec4 footfalls[8];
 uniform int footfall_count = 0;
 varying float tip;
 varying float variation;
+varying float flower_part;
 
 void vertex() {
+	flower_part = UV.x;
 	tip = max(UV.y, clamp(VERTEX.y * 1.45, 0.0, 1.0));
 	vec2 root = MODEL_MATRIX[3].xz;
 	float range = length(root - meadow_focus);
@@ -44,7 +46,15 @@ void fragment() {
 	vec3 young_tip = vec3(1.09,1.11,.87);
 	vec3 dry_tip = vec3(1.24,1.13,.83);
 	vec3 blade = mix(root_color,mix(young_tip,dry_tip,variation),smoothstep(.03,.88,tip));
-	ALBEDO = moonlit_albedo(COLOR.rgb * blade);
+	vec3 pigment = COLOR.rgb * blade;
+	if (flower_part > .80) {
+		pigment = COLOR.rgb*mix(.76,.94,variation);
+	} else if (flower_part > .50) {
+		pigment = vec3(.86,.52,.095);
+	} else if (flower_part > .12) {
+		pigment = vec3(.32,.43,.17);
+	}
+	ALBEDO = moonlit_albedo(pigment);
 	ROUGHNESS = .95;
 }
 
