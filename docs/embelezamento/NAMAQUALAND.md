@@ -13,6 +13,8 @@
 
 As composições foram aplicadas no Baixio, Encosta, Muralha, Costa Cortante, Escarpa, Falésias, Vale e Ponta. Vegetação, texturas e modelos novos compõem as áreas já construídas. Pedras e plantas são decoração baixa, verificadas contra posicionamentos, água, inclinações altas e a máscara dos caminhos. Os modelos estáticos foram reduzidos a 389–1.750 triângulos por peça, com mapas embutidos nos GLBs. As texturas de solo usam mapas de 384 × 384 e perdem influência junto às passagens, margens e à distância. O perfil Leve reduz as instâncias visíveis e usa o mapa de cor do solo. A operação aproveita as células visuais de 24 m e o agrupamento de instâncias existente.
 
+O [roadmap complementar](ROADMAP_NAMAQUALAND.md) distribui os 22 modelos e 8 HDRIs restantes em lotes por região.
+
 O [catálogo por asset](namaqualand-catalogo.csv) registra os 45 itens e as escolhas desta aplicação. O [manifesto de origem](namaqualand-origem.csv) identifica cada arquivo utilizado, URL e SHA-256. A conversão usou Blender 4.3.2, com recorte das variações, pivô inferior em metros, redução de malha, ajuste de saturação e texturas embutidas. Para os HDRIs, foram extraídas as medianas RGB lineares de uma faixa acima do horizonte, com corte dos extremos de luminância.
 
 ![Comparação do mesmo trecho antes e depois, nos perfis Normal e Leve](namaqualand-comparacao.jpg)
