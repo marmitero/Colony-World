@@ -121,6 +121,7 @@ func TestPatrolAndSlimeTiming(t *testing.T) {
 	p.X = mob.X + 1.3
 	p.Z = mob.Z
 	m.states[ch.ID] = p
+	now = now.Add(worldStepInterval)
 	c.State(ch)
 	if mob.State != "attack" || mob.nextAttack.Sub(now) != 1467*time.Millisecond {
 		t.Fatal("slime timing", mob.State, mob.nextAttack.Sub(now))

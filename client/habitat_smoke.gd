@@ -9,7 +9,7 @@ func run()->void:
 	var args:=OS.get_cmdline_user_args()
 	var file:=String(args[0]) if not args.is_empty() else ProjectSettings.globalize_path("res://../server/internal/world/habitats.json")
 	var habitat_data:Variant=JSON.parse_string(FileAccess.get_file_as_string(file))
-	if not habitat_data is Array or habitat_data.size()!=8:
+	if not habitat_data is Array or habitat_data.size()<8:
 		push_error("E06 needs the server's habitat catalog")
 		quit(1)
 		return
@@ -61,9 +61,9 @@ func capture(world:Node3D,habitats:Array,output:String)->bool:
 	world.day_cycle.anchor=12.0*150.0
 	world.day_cycle.target=world.day_cycle.anchor
 	world.day_cycle.elapsed=1.0
-	var scenes:=[["gosmas_clareira","slime","Gosma",1,false],
-		["margem_leste","rust_raider","Salteador",9,true],
-		["andorinhas_leste","storm_tern","Andorinha da Tormenta",50,false]]
+	var scenes:=[["bosque_territorio_03","slime","Gosma",1,false],
+		["baixio_territorio_05","rust_raider","Salteador",9,true],
+		["ponta_tempestade_territorio_03","storm_tern","Andorinha da Tormenta",50,false]]
 	for scene in scenes:
 		var group:Dictionary=habitats.filter(func(h:Dictionary)->bool:return h.id==scene[0])[0]
 		var mobs:Array=[]

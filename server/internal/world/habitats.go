@@ -20,16 +20,17 @@ type habitatPoint struct {
 }
 
 type habitat struct {
-	ID      string         `json:"id"`
-	Region  string         `json:"region"`
-	Members []string       `json:"members"`
-	Points  []habitatPoint `json:"points"`
-	Respawn int            `json:"respawn_seconds"`
-	Patrol  float64        `json:"patrol_radius"`
-	Speed   float64        `json:"patrol_speed"`
-	Alert   float64        `json:"alert_radius"`
-	Pursuit float64        `json:"chase_speed"`
-	Pause   int            `json:"pause_seconds"`
+	ID       string         `json:"id"`
+	Region   string         `json:"region"`
+	Template string         `json:"template,omitempty"`
+	Members  []string       `json:"members"`
+	Points   []habitatPoint `json:"points"`
+	Respawn  int            `json:"respawn_seconds"`
+	Patrol   float64        `json:"patrol_radius"`
+	Speed    float64        `json:"patrol_speed"`
+	Alert    float64        `json:"alert_radius"`
+	Pursuit  float64        `json:"chase_speed"`
+	Pause    int            `json:"pause_seconds"`
 }
 
 type habitatSlot struct {
@@ -57,7 +58,11 @@ func loadHabitats(s *Service, spawns []Spawn) ([]Spawn, map[string]habitatSlot) 
 			panic(fmt.Sprintf("invalid habitat configuration: %s", group.ID))
 		}
 		groupsSeen[group.ID] = true
-		template, ok := index[group.Members[0]]
+		templateID := group.Template
+		if templateID == "" {
+			templateID = group.Members[0]
+		}
+		template, ok := index[templateID]
 		if !ok {
 			panic(fmt.Sprintf("missing habitat species template: %s", group.ID))
 		}

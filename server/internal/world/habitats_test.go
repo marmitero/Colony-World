@@ -81,6 +81,8 @@ func TestHabitatRespawnIsSharedAndDurable(t *testing.T) {
 
 func TestHabitatLimitsAndPatrolSleep(t *testing.T) {
 	c := NewCombat(New())
+	now := time.Unix(1000, 0)
+	c.now = func() time.Time { return now }
 	c.initMobs()
 	counts := map[string]int{}
 	var elite int
@@ -96,11 +98,11 @@ func TestHabitatLimitsAndPatrolSleep(t *testing.T) {
 			counts[m.habitat.Region]++
 		}
 	}
-	if elite != 1 || counts["bosque"] != 13 || counts["baixio"] != 10 || counts["ponta_tempestade"] != 6 {
+	if elite != 1 || counts["bosque"] != 48 || counts["baixio"] != 56 || counts["ponta_tempestade"] != 21 {
 		t.Fatal("unexpected pilot population", elite, counts)
 	}
 	m := &c.mobs[0]
-	now := c.now().Add(8 * time.Second)
+	now = now.Add(8 * time.Second)
 	c.advance(now)
 	if m.patrolling || m.X != m.homeX || m.Z != m.homeZ {
 		t.Fatal("unobserved habitat mob should not start a patrol")
@@ -111,7 +113,7 @@ func TestHabitatLimitsAndPatrolSleep(t *testing.T) {
 	ch := auth.Character{ID: "nearby", Level: 1}
 	e := c.get(ch)
 	c.touch(ch, Position{Map: "bosque", X: m.X + 2, Z: m.Z}, false, false)
-	now = c.now()
+	now = now.Add(worldStepInterval)
 	c.advance(now)
 	if !m.aggro || m.target != ch.ID || e.hp <= 0 {
 		t.Fatal("approach did not activate the habitat")
@@ -149,5 +151,123 @@ func BenchmarkHabitatPilot(b *testing.B) {
 				c.advance(now)
 			}
 		})
+	}
+}
+
+func TestLowLevelCreaturesDoNotPileOntoOnePlayer(t *testing.T) {
+	s := New()
+	c := NewCombat(s)
+	now := time.Unix(1000, 0)
+	c.now = func() time.Time { return now }
+	s.now = c.now
+	c.initMobs()
+	mob := c.mobs[0]
+	mob.HP, mob.MaxHP = 1000, 1000
+	c.mobs = []Mob{mob, mob, mob}
+	for i := range c.mobs {
+		c.mobs[i].ID = fmt.Sprintf("fixture-%d", i)
+	}
+	ch := auth.Character{ID: "hunter", Level: 1, Inventory: []auth.ItemStack{{ItemID: "weapon_wood_sword", Quantity: 1}}}
+	p := Position{CharacterID: ch.ID, Map: "bosque", X: mob.X + 1.7, Z: mob.Z}
+	s.states[ch.ID] = entry{Position: p}
+	c.State(ch)
+
+	if !c.mobs[0].aggro || c.mobs[1].aggro || c.mobs[2].aggro {
+		t.Fatal("only one low-level creature may initiate")
+	}
+	if _, err := c.Attack(ch, c.mobs[1].ID, "basic", func(int, string) (auth.KillResult, error) {
+		t.Fatal("fixture should survive the hit")
+		return auth.KillResult{}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(100 * time.Millisecond)
+	c.State(ch)
+	if !c.mobs[1].aggro || c.mobs[1].target != ch.ID || c.mobs[2].aggro {
+		t.Fatal("the provoked creature must be able to defend itself without drawing another")
+	}
+}
+
+func TestHabitatSustainedHunting(t *testing.T) {
+	c := NewCombat(New())
+	now := time.Unix(1000, 0)
+	c.now = func() time.Time { return now }
+	c.initMobs()
+	fight := map[string]int{"bosque": 15, "baixio": 25, "ponta_tempestade": 40}
+	total := map[string]int{}
+	next := make([]int, len(c.mobs))
+	count := 0
+	for i := range c.mobs {
+		m := &c.mobs[i]
+		if m.habitat == nil {
+			continue
+		}
+		if m.respawnDelay() != 15*time.Second {
+			t.Fatalf("unexpected ordinary respawn for %s", m.ID)
+		}
+		next[i] = (count * 11) % (fight[m.habitat.Region] + 15)
+		count++
+	}
+	for second := 0; second < 720; second++ {
+		now = time.Unix(1000+int64(second), 0)
+		c.advance(now)
+		for i := range c.mobs {
+			m := &c.mobs[i]
+			if m.habitat == nil || m.HP <= 0 {
+				continue
+			}
+			if next[i] < 0 {
+				next[i] = second + fight[m.habitat.Region]
+			}
+			if next[i] == second {
+				m.HP, m.State, m.deadAt = 0, "dead", now
+				next[i] = -1
+				if second >= 120 {
+					total[m.habitat.Region]++
+				}
+			}
+		}
+	}
+	t.Logf("kills in 10 steady-state minutes: %v", total)
+	if total["bosque"] < 800 || total["baixio"] < 800 {
+		t.Fatal("starter hunting regions fell below 80 simulated kills per minute", total)
+	}
+}
+
+func BenchmarkHabitatCrowd(b *testing.B) {
+	c := NewCombat(New())
+	now := time.Unix(1000, 0)
+	c.now = func() time.Time { return now }
+	c.initMobs()
+	positions := map[string][]Position{}
+	for _, spawn := range c.spawns {
+		if slot, ok := c.habitats[spawn.ID]; ok {
+			region := slot.group.Region
+			positions[region] = append(positions[region], Position{Map: region, X: spawn.X, Z: spawn.Z})
+		}
+	}
+	characters := make([]auth.Character, 100)
+	claims := make([]Position, 100)
+	for i := range characters {
+		region := "ponta_tempestade"
+		switch {
+		case i < 40:
+			region = "bosque"
+		case i < 75:
+			region = "baixio"
+		}
+		at := positions[region][i%len(positions[region])]
+		characters[i] = auth.Character{ID: fmt.Sprintf("observer-%d", i), Level: 50}
+		claims[i] = at
+		c.get(characters[i])
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		now = now.Add(worldStepInterval)
+		for j, ch := range characters {
+			c.touch(ch, claims[j], false, false)
+		}
+		c.advance(now)
 	}
 }

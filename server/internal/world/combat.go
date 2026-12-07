@@ -16,6 +16,10 @@ import (
 var mobData []byte
 var ErrCombat = errors.New("combat action unavailable")
 
+const lowLevelAggroMaxLevel = 10
+const lowLevelAlertRadius = 2.4
+const worldStepInterval = 50 * time.Millisecond
+
 type Spawn struct {
 	ID      string  `json:"id"`
 	Species string  `json:"species"`
@@ -220,7 +224,11 @@ func hostile(species string) bool {
 func (c *Combat) advance(now time.Time) {
 	dt := 0.0
 	if !c.lastWorld.IsZero() {
-		dt = math.Max(0, math.Min(.16, now.Sub(c.lastWorld).Seconds()))
+		elapsed := now.Sub(c.lastWorld)
+		if elapsed < worldStepInterval {
+			return
+		}
+		dt = math.Min(.16, elapsed.Seconds())
 	}
 	c.lastWorld = now
 	c.expire(now)
@@ -229,6 +237,15 @@ func (c *Combat) advance(now time.Time) {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	// Provoked mobs still defend themselves. Count them before granting
+	// any new proximity-based target so more mobs do not join the fight.
+	lowLevelAttackers := make(map[string]int)
+	for i := range c.mobs {
+		m := &c.mobs[i]
+		if m.Level <= lowLevelAggroMaxLevel && m.HP > 0 && m.aggro {
+			lowLevelAttackers[m.target]++
+		}
+	}
 	for i := range c.mobs {
 		m := &c.mobs[i]
 		if m.HP <= 0 {
@@ -265,6 +282,9 @@ func (c *Combat) advance(now time.Time) {
 				distance(m.homeX, m.homeZ, q.pos.X, q.pos.Z) <= leash
 		}
 		if m.aggro && !valid(m.target) {
+			if m.Level <= lowLevelAggroMaxLevel {
+				lowLevelAttackers[m.target]--
+			}
 			m.aggro = false
 			m.target = ""
 			m.returning = true
@@ -288,7 +308,13 @@ func (c *Combat) advance(now time.Time) {
 			if m.habitat != nil {
 				best = m.habitat.Alert
 			}
+			if m.Level <= lowLevelAggroMaxLevel {
+				best = math.Min(best, lowLevelAlertRadius)
+			}
 			for _, id := range ids {
+				if m.Level <= lowLevelAggroMaxLevel && lowLevelAttackers[id] > 0 {
+					continue
+				}
 				if !valid(id) {
 					continue
 				}
@@ -301,6 +327,9 @@ func (c *Combat) advance(now time.Time) {
 			}
 			if m.target != "" {
 				m.aggro = true
+				if m.Level <= lowLevelAggroMaxLevel {
+					lowLevelAttackers[m.target]++
+				}
 			}
 		}
 		if m.aggro {
@@ -340,6 +369,9 @@ func (c *Combat) advance(now time.Time) {
 					speed = m.habitat.Pursuit
 				}
 				if !c.stepMob(m, pos.X, pos.Z, speed*dt, 1.5) && m.habitat != nil && dt > 0 {
+					if m.Level <= lowLevelAggroMaxLevel {
+						lowLevelAttackers[m.target]--
+					}
 					m.aggro, m.returning, m.target = false, true, ""
 				}
 			} else if !now.Before(m.nextAttack) && c.clear(m.X, m.Z, pos.X, pos.Z) {
@@ -399,6 +431,9 @@ func (c *Combat) advance(now time.Time) {
 				m.Event++
 				if e.hp <= 0 {
 					e.deadAt = now
+					if m.Level <= lowLevelAggroMaxLevel {
+						lowLevelAttackers[m.target]--
+					}
 					m.aggro = false
 					m.target = ""
 					m.returning = true
