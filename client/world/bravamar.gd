@@ -93,6 +93,7 @@ var anchors:Dictionary={}
 var npc_catalog:Dictionary={}
 var npc_markers:Dictionary={}
 var mob_nodes:Dictionary={}
+var mob_templates:Dictionary={}
 var mob_markers:Dictionary={}
 var mob_events:Dictionary={}
 var mob_anim_until:Dictionary={}
@@ -253,19 +254,8 @@ func _ready()->void:
 		var model:=place(p)
 		if p["kind"]=="boat":boats.append(model)
 		if p["kind"]=="creature":
-			mob_nodes[p["id"]]=model
-			add_marker(p["label"]+" · Nv. "+str(int(p["level"])),model.position+Vector3(0,mob_head_height(p["asset"]),0),Color("#e5c9a2"),25)
-			mob_markers[p["id"]]=markers.pop_back()
-			model.hide()
-			model.process_mode=Node.PROCESS_MODE_DISABLED
-			mob_markers[p["id"]].hide()
-			for item in model.find_children("*","AnimationPlayer",true,false):
-				var ap:=item as AnimationPlayer
-				for clip in ap.get_animation_list():
-					if String(clip).to_lower().contains("idle") or String(clip).to_lower()=="flying":
-						ap.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
-						ap.play(clip)
-						break
+			mob_templates[String(p["asset"])]=p
+			register_mob_visual(p,model)
 		elif p["kind"]=="resource":
 			resource_nodes[p["id"]]=model
 			if p["asset"] in ["pine","rock","iron_vein","salt_vein","boulder","crown_vein","watch_fragment","coral_deposit","storm_quartz","abyss_ore"]:
@@ -1181,6 +1171,38 @@ func set_quest_targets(targets:Array)->void:
 		mark.text=("! " if id in targets else "")+npc["name"]+" · "+npc["role"]
 		mark.modulate=Color("#ffdb80") if id in targets else Color(npc["color"])
 
+func register_mob_visual(placement:Dictionary,node:Node3D)->void:
+	var id:String=placement["id"]
+	mob_nodes[id]=node
+	add_marker(String(placement["label"])+" · Nv. "+str(int(placement["level"])),
+		node.position+Vector3(0,mob_head_height(placement["asset"]),0),Color("#e5c9a2"),25)
+	mob_markers[id]=markers.pop_back()
+	if is_instance_valid(public_root):
+		mob_markers[id].reparent(public_root)
+	node.hide()
+	node.process_mode=Node.PROCESS_MODE_DISABLED
+	mob_markers[id].hide()
+	for item in node.find_children("*","AnimationPlayer",true,false):
+		var animator:=item as AnimationPlayer
+		for clip in animator.get_animation_list():
+			if String(clip).to_lower().contains("idle") or String(clip).to_lower()=="flying":
+				animator.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
+				animator.play(clip)
+				break
+
+func spawn_habitat_visual(state:Dictionary)->bool:
+	var template:Dictionary=mob_templates.get(state["species"],{})
+	if template.is_empty() or not String(state["id"]).begins_with("e06_"):
+		return false
+	var placement:=template.duplicate()
+	placement["id"]=state["id"]
+	placement["label"]=state["name"]
+	placement["level"]=state["level"]
+	placement["x"]=state["x"]
+	placement["z"]=state["z"]
+	register_mob_visual(placement,place(placement,public_root))
+	return true
+
 func apply_combat(data:Dictionary)->void:
 	if data.is_empty():return
 	combat=data
@@ -1201,7 +1223,7 @@ func apply_combat(data:Dictionary)->void:
 				if is_instance_valid(player):player.cancel_auto_attack()
 	for m in nearby:
 		var id:String=m["id"]
-		if not mob_nodes.has(id):continue
+		if not mob_nodes.has(id) and not spawn_habitat_visual(m):continue
 		var node:Node3D=mob_nodes[id]
 		var mark:Label3D=mob_markers[id]
 		var old:Dictionary=mob_states.get(id,{})

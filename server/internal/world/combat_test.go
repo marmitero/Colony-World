@@ -53,7 +53,7 @@ func TestCombatLifecycle(t *testing.T) {
 	if _, err = c.Attack(ch, mob.ID, "basic", award); err != ErrCombat {
 		t.Fatal("duplicate reward", err)
 	}
-	now = now.Add(35 * time.Second)
+	now = now.Add(mob.respawnDelay())
 	c.State(ch)
 	if mob.HP != mob.MaxHP {
 		t.Fatal("respawn")

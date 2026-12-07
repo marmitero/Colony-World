@@ -40,6 +40,9 @@ type Mob struct {
 	target                string
 	nextAttack, deadAt    time.Time
 	chargeUntil           time.Time
+	habitat               *habitat
+	nest                  int
+	nextRespawnCheck      time.Time
 }
 type CombatView struct {
 	Buffs       []auth.BuffView  `json:"buffs"`
@@ -112,6 +115,7 @@ type encounter struct {
 type Combat struct {
 	movement  *Service
 	spawns    []Spawn
+	habitats  map[string]habitatSlot
 	players   map[string]*encounter
 	now       func() time.Time
 	mobs      []Mob
@@ -125,7 +129,8 @@ func NewCombat(m *Service) *Combat {
 	if e := json.Unmarshal(mobData, &list); e != nil {
 		panic(e)
 	}
-	return &Combat{movement: m, spawns: list, players: map[string]*encounter{}, active: map[string]participant{}, now: time.Now}
+	list, habitats := loadHabitats(m, list)
+	return &Combat{movement: m, spawns: list, habitats: habitats, players: map[string]*encounter{}, active: map[string]participant{}, now: time.Now}
 }
 func mobHP(s Spawn) int {
 	n := float64(s.Level)
@@ -151,7 +156,8 @@ func (c *Combat) initMobs() {
 	if c.mobs == nil {
 		for _, s := range c.spawns {
 			hp := mobHP(s)
-			c.mobs = append(c.mobs, Mob{Spawn: s, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z, nextPatrol: c.now().Add(time.Duration(1+rand.IntN(4)) * time.Second)})
+			slot := c.habitats[s.ID]
+			c.mobs = append(c.mobs, Mob{Spawn: s, habitat: slot.group, nest: slot.start, HP: hp, MaxHP: hp, State: "idle", homeX: s.X, homeZ: s.Z, nextPatrol: c.now().Add(time.Duration(1+rand.IntN(4)) * time.Second)})
 		}
 	}
 }
@@ -226,7 +232,7 @@ func (c *Combat) advance(now time.Time) {
 	for i := range c.mobs {
 		m := &c.mobs[i]
 		if m.HP <= 0 {
-			if now.Sub(m.deadAt) >= time.Duration(30+5*m.Level)*time.Second {
+			if now.Sub(m.deadAt) >= m.respawnDelay() && (m.habitat == nil || c.habitatSpawn(m, now)) {
 				m.HP = m.MaxHP
 				m.X = m.homeX
 				m.Z = m.homeZ
@@ -243,12 +249,20 @@ func (c *Combat) advance(now time.Time) {
 			}
 			continue
 		}
-		homeRegion := c.movement.Region(m.homeX, m.homeZ)
+		if m.habitat != nil && !m.aggro && !m.returning && !c.nearHabitat(m, ids) {
+			continue
+		}
+		homeRegion, leash := "", 12.0
+		if m.habitat != nil {
+			homeRegion, leash = m.habitat.Region, m.leash()
+		} else {
+			homeRegion = c.movement.Region(m.homeX, m.homeZ)
+		}
 		valid := func(id string) bool {
 			q, ok := c.active[id]
 			return ok && c.players[id].hp > 0 && q.pos.Map == homeRegion &&
-				(m.Species != "storm_warden" || q.pos.Boat == "" && q.pos.Instance == "") &&
-				distance(m.homeX, m.homeZ, q.pos.X, q.pos.Z) <= 12
+				(m.habitat == nil && m.Species != "storm_warden" || q.pos.Boat == "" && q.pos.Instance == "") &&
+				distance(m.homeX, m.homeZ, q.pos.X, q.pos.Z) <= leash
 		}
 		if m.aggro && !valid(m.target) {
 			m.aggro = false
@@ -270,6 +284,9 @@ func (c *Combat) advance(now time.Time) {
 				best = 5.5
 			case "ridge_cat":
 				best = 5.2
+			}
+			if m.habitat != nil {
+				best = m.habitat.Alert
 			}
 			for _, id := range ids {
 				if !valid(id) {
@@ -319,7 +336,12 @@ func (c *Combat) advance(now time.Time) {
 				case "ridge_cat":
 					speed = 3.15
 				}
-				c.stepMob(m, pos.X, pos.Z, speed*dt, 1.5)
+				if m.habitat != nil {
+					speed = m.habitat.Pursuit
+				}
+				if !c.stepMob(m, pos.X, pos.Z, speed*dt, 1.5) && m.habitat != nil && dt > 0 {
+					m.aggro, m.returning, m.target = false, true, ""
+				}
 			} else if !now.Before(m.nextAttack) && c.clear(m.X, m.Z, pos.X, pos.Z) {
 				raw := 10 + 2.2*float64(m.Level)
 				cd := 2200 * time.Millisecond
@@ -542,7 +564,7 @@ func (c *Combat) stepMob(m *Mob, x, z, step, stop float64) bool {
 	for _, offset := range []float64{0, .45, -.45, .9, -.9, 1.35, -1.35} {
 		a := heading + offset
 		nx, nz := m.X+math.Sin(a)*step, m.Z+math.Cos(a)*step
-		if c.movement.Region(nx, nz) == c.movement.Region(m.homeX, m.homeZ) && c.movement.Walkable(nx, nz) && distance(nx, nz, m.homeX, m.homeZ) <= 13 {
+		if distance(nx, nz, m.homeX, m.homeZ) <= m.leash() && c.movement.Walkable(nx, nz) && c.mobPathAllowed(m, nx, nz) {
 			m.X = nx
 			m.Z = nz
 			m.Heading = a
@@ -561,6 +583,9 @@ func (c *Combat) patrol(m *Mob, now time.Time, dt float64) {
 		if m.Species == "deer" || m.Species == "bee" || m.Species == "cave_bat" {
 			radius = 4
 		}
+		if m.habitat != nil {
+			radius = m.habitat.Patrol
+		}
 		for i := 0; i < 10; i++ {
 			angle := rand.Float64() * 2 * math.Pi
 			r := 1.5 + rand.Float64()*(radius-1.5)
@@ -572,7 +597,7 @@ func (c *Combat) patrol(m *Mob, now time.Time, dt float64) {
 				break
 			}
 		}
-		m.nextPatrol = now.Add(time.Duration(2+rand.IntN(5)) * time.Second)
+		m.nextPatrol = now.Add(m.patrolPause())
 	}
 	if !m.patrolling {
 		return
@@ -580,7 +605,7 @@ func (c *Combat) patrol(m *Mob, now time.Time, dt float64) {
 	if distance(m.X, m.Z, m.patrolX, m.patrolZ) < .12 {
 		m.patrolling = false
 		m.State = "idle"
-		m.nextPatrol = now.Add(time.Duration(2+rand.IntN(5)) * time.Second)
+		m.nextPatrol = now.Add(m.patrolPause())
 		return
 	}
 	speed := .9
@@ -590,12 +615,22 @@ func (c *Combat) patrol(m *Mob, now time.Time, dt float64) {
 	if m.Species == "bee" || m.Species == "cave_bat" {
 		speed = 1.35
 	}
+	if m.habitat != nil {
+		speed = m.habitat.Speed
+	}
 	m.State = "patrol"
 	if dt > 0 && !c.stepMob(m, m.patrolX, m.patrolZ, speed*dt, 0) {
 		m.patrolling = false
 		m.State = "idle"
 		m.nextPatrol = now.Add(2 * time.Second)
 	}
+}
+
+func (m *Mob) patrolPause() time.Duration {
+	if m.habitat != nil {
+		return time.Duration(m.habitat.Pause+rand.IntN(3)) * time.Second
+	}
+	return time.Duration(2+rand.IntN(5)) * time.Second
 }
 
 func (c *Combat) Potion(ch auth.Character, consume func() (auth.Character, error)) (Snapshot, error) {

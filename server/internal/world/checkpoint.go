@@ -19,6 +19,7 @@ type savedPlayer struct {
 type savedMob struct {
 	ID     string    `json:"id"`
 	DeadAt time.Time `json:"dead_at"`
+	Nest   *int      `json:"nest,omitempty"`
 }
 type savedNode struct {
 	ID      string    `json:"id"`
@@ -54,7 +55,12 @@ func (c *Combat) Checkpoint(g *Gather) []byte {
 	}
 	for _, m := range c.mobs {
 		if m.HP <= 0 {
-			d.DeadMobs = append(d.DeadMobs, savedMob{m.ID, m.deadAt})
+			saved := savedMob{ID: m.ID, DeadAt: m.deadAt}
+			if m.habitat != nil {
+				nest := m.nest
+				saved.Nest = &nest
+			}
+			d.DeadMobs = append(d.DeadMobs, saved)
 		}
 	}
 	for _, n := range g.nodes {
@@ -153,7 +159,16 @@ func (c *Combat) Restore(g *Gather, data []byte) error {
 				}
 				seen[v.ID] = true
 				found = true
-				if now.Sub(v.DeadAt) < time.Duration(30+5*m.Level)*time.Second {
+				if v.Nest != nil && m.habitat != nil {
+					if *v.Nest < 0 || *v.Nest >= len(m.habitat.Points) {
+						return errors.New("invalid habitat checkpoint")
+					}
+					m.nest = *v.Nest
+					site := m.habitat.Points[m.nest]
+					m.X, m.Z, m.homeX, m.homeZ = site.X, site.Z, site.X, site.Z
+				}
+				// Pilot respawns check occupancy after the first presence update.
+				if m.habitat != nil || now.Sub(v.DeadAt) < m.respawnDelay() {
 					m.HP = 0
 					m.deadAt = v.DeadAt
 					m.State = "dead"
