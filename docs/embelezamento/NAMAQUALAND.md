@@ -1,6 +1,6 @@
 # Namaqualand no Colony World
 
-**Em validação.** A coleção do Poly Haven contém 45 assets CC0, sendo 30 modelos, cinco texturas e dez HDRIs. A referência da cena veio do render e do artigo oficiais. O arquivo Blender completo tem cerca de 1,15 GB e o mapa ilustrado usa a alternância entre corredores de areia, rocha exposta, arbustos baixos e manchas de flores.
+**Integração inicial e N1 aprovadas em 07/12/2026.** A coleção do Poly Haven contém 45 assets CC0, sendo 30 modelos, cinco texturas e dez HDRIs. A referência da cena veio do render e do artigo oficiais. O arquivo Blender completo tem cerca de 1,15 GB e o mapa ilustrado usa a alternância entre corredores de areia, rocha exposta, arbustos baixos e manchas de flores.
 
 | Fonte | Uso no jogo |
 |---|---|
@@ -21,7 +21,7 @@ O [catálogo por asset](namaqualand-catalogo.csv) registra os 45 itens e as esco
 
 A verificação inclui texturas carregadas no Godot, ancoragem no chão, preservação do caminho e distribuição determinística ao recarregar a célula. As capturas comparam o mesmo enquadramento nos perfis Normal e Leve com o Godot 4.7.2 em Compatibility. A medição de FPS em vídeo integrado do Windows continua na etapa de otimização.
 
-Para testar a prévia, extraia o ZIP da branch `validacao/namaqualand` em uma pasta própria e abra o `jogar.bat` dela com o jogo anterior fechado.
+A integração aprovada está disponível pelo launcher padrão da `main`.
 
 - [Coleção](https://polyhaven.com/collections/namaqualand)
 - [Cena e artigo do Poly Haven](https://blog.polyhaven.com/namaqualand/)

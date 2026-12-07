@@ -1,6 +1,6 @@
 # Namaqualand N1 — Flores e suculentas
 
-**Disponível para validação.** A ornamentação é aditiva. As novas manchas usam uma semente por célula separada da distribuição original do Namaqualand.
+**Aprovada em 07/12/2026 e publicada na `main`, incluindo a floração ampliada.** A ornamentação é aditiva. As novas manchas usam uma semente por célula separada da distribuição original do Namaqualand.
 
 | Asset | Distribuição no jogo | Triângulos por modelo |
 |---|---|---:|
