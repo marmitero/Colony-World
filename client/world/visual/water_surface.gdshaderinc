@@ -9,7 +9,7 @@ uniform int profile = 0; // Legacy, river, sea, pond and ocean.
 uniform float flow_rate = 0.0;
 uniform float sea_level = -.58;
 uniform bool reflect_sky = false;
-uniform sampler2D sky_panorama : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cloud_density : filter_linear_mipmap, repeat_enable;
 uniform bool reflect_scene = false;
 uniform sampler2D reflection_frame : source_color, filter_linear, repeat_disable;
 uniform vec3 reflection_eye;
@@ -197,12 +197,8 @@ void fragment() {
 	if (reflect_sky) {
 		vec3 direction = normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normalize(mix(NORMAL,disturbed,reflect_scene ? 1.0 : .54))));
 		vec3 sky = atmospheric_color(direction) + .66*celestial_reflection(direction);
-		vec3 cloud_sample = texture(sky_panorama,cloud_coordinates(direction)).rgb;
-		float cloud = smoothstep(.02,.28,cloud_sample.r-cloud_sample.b*.78)
-			* smoothstep(.018,.26,direction.y);
-		vec3 cloud_color = mix(vec3(.10,.145,.235),vec3(.91,.92,.88),sky_daylight);
-		cloud_color = mix(cloud_color,vec3(.97,.60,.49),sky_twilight*.66);
-		sky = mix(sky,cloud_color,cloud*.74);
+		float density = texture(cloud_density,cloud_field_coordinates(direction)).r;
+		sky = mix(sky,cloud_shading(density),cloud_opacity(density,direction)*.76);
 		reflection = sky*mix(vec3(.72,.87,.94),vec3(.61,.77,.91),float(marine));
 		reflected = (marine ? .16 : .10)+fresnel*(marine ? .64 : .43);
 		if (reflect_scene) {

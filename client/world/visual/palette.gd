@@ -4,6 +4,7 @@ const CoastalReflection=preload("res://world/visual/coastal_reflection.gd")
 const Ground=preload("res://world/visual/ground.gdshader")
 const DaylightSky=preload("res://world/visual/daylight_sky.gdshader")
 const DayPanorama=preload("res://world/visual/day_sky.png")
+const CloudDensity=preload("res://world/visual/cloud_density.png")
 const Water=preload("res://water.gdshader")
 const Leaves=preload("res://world/visual/leaves.gdshader")
 const Grass=preload("res://world/visual/grass.gdshader")
@@ -33,7 +34,7 @@ func sky_dome()->MeshInstance3D:
 	sphere.rings=24
 	var mat:=ShaderMaterial.new()
 	mat.shader=DaylightSky
-	mat.set_shader_parameter("cloud_panorama",DayPanorama)
+	mat.set_shader_parameter("cloud_density",CloudDensity)
 	var dome:=MeshInstance3D.new()
 	dome.name="CeuPanoramico"
 	dome.layers=CoastalReflection.EXCLUDED_LAYER
@@ -58,7 +59,7 @@ func water(color:Color,sea:bool=false,distant:bool=false,mode:String="",current:
 		var mat:=ShaderMaterial.new()
 		mat.shader=Water
 		mat.set_shader_parameter("reflect_sky",true)
-		mat.set_shader_parameter("sky_panorama",DayPanorama)
+		mat.set_shader_parameter("cloud_density",CloudDensity)
 		mat.set_shader_parameter("deep_color",color)
 		mat.set_shader_parameter("glow_color",color.lerp(Color("#81aeb0"),.48))
 		mat.set_shader_parameter("wave_height",.12 if mode in ["sea","ocean"] else .045 if sea else 0.0)
