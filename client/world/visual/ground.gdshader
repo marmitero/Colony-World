@@ -6,6 +6,7 @@ uniform bool meadow = false;
 uniform float soil : hint_range(0.0, 1.0) = 0.25;
 #include "res://world/visual/coast_distance.gdshaderinc"
 #include "res://world/visual/daylight.gdshaderinc"
+#include "res://world/visual/trail_surface.gdshaderinc"
 global uniform vec2 terrain_air_range;
 varying vec3 world_position;
 
@@ -64,6 +65,32 @@ void fragment() {
 		float grain = patches(point * 16.0) * .58 + patches(point * 4.2) * .42;
 		base *= mix(1.0, .84 + grain * .31, close_fade);
 	}
+	float roughness=.96;
+	if (use_trails) {
+		float path=trail_mask(point);
+		float edge=(large-.5)*.13+(small-.5)*.17;
+		float cover=smoothstep(.15,.77,path+edge*smoothstep(.03,.28,path));
+		if (cover>.001) {
+			float up=max(.18,abs(normalize(mat3(INV_VIEW_MATRIX)*NORMAL).y));
+			cover*=smoothstep(.49,.80,up);
+			vec2 uv=point/2.25;
+			vec3 surface=texture(sand_surface,uv).rgb;
+			float close_fade=1.0-smoothstep(12.0,35.0,length(VERTEX));
+			if (detail && close_fade>.001) {
+				vec3 eye=mat3(INV_VIEW_MATRIX)*VIEW;
+				uv-=eye.xz*(surface.b-.50)*.032*close_fade/max(.26,abs(eye.y));
+			}
+			vec4 sand=texture(sand_color,uv);
+			vec3 grains=sand.rgb*vec3(1.08,.97,.80)*(.79+.26*large+.13*small);
+			vec3 imprint=vec3(0.0);
+			if (length(VERTEX)<32.0 && trail_print_count>0) imprint=trail_deformation(point);
+			grains*=1.0-.32*imprint.z;
+			base=mix(base,grains,cover);
+			vec2 slopes=(surface.rg*2.0-1.0)*vec2(.86,-.86)+imprint.xy;
+			NORMAL=trail_normal(NORMAL,slopes*cover,VIEW_MATRIX,INV_VIEW_MATRIX);
+			roughness=mix(roughness,max(.62,sand.a)-imprint.z*.12,cover);
+		}
+	}
 	vec3 sight = world_position-CAMERA_POSITION_WORLD;
 	float haze = smoothstep(terrain_air_range.x,terrain_air_range.y,length(sight));
 	if (haze>0.0) {
@@ -71,5 +98,5 @@ void fragment() {
 		EMISSION = (atmospheric_color(ray)+celestial_glow(ray))*haze;
 	}
 	ALBEDO = moonlit_albedo(base)*(1.0-haze);
-	ROUGHNESS = .96;
+	ROUGHNESS = roughness;
 }

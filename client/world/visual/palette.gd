@@ -48,14 +48,17 @@ func sky_dome()->MeshInstance3D:
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return dome
 
-func ground(distant:bool,road:bool,meadow:bool)->ShaderMaterial:
-	var id:=Vector3i(int(distant),int(road),int(meadow))
+func ground(distant:bool,road:bool,meadow:bool,trails:RefCounted=null)->ShaderMaterial:
+	var id:=Vector4i(int(distant),int(road),int(meadow),int(trails!=null))
 	if not ground_materials.has(id):
 		var mat:=ShaderMaterial.new()
 		mat.shader=Ground
 		mat.set_shader_parameter("detail",not low and not distant)
 		mat.set_shader_parameter("soil",.85 if road else .25)
 		mat.set_shader_parameter("meadow",meadow)
+		if trails!=null:
+			mat.set_shader_parameter("use_trails",true)
+			trails.bind(mat)
 		ground_materials[id]=mat
 	return ground_materials[id]
 

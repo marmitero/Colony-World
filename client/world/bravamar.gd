@@ -487,7 +487,9 @@ func prepare_surfaces()->Array[Rect2]:
 		var ground_mesh:bool=mesh["ground"]
 		var water:bool=mesh.get("water",false) or id=="forest_pond"
 		mesh["water"]=water
-		var road:=id.contains("trail") or id.contains("trilha") or id.contains("road")
+		var road:=terrain.trails.is_earth_path(id)
+		# Dirt is drawn on the actual ground once, using one mask at all joins.
+		if road and not water and not ground_mesh:continue
 		mesh["road"]=road
 		var deck:=id.contains("_deck_") or id.begins_with("baixio_ponte")
 		var original_bravo_deck:=id.begins_with("pier_") or id.begins_with("side_plank")
@@ -554,7 +556,7 @@ func index_cell_surface(surface:Dictionary)->void:
 			center+=Vector2(vertices[i][0],vertices[i][2])
 		var key:=visual_cell_key(center/3.0)
 		if not groups.has(key):
-			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"exposed_rock":surface.get("exposed_rock",false),"tide_terrace":surface.get("tide_terrace",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"basalt":surface.get("basalt",false),"magma":surface.get("magma",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
+			groups[key]={"id":surface["id"],"color":surface["color"],"variation":surface["variation"],"water":surface.get("water",false),"road":surface.get("road",false),"grass":surface.get("grass",false),"ground":surface.get("ground",false),"exposed_rock":surface.get("exposed_rock",false),"tide_terrace":surface.get("tide_terrace",false),"cast_shadow":surface.get("cast_shadow",false),"masonry":surface.get("masonry",false),"basalt":surface.get("basalt",false),"magma":surface.get("magma",false),"boards":surface.get("boards",0),"vertices":[], "faces":[]}
 			visual_cell(key)["surfaces"].append(groups[key])
 		var cell:Dictionary=groups[key]
 		var offset:int=cell["vertices"].size()
@@ -760,6 +762,8 @@ func distant_patch(source:Dictionary)->Dictionary:
 		"faces":[[0,1,2],[0,2,3]],
 		"color":source["color"],
 		"variation":false,
+		"ground":true,
+		"grass":source.get("grass",false),
 		"distant":true,
 	}
 
@@ -829,7 +833,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 	st.index()
 	var distant:bool=data.get("distant",false)
 	var is_water:bool=data.get("water",false)
-	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,data.get("road",false),data.get("grass",false))
+	var material:=raft_material if raft else deck_material if boards>0 else palette.ground(distant,data.get("road",false),data.get("grass",false),terrain.trails if data.get("ground",false) or data.get("littoral",false) else null)
 	if is_water:material=palette.water(base.darkened(.16),false,distant,data.get("hydro",""),data.get("current",0.0))
 	if data.get("magma",false):
 		if fissure_material==null:
@@ -1007,6 +1011,7 @@ func set_focus(pos:Vector3,size_:float)->void:
 	update_camera()
 func update_outdoor_wind(delta:float)->void:
 	outdoor_wind.update(delta,day_cycle.visual_time(),day_cycle.preview_rate)
+	terrain.trails.advance(delta)
 	if outdoor_wind.sampling_time<OutdoorWind.SAMPLE_SECONDS:return
 	outdoor_wind.sampling_time=fmod(outdoor_wind.sampling_time,OutdoorWind.SAMPLE_SECONDS)
 	var previous:=outdoor_wind.last_positions
@@ -1015,6 +1020,7 @@ func update_outdoor_wind(delta:float)->void:
 		var point:=Vector2(player.position.x,player.position.z)
 		outdoor_wind.last_positions[""]=previous.get("",point)
 		outdoor_wind.sample("",point)
+		terrain.trails.step(point)
 		var nearby:Array[String]=[]
 		for id in peer_nodes:
 			var peer=peer_nodes[id]
@@ -1027,7 +1033,10 @@ func update_outdoor_wind(delta:float)->void:
 			var at:=Vector2(pos.x,pos.z)
 			outdoor_wind.last_positions[id]=previous.get(id,at)
 			outdoor_wind.sample(id,at)
+	else:
+		terrain.trails.clear_track()
 	outdoor_wind.upload(palette.grass_material)
+	terrain.trails.upload(palette.ground_materials)
 
 func update_daylight(delta:float)->void:
 	var light_target:=Color("#ffe0b8") if map_id=="bravamar" else Color("#dfe9be") if map_id=="bosque" else Color("#f4e2a4") if map_id=="prado" else Color("#ffd3a4")
@@ -1063,7 +1072,9 @@ func _process(delta:float)->void:
 		air_motes.initial_velocity_max=breeze.length()*1.25
 		air_motes.emitting=instance_id=="" and not low_effects and enabled and map_id not in ["bravamar","vigilia_alta","porto_junco","forjaponte"]
 	if is_instance_valid(pilot_dust):
-		pilot_dust.emitting=instance_id=="" and map_id=="baixio" and not low_effects and enabled and player.velocity.length_squared()>4.0
+		var foot:=Vector2(player.position.x,player.position.z)
+		pilot_dust.emitting=instance_id=="" and not low_effects and enabled and not player.dead and player.boat_id=="" \
+			and player.velocity.length_squared()>4.0 and (map_id=="baixio" or terrain.trails.coverage(foot)>.58)
 	if instance_id!="":
 		if is_instance_valid(player):
 			focus=focus.lerp(player.position,minf(delta*9,1))

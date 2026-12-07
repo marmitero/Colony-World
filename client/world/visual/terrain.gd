@@ -24,6 +24,7 @@ const HILLS:Array[Vector4]=[
 
 const Hydro=preload("res://world/visual/hydrology.gd")
 var hydro:=Hydro.new()
+var trails:=preload("res://world/visual/trails.gd").new()
 var surfaces:Dictionary={}
 var beaches:Dictionary={}
 var overlays:Dictionary={}
@@ -202,7 +203,7 @@ func grass_sample(point:Vector2)->Vector4:
 			if absf(normal.y)<.73:continue
 			var tint:Color=patch[1]
 			selected=Vector4(tint.r,tint.g,tint.b,height)
-	if selected.w<-.25 or not decorated(point):return Vector4(0,0,0,-INF)
+	if selected.w<-.25 or not decorated(point) or trails.coverage(point)>.32:return Vector4(0,0,0,-INF)
 	if ground(point)>selected.w+.09:return Vector4(0,0,0,-INF)
 	return selected
 
