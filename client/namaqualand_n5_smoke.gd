@@ -62,7 +62,8 @@ func run()->void:
 	quit(0 if ok else 1)
 
 func set_hour(world:Node3D,hour:float)->void:
-	world.day_cycle.anchor=hour*Clock.CYCLE_SECONDS/24.0
+	# This cycle provides open daylight for the N5 reference.
+	world.day_cycle.anchor=Clock.CYCLE_SECONDS+hour*Clock.CYCLE_SECONDS/24.0
 	world.day_cycle.elapsed=Clock.LIGHT_INTERVAL
 	world.outdoor_wind.update(0.0,world.day_cycle.anchor)
 	world.update_daylight(0.0)

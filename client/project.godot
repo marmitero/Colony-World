@@ -51,6 +51,18 @@ sky_grade_glow={
 "type": "vec4",
 "value": Vector4(1, 1, 1, 0)
 }
+sky_weather_zenith={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_weather_horizon={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_moon_tint={
+"type": "vec4",
+"value": Vector4(0.54, 0.72, 1, 0)
+}
 sky_cloud_shift={
 "type": "vec2",
 "value": Vector2(0, 0)
