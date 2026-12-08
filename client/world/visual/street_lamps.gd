@@ -17,7 +17,7 @@ const BRAVAMAR_SITES: Array[Vector2] = [
 const BULB_HEIGHT := 3.264
 const WARM := Color("#ffd5a1")
 
-var lights: Array[SpotLight3D] = []
+var lights: Array[OmniLight3D] = []
 var bulb: StandardMaterial3D
 var glass: StandardMaterial3D
 var previous_glow := -1.0
@@ -28,15 +28,12 @@ func setup(sites: Array[Vector2], ground_height: Callable) -> void:
 		add_child(pole)
 		pole.position = Vector3(site.x, ground_height.call(site), site.y)
 		dress_lantern(pole)
-		var light := SpotLight3D.new()
+		var light := OmniLight3D.new()
 		light.position.y = BULB_HEIGHT
-		light.rotation_degrees.x = -90.0
 		light.light_color = WARM
 		light.light_specular = .22
-		light.spot_range = 11.0
-		light.spot_angle = 65.0
-		light.spot_attenuation = 1.35
-		light.spot_angle_attenuation = .58
+		light.omni_range = 13.0
+		light.omni_attenuation = 1.55
 		light.hide()
 		pole.add_child(light)
 		lights.append(light)
@@ -60,12 +57,15 @@ func dress_lantern(pole: Node3D) -> void:
 					glass.emission = WARM
 				part.set_surface_override_material(index, glass)
 
-func update(daylight: float, focus: Vector2, low: bool) -> void:
-	var glow := 1.0 - smoothstep(.10, .58, daylight)
+func update(solar_elevation: float, focus: Vector2, low: bool) -> void:
+	# Civil twilight ends near sin(-6°). Fade only below that threshold.
+	var glow := smoothstep(.105, .25, -solar_elevation)
+	if glow == 0.0 and previous_glow == 0.0:
+		return
 	if not is_equal_approx(previous_glow, glow):
 		previous_glow = glow
-		bulb.emission_energy_multiplier = 2.7 * glow
-		glass.emission_energy_multiplier = .35 * glow
+		bulb.emission_energy_multiplier = 5.4 * glow
+		glass.emission_energy_multiplier = 1.12 * glow
 	var near := 19.0 if low else 27.0
 	var far := 27.0 if low else 39.0
 	for light in lights:
@@ -74,4 +74,4 @@ func update(daylight: float, focus: Vector2, low: bool) -> void:
 		var strength := glow * (1.0 - smoothstep(near, far, distance))
 		light.visible = strength > .002
 		if light.visible:
-			light.light_energy = strength * (3.6 if low else 4.1)
+			light.light_energy = strength * (4.8 if low else 5.65)

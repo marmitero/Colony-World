@@ -52,7 +52,7 @@ func sample(seconds:float)->void:
 	twilight=(1.0-smoothstep(.05,.39,absf(sun_direction.y)))*smoothstep(-.23,-.07,sun_direction.y)
 
 func illuminate(sun:DirectionalLight3D,env:Environment,cloud_shift:Vector2,light_tint:Color,
-		ambient_tint:Color,indoors:bool,reduced:bool,dry_light:float)->void:
+		ambient_tint:Color,indoors:bool,reduced:bool,dry_light:float,city_grade:float=0.0)->void:
 	if elapsed<LIGHT_INTERVAL:return
 	elapsed=fmod(elapsed,LIGHT_INTERVAL)
 	sample(visual_time())
@@ -106,6 +106,10 @@ func illuminate(sun:DirectionalLight3D,env:Environment,cloud_shift:Vector2,light
 	var fill:=Color(weather_rim.x,weather_rim.y,weather_rim.z).linear_to_srgb()
 	env.ambient_light_color=env.ambient_light_color.lerp(fill,overcast*.23+night*moon*.15)
 	env.ambient_light_energy=lerpf(.50,.70,day)-low_sun*.095+overcast*.05+night*moon*.04
+	# A neutral night fill keeps painted plaster and roofs legible under dense clouds.
+	var city_night:=night*city_grade
+	env.ambient_light_color=env.ambient_light_color.lerp(Color("#dedbd8"),city_night*.76)
+	env.ambient_light_energy=lerpf(env.ambient_light_energy,.61,city_night)
 	env.background_color=Color("#202b43").lerp(Color("#abc7c7"),day).lerp(Color("#c28e79"),warm*.58)
 	env.background_color=env.background_color.lerp(Color(rim.x,rim.y,rim.z).linear_to_srgb(),strength*.28)
 	env.background_color=env.background_color.lerp(fill,weather_mix*.25)
@@ -113,7 +117,7 @@ func illuminate(sun:DirectionalLight3D,env:Environment,cloud_shift:Vector2,light
 	env.adjustment_enabled=not indoors
 	env.adjustment_brightness=lerpf(1.075,1.0,day)
 	env.adjustment_contrast=lerpf(1.045,1.0,day)
-	env.adjustment_saturation=lerpf(.84,1.0,day)
+	env.adjustment_saturation=lerpf(lerpf(.84,1.0,day),1.0,city_night)
 
 
 static func solar_glow(height:float)->float:

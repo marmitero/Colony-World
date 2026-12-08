@@ -123,6 +123,7 @@ var namaqualand:=Namaqualand.new()
 var nama_horizon_strength:=0.0
 var nama_dry_light:=0.0
 var region_light_tint:=Color("#ffe0b8")
+var city_night_grade:=0.0
 var region_ambient_tint:=Color("#e0e6df")
 const CELL_SIZE:=24.0
 const CELL_LOAD_RADIUS:=44.0
@@ -152,6 +153,7 @@ var enabled:=true
 
 func _ready()->void:
 	map_id=state.get("map","bravamar")
+	city_night_grade=1.0 if map_id=="bravamar" else 0.0
 	careers=state.get("careers",{})
 	craft_cd_ms=int(state.get("craft_cd_ms",0))
 	refining=state.get("refine",{})
@@ -1077,10 +1079,11 @@ func update_daylight(delta:float)->void:
 		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,visibility.y,blend)
 		RenderingServer.global_shader_parameter_set("terrain_air_range",
 			Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
+	city_night_grade=lerpf(city_night_grade,1.0 if map_id=="bravamar" else 0.0,blend)
 	day_cycle.illuminate(region_sun,region_env,outdoor_wind.cloud_shift,region_light_tint,
-		region_ambient_tint,instance_id!="",low_effects,nama_dry_light)
+		region_ambient_tint,instance_id!="",low_effects,nama_dry_light,city_night_grade)
 	var viewer:=player.position if is_instance_valid(player) else camera.position
-	street_lamps.update(day_cycle.daylight,Vector2(viewer.x,viewer.z),low_effects)
+	street_lamps.update(day_cycle.sun_direction.y,Vector2(viewer.x,viewer.z),low_effects)
 	var sky_sample:=Namaqualand.DawnLight if day_cycle.sun_direction.x>=0 else Namaqualand.SunsetLight
 	RenderingServer.global_shader_parameter_set("sky_nama_horizon",
 		Vector4(sky_sample.x,sky_sample.y,sky_sample.z,nama_horizon_strength))

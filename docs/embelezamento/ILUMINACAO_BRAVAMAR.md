@@ -9,7 +9,9 @@
 | Forja, Casa de Viagens e entrada leste | 4 | Marcar a passagem pela oficina e a saída rumo a Ferrugem |
 | Mercado, anel sul e acesso ao cais | 6 | Indicar as bancas e guiar a descida pela margem terrestre |
 
-Os postes ficam nas bordas das superfícies de circulação, assentados com a altura final do terreno. O cone de luz começa na lâmpada, a 3,26 m do pé do poste, e se abre em direção ao chão. O brilho sobe aos poucos ao anoitecer e se apaga ao amanhecer. No preset Leve, a luz incide com menos intensidade e some mais perto do jogador. Os focos locais usam luz direcional em cone sem mapas de sombra próprios. As residências ficam fora do circuito.
+Os postes ficam nas bordas das superfícies de circulação, assentados com a altura final do terreno. A luz parte da lâmpada, a 3,26 m do chão, e se espalha pelo caminho e pelas fachadas em um raio de até 13 m. O vidro e a lâmpada também ficam mais luminosos. O circuito acende somente quando o sol está mais de 6° abaixo do horizonte e se apaga ao chegar a esse limite pela manhã. No perfil Leve, a intensidade e a distância de ativação são menores. A iluminação pública fica no mundo aberto.
+
+No teste em terceira pessoa, o cone da primeira prévia deixava as superfícies verticais com pouca luz direta. O preenchimento azulado e a redução noturna de saturação acentuavam o aspecto opaco. Bravamar recebe agora um preenchimento noturno mais neutro e preserva a saturação das fachadas. A transição ocorre ao cruzar a divisa da cidade.
 
 Bravamar é o piloto. A mesma montagem pode atender outras cidades e trechos de trilha que tenham cruzamentos, pontes ou entradas. Campos de caça e áreas de mato ficam fora dessa expansão.
 
@@ -25,6 +27,6 @@ A [Street Lamp 01](https://polyhaven.com/a/street_lamp_01), de Josh Dean, tem li
 
 ## Validação
 
-A auditoria no Godot 4.7.2 conferiu a posição dos 20 postes, as rotas de entrada, a transição do fim do dia, a diferença entre presets e a ocultação na residência. Os testes do ciclo de luz e da N7 passaram. As imagens usam o mesmo horário e a mesma câmera por local no Godot Compatibility. O desempenho no i7‑4770 com vídeo integrado segue pendente.
+A auditoria no Godot 4.7.2 conferiu a posição dos 20 postes, as rotas de entrada, o desligamento durante o dia e o crepúsculo, a diferença entre presets e a ocultação na residência. Os testes do ciclo de luz e da N7 passaram. As imagens comparam as duas versões às 21h30, com céu encoberto e a mesma câmera de terceira pessoa no Godot Compatibility. A renderização no computador do jogador ainda depende da conferência no Windows. O desempenho no i7‑4770 com vídeo integrado segue pendente.
 
 ![Iluminação em Bravamar, antes e depois, nos perfis Normal e Leve](bravamar-postes-noite.jpg)
