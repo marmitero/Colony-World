@@ -1629,6 +1629,7 @@ func build_residence()->void:
 		if absf(pos.x)<19 and absf(pos.z)<19:continue
 		var tree:=tree_asset.instantiate() as Node3D
 		residence_root.add_child(tree)
+		palette.dress_tree(tree)
 		tree.position=pos
 		tree.rotation.y=rng.randf_range(0,TAU)
 		tree.scale=Vector3.ONE*rng.randf_range(.8,1.35)
