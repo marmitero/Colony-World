@@ -44,12 +44,12 @@ vec3 moonlit_clouds(vec3 sky,vec3 direction,vec2 uv) {
 	float under = moon.y-direction.y;
 	float band = smoothstep(-.10,.11,under)*(1.0-smoothstep(.28,.61,under));
 	float near_moon = smoothstep(.77,.98,dot(direction,moon));
-	if (night*band*near_moon<.001 || moon.y<.02 || direction.y<.025) {
+	if (night*band*near_moon<.001 || moon.y<.02) {
 		return sky;
 	}
 	vec2 streak = uv*vec2(15.0,44.0);
 	float billows = .68*sky_noise(streak)+.32*sky_noise(streak*2.25+vec2(4.5,16.0));
-	float coverage = smoothstep(.18,.73,billows)*night*band*near_moon;
+	float coverage = smoothstep(.18,.73,billows)*night*band*near_moon*cloud_air_transmission(direction);
 	float glow = pow(max(0.0,dot(direction,moon)),18.0);
 	vec3 silver = mix(vec3(.115,.15,.22),moon_color(vec3(.54,.62,.77)),glow*.78);
 	// Translucent clouds soften the lunar disk and retain its halo.

@@ -14,6 +14,10 @@ Céu, névoa e água usam a mesma paleta atmosférica. A curva diurna N5 e a con
 
 A comparação em Godot Compatibility inclui manhã encoberta, poente, duas condições de luar na mesma hora em Bravamar, um personagem no Bosque e o amanhecer. Os testes verificam a atenuação da luz, as sombras nos dois perfis, a continuidade do ciclo e a transição para interiores. A medição de desempenho no i7-4770 com vídeo integrado segue pendente.
 
+### Revisão do horizonte
+
+As nuvens distantes se comprimem em perspectiva e perdem contraste na névoa conforme se aproximam do horizonte. A névoa do oceano e o reflexo usam a mesma projeção das nuvens do céu. A camada iluminada pela lua também se dissolve gradualmente perto do mar.
+
 ### Reproduzir a validação
 
 Os testes N6, N5 e E04 passaram no Godot 4.7.2 em modo headless.
@@ -25,6 +29,8 @@ godot --headless --path client --script res://daylight_smoke.gd
 ```
 
 Para gerar as capturas em Godot Compatibility com janela, execute `godot --path client --resolution 1152x648 --script res://namaqualand_n6_smoke.gd -- /caminho/capturas`.
+
+Comparação original da N6, anterior à revisão do horizonte.
 
 ![Nuvens e luar nos perfis Normal e Leve](namaqualand-n6-comparacao.jpg)
 

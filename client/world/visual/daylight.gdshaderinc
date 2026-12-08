@@ -79,15 +79,22 @@ vec2 cloud_coordinates(vec3 direction) {
 	return direction.xz / max(.21, direction.y+.23)*.14 - sky_cloud_shift + vec2(.44,.23);
 }
 
-// Project a seamless horizontal cloud field over the entire upper hemisphere.
+// Compress distant clouds toward the horizon without a singularity at eye level.
 vec2 cloud_field_coordinates(vec3 direction) {
-	return direction.xz * (.44 / (max(0.0,direction.y)+.31)) - sky_cloud_shift;
+	float height = max(0.0,direction.y);
+	float cloud_projection_depth = height+.31-.075*(1.0-smoothstep(0.0,.23,height));
+	return direction.xz * (.44/cloud_projection_depth) - sky_cloud_shift;
+}
+
+float cloud_air_transmission(vec3 direction) {
+	// Haze reduces cloud contrast toward the skyline while retaining distant silhouettes.
+	return mix(.44,1.0,smoothstep(0.0,.13,direction.y))*smoothstep(-.13,-.035,direction.y);
 }
 
 float cloud_opacity(float density, vec3 direction) {
 	float cover = sky_weather_horizon.w;
 	return smoothstep(.39-cover*.19,.68-cover*.19,density)
-		* smoothstep(.0,.12-cover*.067,direction.y) * mix(.76,.97,cover);
+		* cloud_air_transmission(direction) * mix(.76,.97,cover);
 }
 
 vec3 cloud_shading(float density) {

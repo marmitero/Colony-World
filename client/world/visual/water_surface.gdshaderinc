@@ -88,6 +88,8 @@ void fragment() {
 	if (haze>0.0) {
 		vec3 ray = normalize(sight);
 		horizon = atmospheric_color(ray)+celestial_glow(ray);
+		float horizon_density = texture(cloud_density,cloud_field_coordinates(ray)).r;
+		horizon = mix(horizon,cloud_shading(horizon_density),cloud_opacity(horizon_density,ray));
 		if (haze>=1.0) {
 			ALBEDO = vec3(0.0);
 			SPECULAR = 0.0;
