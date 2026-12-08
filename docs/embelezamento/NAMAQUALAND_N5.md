@@ -1,6 +1,6 @@
 # Namaqualand N5 — Luz diurna e amanhecer
 
-**Implementada em prévia para validação.** A madrugada azul passa por um horizonte rosado e luz dourada ao nascer do sol. Durante o dia, o céu aberto é mais azul e a Encosta das Brasas e a Muralha Rubra recebem um tom mais seco. A cor regional se mistura gradualmente ao cruzar uma divisa.
+**Aprovada e publicada na `main` em 08/12/2026.** A madrugada azul passa por um horizonte rosado e luz dourada ao nascer do sol. Durante o dia, o céu aberto é mais azul e a Encosta das Brasas e a Muralha Rubra recebem um tom mais seco. A cor regional se mistura gradualmente ao cruzar uma divisa.
 
 | Panorama CC0 da Poly Haven | Contribuição |
 |---|---|
