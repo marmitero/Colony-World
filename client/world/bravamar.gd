@@ -870,6 +870,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 func placement_asset_path(p:Dictionary)->String:
 	var id:=String(p["asset"])
 	var path:="res://world/assets/"+id+".glb"
+	if id=="tree":path="res://world/forest_assets/cw_tree_jacaranda.glb"
 	if p.get("kind")=="resource" and id=="rock":path="res://world/gather_assets/copper_vein.glb"
 	if p.get("region")=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
 	if p.get("region")=="ferrugem" and ResourceLoader.exists("res://world/rust_assets/"+id+".glb"):path="res://world/rust_assets/"+id+".glb"

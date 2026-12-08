@@ -1,12 +1,14 @@
 extends Node3D
 ## Original animated menu backdrop. This is not the playable Bravamar map.
+const Palette := preload("res://world/visual/palette.gd")
+
 const MODELS := {
 	"house": preload("res://menu_assets/house.glb"),
 	"market": preload("res://menu_assets/market.glb"),
 	"well": preload("res://menu_assets/well.glb"),
 	"crate": preload("res://menu_assets/crate.glb"),
 	"cart": preload("res://menu_assets/cart.glb"),
-	"tree": preload("res://menu_assets/tree.glb"),
+	"tree": preload("res://world/forest_assets/cw_tree_jacaranda.glb"),
 	"rock": preload("res://menu_assets/rock.glb"),
 	"grass": preload("res://menu_assets/grass.glb"),
 	"fence": preload("res://menu_assets/fence.glb"),
@@ -14,6 +16,7 @@ const MODELS := {
 	"avatar": preload("res://menu_assets/avatar.glb"),
 	"boat": preload("res://menu_assets/boat.glb"),
 }
+var palette := Palette.new()
 var camera: Camera3D
 var boats: Array[Node3D] = []
 var elapsed := 0.0
@@ -104,6 +107,8 @@ func place(id: String, pos: Vector3, rot: float) -> Node3D:
 	add_child(n)
 	n.position = pos
 	n.rotation_degrees.y = rot
+	if id == "tree":
+		palette.dress_tree(n)
 	for child in n.find_children("*","AnimationPlayer",true,false):
 		var a := child as AnimationPlayer
 		for clip in a.get_animation_list():
