@@ -40,7 +40,7 @@ float solar_veil(vec3 direction) {
 
 vec3 moonlit_clouds(vec3 sky,vec3 direction,vec2 uv) {
 	vec3 moon = -sky_sun_direction;
-	float night = 1.0-sky_daylight;
+	float night = (1.0-sky_daylight)*moon_visibility();
 	float under = moon.y-direction.y;
 	float band = smoothstep(-.10,.11,under)*(1.0-smoothstep(.28,.61,under));
 	float near_moon = smoothstep(.77,.98,dot(direction,moon));
@@ -51,7 +51,7 @@ vec3 moonlit_clouds(vec3 sky,vec3 direction,vec2 uv) {
 	float billows = .68*sky_noise(streak)+.32*sky_noise(streak*2.25+vec2(4.5,16.0));
 	float coverage = smoothstep(.18,.73,billows)*night*band*near_moon;
 	float glow = pow(max(0.0,dot(direction,moon)),18.0);
-	vec3 silver = mix(vec3(.115,.15,.22),vec3(.54,.62,.77),glow*.78);
+	vec3 silver = mix(vec3(.115,.15,.22),moon_color(vec3(.54,.62,.77)),glow*.78);
 	// Translucent clouds soften the lunar disk and retain its halo.
 	return mix(sky,silver,coverage*.75)+vec3(.12,.16,.24)*coverage*glow;
 }
@@ -68,7 +68,7 @@ vec3 draw_disks(vec3 sky,vec3 direction) {
 		vec3 center = mix(vec3(.98,.96,.90),vec3(1.0,.91,.76),air);
 		vec3 edge = mix(vec3(.83,.83,.79),vec3(.91,.66,.49),air);
 		vec3 photosphere = mix(edge,center,pow(limb,.57));
-		float disk = disk_coverage(r)*horizon;
+		float disk = disk_coverage(r)*horizon*sun_visibility();
 		vec3 mist = mix(vec3(.79,.83,.85),vec3(.86,.60,.46),air*.76);
 		float fringe = (1.0-smoothstep(.82,1.28,r))*horizon;
 		sky = mix(sky,mist,fringe*veil*.24);
@@ -85,7 +85,7 @@ vec3 draw_disks(vec3 sky,vec3 direction) {
 		float shade = .91-.34*maria+.15*ridges-.13*crater;
 		vec3 lunar_rock = mix(vec3(.68,.76,.89),vec3(.79,.66,.56),
 			1.0-smoothstep(.015,.29,direction.y));
-		sky = mix(sky,lunar_rock*shade,disk_coverage(r)*horizon);
+		sky = mix(sky,moon_color(lunar_rock)*shade,disk_coverage(r)*horizon*moon_visibility());
 	}
 	return sky;
 }
@@ -105,7 +105,7 @@ void fragment() {
 	vec2 star_pos = vec2(sky_hash(star_cell),sky_hash(star_cell+13.0))*.73+.135;
 	float star = (1.0-smoothstep(.045,.14,length(fract(celestial)-star_pos)))
 		* smoothstep(.977,1.0,sky_hash(star_cell+87.0));
-	color += vec3(.76,.86,1.0)*star*(1.0-sky_daylight)*(1.0-cloud)*smoothstep(.08,.34,direction.y);
+	color += vec3(.76,.86,1.0)*star*(1.0-sky_daylight)*(1.0-cloud)*(1.0-sky_weather_horizon.w*.91)*smoothstep(.08,.34,direction.y);
 	color = draw_disks(color,direction);
-	ALBEDO = moonlit_clouds(mix(color,cloud_shading(density),cloud*.76),direction,cloud_uv);
+	ALBEDO = moonlit_clouds(mix(color,cloud_shading(density),cloud),direction,cloud_uv);
 }

@@ -44,10 +44,14 @@ static func apply(n:Node3D,a:Dictionary)->void:
 				elif mat_name.contains("cw_skin"):tint=skin
 				elif mat_name.contains("cw_outfit"):tint=outfit
 				else:continue
-				if not absolute and tint==Color.WHITE:continue
+				# These glTF materials omit metallicFactor, which makes fabric and skin
+				# fully metallic on import and black under the outdoor diffuse fill.
+				var is_matte:=mat_name.contains("cw_skin") or mat_name.contains("cw_outfit")
+				if not absolute and tint==Color.WHITE and (not is_matte or original.metallic<=.01):continue
 				if copy==null:copy=base.duplicate() as Mesh
 				var m:=original.duplicate() as StandardMaterial3D
 				m.albedo_color=tint if absolute else original.albedo_color*tint
+				if is_matte:m.metallic=0.0
 				copy.surface_set_material(i,m)
 			variant_meshes[key]=copy if copy!=null else base
 		mi.mesh=variant_meshes[key]

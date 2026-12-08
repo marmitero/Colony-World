@@ -221,7 +221,7 @@ void fragment() {
 		vec3 direction = normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normalize(mix(NORMAL,disturbed,reflect_scene ? 1.0 : .54))));
 		vec3 sky = atmospheric_color(direction) + .66*celestial_reflection(direction);
 		float density = texture(cloud_density,cloud_field_coordinates(direction)).r;
-		sky = mix(sky,cloud_shading(density),cloud_opacity(density,direction)*.76);
+		sky = mix(sky,cloud_shading(density),cloud_opacity(density,direction));
 		reflection = sky*mix(vec3(.72,.87,.94),vec3(.61,.77,.91),float(marine));
 		reflected = (marine ? .16 : .10)+fresnel*(marine ? .64 : .43);
 		if (reflect_scene) {

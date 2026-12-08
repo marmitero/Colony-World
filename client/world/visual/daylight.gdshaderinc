@@ -6,6 +6,9 @@ global uniform vec4 sky_nama_horizon;
 global uniform vec4 sky_grade_horizon;
 global uniform vec3 sky_grade_zenith;
 global uniform vec4 sky_grade_glow;
+global uniform vec4 sky_weather_zenith;
+global uniform vec4 sky_weather_horizon;
+global uniform vec4 sky_moon_tint;
 
 vec3 atmospheric_color(vec3 direction) {
 	float height = clamp(direction.y, 0.0, 1.0);
@@ -24,7 +27,8 @@ vec3 atmospheric_color(vec3 direction) {
 	float east = pow(heading,4.0)*sky_grade_glow.w;
 	vec3 dawn = sky_grade_glow.xyz * mix(.30,.91,sky_daylight);
 	rim = mix(rim,dawn,east*.5);
-	return mix(zenith,rim,horizon);
+	vec3 weather = mix(sky_weather_zenith.xyz,sky_weather_horizon.xyz,horizon);
+	return mix(mix(zenith,rim,horizon),weather,sky_weather_zenith.w);
 }
 
 float sun_radius() {
@@ -39,13 +43,25 @@ vec3 sun_halo_color() {
 	return mix(halo,sky_grade_glow.xyz,sky_grade_glow.w*.33);
 }
 
+float sun_visibility() {
+	return 1.0-sky_weather_horizon.w*.76;
+}
+
+float moon_visibility() {
+	return 1.0-sky_weather_horizon.w*.73;
+}
+
+vec3 moon_color(vec3 base) {
+	return mix(base,sky_moon_tint.xyz,sky_moon_tint.w*.40);
+}
+
 vec3 celestial_glow(vec3 direction) {
 	float solar = max(0.0,dot(direction,sky_sun_direction));
 	float lunar = max(0.0,dot(direction,-sky_sun_direction));
 	float sun_above = smoothstep(-.18,.045,sky_sun_direction.y);
 	float moon_above = smoothstep(-.14,.07,-sky_sun_direction.y);
-	return sun_halo_color()*sun_above*(.22*pow(solar,18.0)+.19*pow(solar,70.0))
-		+vec3(.41,.55,.83)*moon_above*(.10*pow(lunar,35.0)+.12*pow(lunar,92.0));
+	return sun_halo_color()*sun_above*sun_visibility()*(.22*pow(solar,18.0)+.19*pow(solar,70.0))
+		+moon_color(vec3(.41,.55,.83))*moon_above*moon_visibility()*(.10*pow(lunar,35.0)+.12*pow(lunar,92.0));
 }
 
 vec3 celestial_reflection(vec3 direction) {
@@ -55,8 +71,8 @@ vec3 celestial_reflection(vec3 direction) {
 	float moon_width = MOON_RADIUS*.50;
 	float sun_disk = smoothstep(1.0-sun_width*sun_width,1.0,solar);
 	float moon_disk = smoothstep(1.0-moon_width*moon_width,1.0,lunar);
-	return celestial_glow(direction)+sun_halo_color()*sun_disk*.79*smoothstep(-.08,.05,sky_sun_direction.y)
-		+vec3(.65,.75,.97)*moon_disk*.59*smoothstep(-.04,.07,-sky_sun_direction.y);
+	return celestial_glow(direction)+sun_halo_color()*sun_disk*.79*sun_visibility()*smoothstep(-.08,.05,sky_sun_direction.y)
+		+moon_color(vec3(.65,.75,.97))*moon_disk*.59*moon_visibility()*smoothstep(-.04,.07,-sky_sun_direction.y);
 }
 
 vec2 cloud_coordinates(vec3 direction) {
@@ -69,12 +85,17 @@ vec2 cloud_field_coordinates(vec3 direction) {
 }
 
 float cloud_opacity(float density, vec3 direction) {
-	return smoothstep(.39,.68,density) * smoothstep(.0,.12,direction.y);
+	float cover = sky_weather_horizon.w;
+	return smoothstep(.39-cover*.19,.68-cover*.19,density)
+		* smoothstep(.0,.12-cover*.067,direction.y) * mix(.76,.97,cover);
 }
 
 vec3 cloud_shading(float density) {
 	vec3 shade = mix(vec3(.10,.145,.235),vec3(.91,.92,.88),sky_daylight);
 	shade = mix(shade,vec3(.97,.60,.49),sky_twilight*.66);
+	vec3 diffuse = mix(sky_weather_horizon.xyz,vec3(.74,.79,.88),sky_daylight*.60);
+	shade = mix(shade,diffuse,sky_weather_horizon.w*.72);
+	shade = mix(shade,moon_color(shade)*.56,sky_moon_tint.w*.29);
 	return shade * mix(.79,1.0,smoothstep(.43,.73,density));
 }
 
