@@ -26,3 +26,11 @@ Para reproduzir as capturas após importar o cliente, informe um diretório abso
 ```sh
 godot --path client --resolution 960x540 --script res://meadow_preview.gd -- /caminho/capturas
 ```
+
+## Jacarandá
+
+A substituição da árvore de copa larga cobre o mapa e o cenário do menu. [Locais, modelo e validação](JACARANDA.md)
+
+## Abeto
+
+O abeto substitui o pinheiro anterior no mundo e nas residências. [Locais, modelo e validação](ABETO.md)

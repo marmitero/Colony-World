@@ -12,6 +12,7 @@ const TideCoral = preload("res://world/visual/tide_coral.gd")
 const StormCreature = preload("res://world/visual/storm_creature.gd")
 const StormCrystal = preload("res://world/visual/storm_crystal.gd")
 const StormWarden = preload("res://world/visual/storm_warden.gd")
+const StreetLamps = preload("res://world/visual/street_lamps.gd")
 const VigilLantern = preload("res://world/visual/vigil_lantern.gd")
 const AbyssCreature = preload("res://world/visual/abyss_creature.gd")
 const AbyssOre = preload("res://world/visual/abyss_ore.gd")
@@ -64,6 +65,7 @@ var layout:Dictionary
 var map_id:="bravamar"
 var instance_id:=""
 var public_root:Node3D
+var street_lamps:Node3D
 var residence_root:Node3D
 var building_root:Node3D
 var farm_root:Node3D
@@ -121,6 +123,7 @@ var namaqualand:=Namaqualand.new()
 var nama_horizon_strength:=0.0
 var nama_dry_light:=0.0
 var region_light_tint:=Color("#ffe0b8")
+var city_night_grade:=0.0
 var region_ambient_tint:=Color("#e0e6df")
 const CELL_SIZE:=24.0
 const CELL_LOAD_RADIUS:=44.0
@@ -150,6 +153,7 @@ var enabled:=true
 
 func _ready()->void:
 	map_id=state.get("map","bravamar")
+	city_night_grade=1.0 if map_id=="bravamar" else 0.0
 	careers=state.get("careers",{})
 	craft_cd_ms=int(state.get("craft_cd_ms",0))
 	refining=state.get("refine",{})
@@ -444,6 +448,10 @@ func _ready()->void:
 	coastal_reflection=CoastalReflection.new()
 	add_child(coastal_reflection)
 	coastal_reflection.setup(shoreline.material,shoreline.level,voyage["piers"])
+	street_lamps=StreetLamps.new()
+	street_lamps.name="PostesBravamar"
+	public_root.add_child(street_lamps)
+	street_lamps.setup(StreetLamps.BRAVAMAR_SITES,terrain.feet)
 	day_cycle.synchronize(int(state.get("server_time_ms",0)))
 	update_daylight(0.0)
 	set_camera_mode(camera_mode)
@@ -870,6 +878,7 @@ func make_surface(data:Dictionary,parent:Node3D=null)->void:
 func placement_asset_path(p:Dictionary)->String:
 	var id:=String(p["asset"])
 	var path:="res://world/assets/"+id+".glb"
+	if id=="tree":path="res://world/forest_assets/cw_tree_jacaranda.glb"
 	if p.get("kind")=="resource" and id=="rock":path="res://world/gather_assets/copper_vein.glb"
 	if p.get("region")=="bosque" and ResourceLoader.exists("res://world/forest_assets/"+id+".glb"):path="res://world/forest_assets/"+id+".glb"
 	if p.get("region")=="ferrugem" and ResourceLoader.exists("res://world/rust_assets/"+id+".glb"):path="res://world/rust_assets/"+id+".glb"
@@ -1070,8 +1079,11 @@ func update_daylight(delta:float)->void:
 		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,visibility.y,blend)
 		RenderingServer.global_shader_parameter_set("terrain_air_range",
 			Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
+	city_night_grade=lerpf(city_night_grade,1.0 if map_id=="bravamar" else 0.0,blend)
 	day_cycle.illuminate(region_sun,region_env,outdoor_wind.cloud_shift,region_light_tint,
-		region_ambient_tint,instance_id!="",low_effects,nama_dry_light)
+		region_ambient_tint,instance_id!="",low_effects,nama_dry_light,city_night_grade)
+	var viewer:=player.position if is_instance_valid(player) else camera.position
+	street_lamps.update(day_cycle.sun_direction.y,Vector2(viewer.x,viewer.z),low_effects)
 	var sky_sample:=Namaqualand.DawnLight if day_cycle.sun_direction.x>=0 else Namaqualand.SunsetLight
 	RenderingServer.global_shader_parameter_set("sky_nama_horizon",
 		Vector4(sky_sample.x,sky_sample.y,sky_sample.z,nama_horizon_strength))
@@ -1628,6 +1640,7 @@ func build_residence()->void:
 		if absf(pos.x)<19 and absf(pos.z)<19:continue
 		var tree:=tree_asset.instantiate() as Node3D
 		residence_root.add_child(tree)
+		palette.dress_tree(tree)
 		tree.position=pos
 		tree.rotation.y=rng.randf_range(0,TAU)
 		tree.scale=Vector3.ONE*rng.randf_range(.8,1.35)
