@@ -547,7 +547,7 @@ func add_public_placement(placement:Dictionary)->void:
 	elif placement["asset"]=="bush":
 		var size:=float(placement["scale"])
 		terrain.exclude_grass({"x":placement["x"],"z":placement["z"],
-			"hx":.41*size,"hz":.34*size,"rot":placement["rotation"]})
+			"hx":.49*size,"hz":.41*size,"rot":placement["rotation"]})
 	var kind:=String(placement["kind"])
 	if kind=="decor" or (kind=="prop" and placement["asset"]!="fence"):
 		var key:=visual_cell_key(Vector2(placement["x"],placement["z"]))
