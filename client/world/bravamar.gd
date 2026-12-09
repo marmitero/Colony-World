@@ -544,6 +544,10 @@ func prepare_surfaces()->Array[Rect2]:
 func add_public_placement(placement:Dictionary)->void:
 	if placement["asset"] in ["pine","tree"]:
 		terrain.add_crown(Vector2(placement["x"],placement["z"]))
+	elif placement["asset"]=="bush":
+		var size:=float(placement["scale"])
+		terrain.exclude_grass({"x":placement["x"],"z":placement["z"],
+			"hx":.41*size,"hz":.34*size,"rot":placement["rotation"]})
 	var kind:=String(placement["kind"])
 	if kind=="decor" or (kind=="prop" and placement["asset"]!="fence"):
 		var key:=visual_cell_key(Vector2(placement["x"],placement["z"]))
@@ -942,6 +946,8 @@ func place(p:Dictionary,parent:Node3D=null,scene:PackedScene=null)->Node3D:
 		if p.get("normal_only",false):
 			node.set_meta("normal_only",true)
 			node.visible=not low_effects
+	elif asset=="bush":
+		palette.dress_tree(node,true)
 	elif p.get("asset_source","")=="namaqualand":
 		palette.dress_tree(node,true,asset=="quiver_tree_02")
 	elif asset in ["tree","pine"]:
