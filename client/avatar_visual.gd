@@ -3,11 +3,21 @@ const MODEL=preload("res://world/assets/avatar_custom.glb")
 # Shared, bounded variants hold strong references to mesh/material resources
 # for the process lifetime, including across preview/world scene destruction.
 static var variant_meshes:Dictionary={}
+const PILOT_PATH := "res://cw_sidekick_pilot.glb"
 static func create(a:Dictionary)->Node3D:
+	var enabled := "--cs01" in OS.get_cmdline_user_args() or OS.get_environment("CW_CS01")=="1"
+	if enabled and FileAccess.file_exists(PILOT_PATH) and ResourceLoader.exists(PILOT_PATH):
+		var scene:=load(PILOT_PATH) as PackedScene
+		if scene:
+			var pilot:=scene.instantiate() as Node3D
+			if pilot:
+				pilot.set_meta("cs01",true)
+				return pilot
 	var n:=MODEL.instantiate() as Node3D
 	apply(n,a)
 	return n
 static func apply(n:Node3D,a:Dictionary)->void:
+	if n.has_meta("cs01"):return
 	n.scale=Vector3(1.12,1,1.12) if a.get("body")=="sturdy" else Vector3.ONE
 	var outfit:=Color.WHITE
 	if a.get("outfit")=="forest":outfit=Color("#95c19a")

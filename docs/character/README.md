@@ -1,0 +1,70 @@
+# Character System · CS01 em avaliação
+
+Base 4ea7dfb, branch validacao/character-system-cs01. O avatar atual continua padrão. A prova de conceito demonstra uma aparência fixa em movimento. A troca definitiva depende de aprovação.
+
+![Frente, costas, corrida e ataque](pilot.jpg)
+
+![Amostra de caminhada](walk.gif)
+
+Imagens do GLB reimportado no Blender 4.3.2, Cycles, luz de estúdio, sem itens de ação. Caminhada em 12 amostras. A janela do Godot não abriu neste ambiente porque o Xorg não conseguiu criar o socket local. Cores, contato, sombras e enquadramento em jogo precisam de avaliação no Windows.
+
+## Inventário e origem
+
+[CSV completo](inventory.csv) com 262 entradas do pacote, incluindo 51 pastas. Cada arquivo tem caminho, GUID, bytes e SHA-256. Para FBX, a leitura individual no Blender registrou malhas, triângulos, ossos por armature, nomes de morphs, ações, materiais e vértices das malhas com pesos. A última coluna identifica os insumos do piloto. Metadados e previews internos do Unity não contam como recursos separados.
+
+Synty Studios, [Sidekick Modular Characters Starter Pack](https://syntystore.com/products/sidekick-modular-characters-starter-pack), original fornecido pelo usuário, Unity 2021.3 v1.0.4. SHA-256 d29fb0d5ccf463f1f4b9153056c949376a6994db582d27c234c49f5c4eda0cb9. Licença de distribuição de derivados ainda a confirmar. Manter pacote fora do Git. O conversor verifica o hash e cria o GLB local. Nenhum script do fornecedor precisa rodar.
+
+| Conteúdo | Resultado |
+|---|---|
+| 158 FBX | 99 humanos, 25 peças de cavaleiro, 32 civis futuristas, 1 acessório de horror e 1 layout estático com 25 malhas |
+| 157 peças com pesos | 77.142 triângulos somados entre alternativas. 15 a 117 ossos, 103 peças com 88. Há ossos auxiliares, inclusive prop, face e pontos de encaixe. Não unir por índice |
+| 128 FBX com morphs | 1.392 ocorrências, 88 nomes distintos. masculineFeminine em 126, defaultHeavy em 122, defaultBuff e defaultSkinny em 120 cada. Mandíbula e expressões variam por peça |
+| Animação | Zero ações importadas dos FBX e nenhum .anim. Os oito avatars Unity não fornecem clipes |
+| Superfícies | 8 materiais Unity e 8 mapas de cor PNG. O piloto usa T_Starter_01ColorMap de 32 × 32 com amostragem nearest. Os nomes Lambert no CSV vêm do FBX. Reflexo, emissão e opacidade dos presets não foram recriados |
+| Montagem | 8 pares de prefab e receita .sk entre HumanSpecies e Starter. 17 .asset incluindo 8 avatars, 8 definições e configuração do criador. 1 cena .unity e 3 scripts C# de configuração, assistência e download |
+
+## Conversão e custo
+
+cw_sidekick_pilot usa 26 peças do Starter_01. Mantém rosto, barba, elmo, ombreiras e traje. Omite máscara e acessórios de costas, cintura, cotovelos e joelhos. O traje é cosmético fixo, independente do equipamento. O conversor ajusta as alturas das articulações à pose de repouso do avatar atual, agrega pesos por nome, normaliza para até quatro influências e exporta as trilhas NLA do projeto em GLB. A escala do pai é compensada antes da exportação. Não há Unity na execução.
+
+Uma malha, uma superfície, 44 juntas, 15.475 vértices exportados e 14.040 triângulos. Altura de repouso 1,75 m contando a pluma. Exceção experimental de 2,34 vezes o teto de 6 mil. Vinte cópias visíveis representariam 280.800 triângulos por passagem antes de sombras. Uma superfície não garante uma única chamada total. A mão usa Fist e os pés acompanham a perna inferior. Dedos, tornozelos, saia e ombreiras exigem revisão. O piloto descarta morphs, tem mãos abertas e não prova a empunhadura.
+
+## Como validar
+
+1. Usar uma cópia separada da branch. Instalar Blender 4.3 e Godot 4.7.2. O atalho procura Blender 4.3 em Program Files ou PATH e Godot em tools/godot/GODOT_EXE.exe. Aceita BLENDER_EXE e GODOT_EXE.
+2. Arrastar o .unitypackage original sobre validar_cs01.bat na raiz. Na próxima vez basta abrir o BAT. Espaço troca o clipe, setas giram, P salva PNG em user://. A janela de estúdio repete as ações para revisão.
+3. Fechar o estúdio e escolher S para o jogo com o servidor de desenvolvimento e Go 1.24+. Usar conta de teste. CW_CS01 vale só para os processos filhos desse atalho. O seletor e os jogadores locais e remotos que usam AvatarVisual mostram a mesma aparência. Evitar salvar edições de aparência durante esse teste, pois os campos antigos continuam ativos.
+4. Conferir F5, câmera traseira, subida, pontes, corrida e parada. Revisar mãos durante coleta e ataques, esconder itens após ação e observar morte, retorno e assento no barco. Comparar duas instâncias na arena e reconectar. Reabrir normalmente sem a variável para voltar ao padrão.
+
+Comandos individuais a partir da raiz, substituindo o caminho do pacote
+
+```sh
+blender -b -t 4 --python-exit-code 1 -P tools/character/build.py -- /path/to/original.unitypackage
+godot --headless --path client --import
+godot --headless --path client -s character_smoke.gd
+godot --headless --path client -s character_smoke.gd -- --cs01 --expect-pilot
+godot --path client --rendering-method gl_compatibility -s character_studio.gd -- --cs01
+```
+
+## Evidência de teste
+
+Godot 4.7.2 headless. CS01 PASS com piloto, padrão e opção ligada após retirar o GLB deixando o cache. O estúdio percorreu nove ações sem janela. A rotina de teste usa o Player real com mundo mínimo, sem processamento de física, e RemoteAvatar com eventos sintéticos.
+
+- 11 clipes iniciados e avançados até 45% da duração. Idle, Idle_Attacking, Walk, Run, Roll, Attack, Attack2, RecieveHit, RecieveHit_Attacking, Death e PickUp. Grafia original preservada.
+- Cápsula 1,70 m × raio 0,32 m, encaixe criado, alternância de espadas, machado, picareta e coleta manual verificados. Sem aferição de dano ou contato visual.
+- Remoto interpolou posição e executou Run, Attack, RecieveHit, Death e Idle. Servidor e protocolo intactos. Sem duas sessões reais. O comando go deste ambiente não fornece a ferramenta Go de compilação e rejeitou go test. BAT, GPU, FPS e integração de rede seguem pendentes.
+
+## Roadmap proposto
+
+| Etapa | Entrega e condição de aceite |
+|---|---|
+| CS01 | Aprovar ou revisar silhueta e integração após o roteiro acima. Manter opt-in |
+| CS02 | Corrigir dedos, pés e encaixe Weapon.R, validar hit frames contra original em câmera lenta e testar 11 ações, coleta, barco e F5 sem alterar autoridade ou cápsula |
+| CS03 | Reduzir para até 6 mil triângulos no nível próximo, criar LODs e compartilhar malha e atlas. Comparar original e piloto com 1, 10, 25 e 50 avatares no i7-4770 sem GPU dedicada, perfis Leve e Normal, Compatibility e ANGLE. Medir p95 de frame, RAM e chamadas no mesmo trajeto antes de liberar |
+| CS04 | Catalogar por IDs estáveis e combinações válidas. Testar dois rostos, dez cabelos, onze narizes, sobrancelhas, orelhas e barba. Resolver cabelo sob elmo e costuras. Aplicar morphs somente onde compatíveis e consolidar fora do loop de quadro |
+| CS05 | Adaptar character_screen.gd e character_hall.gd para prévia giratória, paletas, desfazer e cancelar. Mapear body, outfit, face, skin, hair e hair_color atuais. Não prometer as seis roupas medievais e oito rostos do GDD com este pacote |
+| CS06 | Versionar Appearance no serviço Go, validar combinações em validAppearance e UpdateAppearance, migrar sem perder slots antigos. Replicar apenas IDs e cores validados. Testar rejeição, persistência e retorno ao visual anterior |
+| CS07 | Testar clientes mistos, reconexão, arena, morte e barco. Cache limitado por combinação, descarte por distância e substituto para ID desconhecido. Confirmar que equipamento nunca troca o traje |
+| CS08 | Conferir licença e empacotamento, repetir regressão e medições, colher aprovação explícita antes de promover. Manter reversão por opção e clientes antigos até homologação |
+
+A customização é viável por catálogo. O primeiro corte pode mapear as opções existentes sem mudar o protocolo. Variantes adicionais precisam de IDs novos e validação do servidor. Nem todo rosto tem todas as deformações. A conversão atual precisa preservar ou aplicar esses dados antes de consolidar as malhas.

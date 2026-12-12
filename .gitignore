@@ -15,3 +15,6 @@ client/world/assets/*.png
 
 # Launcher-created version cache (never commit).
 .cw-launcher/
+
+# Local licensed Character System conversion
+/client/cw_sidekick_pilot*
