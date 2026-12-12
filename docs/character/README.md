@@ -6,7 +6,7 @@ Base 4ea7dfb, branch validacao/character-system-cs01. O avatar atual continua pa
 
 ![Amostra de caminhada](walk.gif)
 
-Imagens do GLB reimportado no Blender 4.3.2, Cycles, luz de estúdio, sem itens de ação. Caminhada em 12 amostras. A janela do Godot não abriu neste ambiente porque o Xorg não conseguiu criar o socket local. Cores, contato, sombras e enquadramento em jogo precisam de avaliação no Windows.
+Imagens do GLB reimportado no Blender 4.3.2, Cycles, luz de estúdio, sem itens de ação. Caminhada em 20 amostras. A janela do Godot não abriu neste ambiente porque o Xorg não conseguiu criar o socket local. Cores, contato, sombras e enquadramento em jogo precisam de avaliação no Windows.
 
 ## Inventário e origem
 
@@ -25,14 +25,28 @@ Synty Studios, [Sidekick Modular Characters Starter Pack](https://syntystore.com
 
 ## Conversão e custo
 
-cw_sidekick_pilot usa 26 peças do Starter_01. Mantém rosto, barba, elmo, ombreiras e traje. Omite máscara e acessórios de costas, cintura, cotovelos e joelhos. O traje é cosmético fixo, independente do equipamento. O conversor ajusta as alturas das articulações à pose de repouso do avatar atual, agrega pesos por nome, normaliza para até quatro influências e exporta as trilhas NLA do projeto em GLB. A escala do pai é compensada antes da exportação. Não há Unity na execução.
+cw_sidekick_pilot usa 26 peças do Starter_01. Mantém rosto, barba, elmo, ombreiras e traje. Omite máscara e acessórios de costas, cintura, cotovelos e joelhos. O traje é cosmético fixo, independente do equipamento. A revisão UAL substitui o rig legado apenas no piloto. O conversor alinha ombros, cotovelos, punhos, joelhos, tornozelos e pontas dos pés à pose T de Quaternius. Mantém dedos articulados e recria Weapon.R na mão direita. A cadeia ombro–cotovelo–punho passa de 50,58 a 47,24 cm. Escala uniforme até 1,75 m contando a pluma. Mantém uma superfície, 14.040 triângulos, 66 juntas e até quatro influências por vértice. Continua acima do orçamento de 6 mil triângulos. Morphs ainda ausentes.
 
-Uma malha, uma superfície, 44 juntas, 15.475 vértices exportados e 14.040 triângulos. Altura de repouso 1,75 m contando a pluma. Exceção experimental de 2,34 vezes o teto de 6 mil. Vinte cópias visíveis representariam 280.800 triângulos por passagem antes de sombras. Uma superfície não garante uma única chamada total. A mão usa Fist e os pés acompanham a perna inferior. Dedos, tornozelos, saia e ombreiras exigem revisão. O piloto descarta morphs, tem mãos abertas e não prova a empunhadura.
+### Universal Animation Library Standard
+
+Original fornecido em ZIP (SHA-256 cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724). Quaternius, [CC0 conforme licença do pacote](../../tools/character/UAL_LICENSE.txt). O derivado tools/character/ual.glb já inclui a seleção de Unreal-Godot/UAL1_Standard.glb sem root motion. Para regenerar esse insumo opcionalmente, usar Python com NumPy e executar `python tools/character/prepare_ual.py UAL1_Standard.glb tools/character/ual.glb`. Nenhum arquivo Synty foi versionado.
+
+| Jogo | Origem entre os 43 clipes |
+|---|---|
+| Idle, Idle_Attacking | Idle_Loop, Sword_Idle |
+| Walk, Run | Walk_Loop, Sprint_Loop |
+| Attack, Attack2 | Sword_Attack em dois ritmos dentro da janela de 650 ms |
+| RecieveHit, RecieveHit_Attacking | Hit_Chest, Hit_Head |
+| PickUp, Roll, Death | PickUp_Table, Roll, Death01 |
+
+A conversão compensa a altura da pelve quadro a quadro e entre chaves. Só altera a animação visual. Mantém as fases aéreas. O import local do GLB gerado usa 60 Hz e desativa a redução de chaves deste modelo. Sem essa configuração, a importação a 30 Hz deixou os pés até 28 mm abaixo do plano nos ataques.
+
+Teste no Godot 4.7.2 com `godot --headless --path client -s character_contact.gd -- --cs01`. Reconstrução da posição de 996 vértices inferiores com os pesos, matrizes de repouso e poses do Skeleton3D a 120 amostras/s nos 11 clipes. Mínimos em piso plano de +2 mm em repouso e +1,5 mm em caminhada, corrida e ataques. Rolamento chegou a −0,054 mm. Antes, no Blender, Idle atingia −40 mm e Walk −136 mm. A pluma pode atravessar o piso em Death e Roll, pois a correção não usa a ponta flexível como suporte. Validar terreno inclinado, transições, coleta e ferramentas em sessão real. Attack2 compartilha o movimento do primeiro golpe. O pacote não traz ações específicas de mineração e corte de madeira.
 
 ## Como validar
 
-1. Usar uma cópia separada da branch. Instalar Blender 4.3 e Godot 4.7.2. O atalho procura Blender 4.3 em Program Files ou PATH e Godot em tools/godot/GODOT_EXE.exe. Aceita BLENDER_EXE e GODOT_EXE.
-2. Arrastar o .unitypackage original sobre validar_cs01.bat na raiz. Na próxima vez basta abrir o BAT. Espaço troca o clipe, setas giram, P salva PNG em user://. A janela de estúdio repete as ações para revisão.
+1. Usar uma cópia separada da branch. Usar Blender e Godot 4.7.2. O atalho procura instalações versionadas do Blender e tools/godot/godot.exe. Aceita BLENDER_EXE e GODOT_EXE.
+2. Mesmo que já exista um GLB do piloto anterior, reconverter uma vez. Arrastar o .unitypackage original sobre validar_cs01.bat na raiz. Na próxima vez basta abrir o BAT. Espaço troca o clipe, setas giram, P salva PNG em user://. A janela de estúdio repete as ações para revisão.
 3. Fechar o estúdio e escolher S para o jogo com o servidor de desenvolvimento e Go 1.24+. Usar conta de teste. CW_CS01 vale só para os processos filhos desse atalho. O seletor e os jogadores locais e remotos que usam AvatarVisual mostram a mesma aparência. Evitar salvar edições de aparência durante esse teste, pois os campos antigos continuam ativos.
 4. Conferir F5, câmera traseira, subida, pontes, corrida e parada. Revisar mãos durante coleta e ataques, esconder itens após ação e observar morte, retorno e assento no barco. Comparar duas instâncias na arena e reconectar. Reabrir normalmente sem a variável para voltar ao padrão.
 
@@ -48,7 +62,7 @@ godot --path client --rendering-method gl_compatibility -s character_studio.gd -
 
 ## Evidência de teste
 
-Godot 4.7.2 headless. CS01 PASS com piloto, padrão e opção ligada após retirar o GLB deixando o cache. O estúdio percorreu nove ações sem janela. A rotina de teste usa o Player real com mundo mínimo, sem processamento de física, e RemoteAvatar com eventos sintéticos.
+Godot 4.7.2 headless. CS01 PASS com piloto, padrão e opção ligada após retirar o GLB deixando o cache. O estúdio percorreu onze ações sem janela. A rotina de teste usa o Player real com mundo mínimo, sem processamento de física, e RemoteAvatar com eventos sintéticos.
 
 - 11 clipes iniciados e avançados até 45% da duração. Idle, Idle_Attacking, Walk, Run, Roll, Attack, Attack2, RecieveHit, RecieveHit_Attacking, Death e PickUp. Grafia original preservada.
 - Cápsula 1,70 m × raio 0,32 m, encaixe criado, alternância de espadas, machado, picareta e coleta manual verificados. Sem aferição de dano ou contato visual.

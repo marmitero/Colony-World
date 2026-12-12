@@ -1,6 +1,6 @@
 extends SceneTree
 const Visual=preload("res://avatar_visual.gd")
-const CLIPS=["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll"]
+const CLIPS=["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Idle_Attacking","RecieveHit_Attacking"]
 var model:Node3D
 var label:Label
 var index:=0
