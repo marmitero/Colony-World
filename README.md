@@ -4,7 +4,7 @@ MMORPG 3D de fantasia medieval orientado à economia, profissões e cooperação
 
 ## Documentação
 
-- [Character System · piloto CS01, inventário, testes e roadmap](docs/character/README.md)
+- [Character System · piloto CS01 aprovado, inventário, testes e roadmap](docs/character/README.md)
 - [GDD, inventário de assets e balanceamento](docs/MMORPG_GDD_Assets_Balanceamento.md)
 - [Atlas do mundo aberto](docs/ATLAS_MUNDO_ABERTO.md) e [roadmap proposto](docs/ROADMAP_MUNDO_ABERTO.md)
 - [Aquisição e arquitetura de assets](assets/README.md)

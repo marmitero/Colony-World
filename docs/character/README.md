@@ -1,6 +1,6 @@
-# Character System · CS01 em avaliação
+# Character System · CS01 aprovada
 
-Base 4ea7dfb, branch validacao/character-system-cs01. O avatar atual continua padrão. A prova de conceito demonstra uma aparência fixa em movimento. A troca definitiva depende de aprovação.
+Em 12/12/2026 o usuário aprovou as animações e as correções do piloto da branch cs01-universal-animation (6b71ffd). O estúdio agora importa os avatares separadamente do mundo e dos áudios. Os testes de contato, estúdio e jogador com e sem piloto passaram no Godot 4.7.2 headless antes da publicação na main. O avatar atual continua padrão. A prova de conceito demonstra uma aparência fixa em movimento. A troca definitiva depende de aprovação.
 
 ![Frente, costas, corrida e ataque](pilot.jpg)
 
@@ -72,7 +72,7 @@ Godot 4.7.2 headless. CS01 PASS com piloto, padrão e opção ligada após retir
 
 | Etapa | Entrega e condição de aceite |
 |---|---|
-| CS01 | Aprovar ou revisar silhueta e integração após o roteiro acima. Manter opt-in |
+| CS01 | Aprovada em 12/12/2026. Animações UAL, proporções, contato dos pés e abertura do estúdio. Uso opcional |
 | CS02 | Corrigir dedos, pés e encaixe Weapon.R, validar hit frames contra original em câmera lenta e testar 11 ações, coleta, barco e F5 sem alterar autoridade ou cápsula |
 | CS03 | Reduzir para até 6 mil triângulos no nível próximo, criar LODs e compartilhar malha e atlas. Comparar original e piloto com 1, 10, 25 e 50 avatares no i7-4770 sem GPU dedicada, perfis Leve e Normal, Compatibility e ANGLE. Medir p95 de frame, RAM e chamadas no mesmo trajeto antes de liberar |
 | CS04 | Catalogar por IDs estáveis e combinações válidas. Testar dois rostos, dez cabelos, onze narizes, sobrancelhas, orelhas e barba. Resolver cabelo sob elmo e costuras. Aplicar morphs somente onde compatíveis e consolidar fora do loop de quadro |
