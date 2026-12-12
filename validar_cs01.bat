@@ -43,7 +43,7 @@ set "CW_CS01=1"
 "%GODOT_EXE%" --path client --rendering-method gl_compatibility -s character_studio.gd || goto fail
 choice /C SN /M "Abrir tambem o jogo local com CS01"
 if errorlevel 2 exit /b 0
-powershell.exe -NoProfile -File "%CD%\tools\launch.ps1"
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%CD%\tools\launch.ps1"
 if errorlevel 1 goto fail
 exit /b 0
 
