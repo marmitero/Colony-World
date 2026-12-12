@@ -34,3 +34,7 @@ A substituição da árvore de copa larga cobre o mapa e o cenário do menu. [Lo
 ## Abeto
 
 O abeto substitui o pinheiro anterior no mundo e nas residências. [Locais, modelo e validação](ABETO.md)
+
+## Celandine
+
+A celandine substitui o arbusto genérico nos 18 mapas em que ele aparece. [Locais, modelo e validação](CELANDINE.md)
