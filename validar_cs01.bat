@@ -38,9 +38,40 @@ if not exist client\cw_sidekick_pilot.glb (
  echo Arraste o pacote .unitypackage original sobre validar_cs01.bat
  goto fail
 )
-"%GODOT_EXE%" --headless --path client --import || goto fail
+rem Keep the preview independent of the full world's audio, maps and shaders.
+set "STUDIO=build\cs01-studio"
+if not exist "%STUDIO%\world\assets" mkdir "%STUDIO%\world\assets"
+if not exist "%STUDIO%\world\assets" goto copy_failed
+findstr /v /b /c:"run/main_scene=" "client\project.godot" >"%STUDIO%\project.godot" || goto copy_failed
+for %%F in (avatar_visual.gd character_studio.gd cw_sidekick_pilot.glb) do (
+ copy /y "client\%%F" "%STUDIO%\%%F" >nul || goto copy_failed
+)
+copy /y "client\world\assets\avatar_custom.glb" "%STUDIO%\world\assets\avatar_custom.glb" >nul || goto copy_failed
+if exist "client\cw_sidekick_pilot.glb.import" (
+ copy /y "client\cw_sidekick_pilot.glb.import" "%STUDIO%\cw_sidekick_pilot.glb.import" >nul || goto copy_failed
+)
 set "CW_CS01=1"
-"%GODOT_EXE%" --path client --rendering-method gl_compatibility -s character_studio.gd || goto fail
+echo Preparando apenas a previa CS01...
+"%GODOT_EXE%" --headless --editor --import --verbose --path "%STUDIO%" >"build\cs01-import.log" 2>&1
+set "RESULT=%ERRORLEVEL%"
+if "%RESULT%"=="0" goto studio_ready
+echo Importacao da previa interrompida com codigo %RESULT%. Tentando novamente...
+"%GODOT_EXE%" --headless --editor --import --verbose --path "%STUDIO%" >"build\cs01-retry.log" 2>&1
+set "RESULT=%ERRORLEVEL%"
+if "%RESULT%"=="0" goto studio_ready
+echo Falha ao importar a previa, codigo %RESULT%. Veja build\cs01-import.log e build\cs01-retry.log
+goto fail
+:copy_failed
+echo Falha ao preparar a pasta da previa. Confira os arquivos e a permissao de escrita em build.
+goto fail
+:studio_ready
+echo Abrindo o estudio CS01...
+"%GODOT_EXE%" --path "%STUDIO%" --rendering-method gl_compatibility --log-file "%CD%\build\cs01-studio.log" -s character_studio.gd
+set "RESULT=%ERRORLEVEL%"
+if "%RESULT%"=="0" goto ask_game
+echo Falha no estudio, codigo %RESULT%. Veja build\cs01-studio.log
+goto fail
+:ask_game
 choice /C SN /M "Abrir tambem o jogo local com CS01"
 if errorlevel 2 exit /b 0
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%CD%\tools\launch.ps1"
