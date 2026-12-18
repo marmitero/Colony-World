@@ -22,6 +22,12 @@ func run()->void:
 		if clip.begins_with("Attack"):
 			var baseline:=measure(original,clip)
 			if abs(current.peak-baseline.peak)>1:failed=true
+		elif current.gap>.005:
+			failed=true
+		elif clip=="Mine" and (current.high<1.95 or current.drop<1.25 or current.sweep>.15):
+			failed=true
+		elif clip=="Chop" and current.sweep<.85:
+			failed=true
 		if current.low<-.002:failed=true
 	quit(1 if failed else 0)
 
@@ -39,17 +45,36 @@ func measure(model:Node3D,clip:String)->Dictionary:
 	var low:=INF
 	var reach:=-INF
 	var peak:=0
+	var gap:=0.0
+	var high:=-INF
+	var start:=Vector3.ZERO
+	var end:=Vector3.ZERO
+	var work:=clip in ["Chop","Mine"]
+	var left_grip:=Vector3(.0785,.11,0) if clip=="Chop" else Vector3(-.0075,.11,0)
+	var right_grip:Vector3=Visual.Motion.GRIPS[Kinds[clip]]
 	ap.play(clip)
-	for i in range(roundi(ap.current_animation_length*120)+1):
-		ap.seek(i/120.,true)
+	for i in range(roundi(ap.current_animation_length*(240 if work else 120))+1):
+		ap.seek(i/(240. if work else 120.),true)
 		sk.force_update_all_bone_transforms()
 		var hand:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("Weapon.R"))
 		var forward:=(hand.origin+hand.basis.y.normalized()*.68).z
 		if forward>reach:
 			peak=i
 			reach=forward
+		if work:
+			var tool:=hand.orthonormalized()*item.transform
+			var left:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("hand_l"))
+			var right:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("hand_r"))
+			# Calibrated palm centres in the UAL hand bones, independent of the tool pivot.
+			gap=maxf(gap,(left*Vector3(.02733,.09905,-.00028)).distance_to(tool*left_grip))
+			gap=maxf(gap,(right*Vector3(-.02733,.09905,-.00028)).distance_to(tool*right_grip))
+			var head:=tool*Vector3(0,.88,0)
+			high=maxf(high,head.y)
+			if i==85:start=head
+			if i==144:end=head
 		var pose:=hand.orthonormalized()*mesh.global_transform
 		for point in vertices:low=minf(low,(pose*point).y)
-	print("pilot=",pilot," ",clip," peak/120=",peak," low=",low)
+	if work:print(clip," gap_mm=",gap*1000," highest_head=",high," low=",low," drop=",start.y-end.y," sweep=",absf(start.x-end.x))
+	else:print("pilot=",pilot," ",clip," peak/120=",peak," low=",low)
 	item.free()
-	return {"peak":peak,"low":low}
+	return {"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":absf(start.x-end.x)}

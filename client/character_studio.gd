@@ -66,7 +66,7 @@ func setup()->void:
 
 func play_clip()->void:
 	for clip in gear:gear[clip].visible=clip==CLIPS[index]
-	Visual.play(model,CLIPS[index],.1)
+	Visual.play(model,CLIPS[index],0. if CLIPS[index] in ["Mine","Chop"] else .1)
 	label.text=("CS02" if model.has_meta("cs01") else "Original")+"  /  "+CLIPS[index]+"     Espaço muda ação · ← → giram · P captura · L câmera lenta" + ("  0,25×" if slow else "")
 
 func input_event(event:InputEvent)->void:

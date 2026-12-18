@@ -846,8 +846,10 @@ func play_work()->void:
 			hide_tools()
 			AvatarVisual.play(visual,"Idle")
 		else:
-			axe_tool.visible=clip=="Chop" and action_clip==clip
-			pickaxe_tool.visible=clip=="Mine" and action_clip==clip
+			# Wait for the 50 ms blend from locomotion before revealing a rigid handle.
+			var held:=action_clip==clip and now>=action_until-800
+			axe_tool.visible=clip=="Chop" and held
+			pickaxe_tool.visible=clip=="Mine" and held
 		return
 	if is_instance_valid(axe_tool):axe_tool.visible=tool=="axe"
 	if is_instance_valid(pickaxe_tool):pickaxe_tool.visible=tool=="pickaxe"

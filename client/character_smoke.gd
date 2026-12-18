@@ -56,6 +56,11 @@ func run()->void:
 		world.resource_states.tree.tool=tool
 		p.work_at=0
 		p.play_work()
+		if expected:
+			assert(not p.axe_tool.visible and not p.pickaxe_tool.visible)
+			ap.advance(.06)
+			p.action_until-=60
+			p.play_work()
 		assert(not p.iron_weapon.visible and not p.weapon.visible)
 		assert(p.axe_tool.visible==(tool=="axe") and p.pickaxe_tool.visible==(tool=="pickaxe"))
 		var wanted:={"axe":"Chop","pickaxe":"Mine","hand":"PickUp"}

@@ -43,7 +43,7 @@ set "STUDIO=build\cs01-studio"
 if not exist "%STUDIO%\world\assets" mkdir "%STUDIO%\world\assets"
 if not exist "%STUDIO%\world\assets" goto copy_failed
 findstr /v /b /c:"run/main_scene=" "client\project.godot" >"%STUDIO%\project.godot" || goto copy_failed
-for %%F in (avatar_visual.gd character_motion.gd character_studio.gd cw_sidekick_pilot.glb) do (
+for %%F in (avatar_visual.gd character_motion.gd work_motion.gd character_studio.gd cw_sidekick_pilot.glb) do (
  copy /y "client\%%F" "%STUDIO%\%%F" >nul || goto copy_failed
 )
 for %%D in (combat_assets gather_assets) do if not exist "%STUDIO%\world\%%D" mkdir "%STUDIO%\world\%%D"
