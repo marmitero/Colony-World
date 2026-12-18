@@ -29,7 +29,7 @@ func check()->void:
 		if positions[i].y<.18:feet.append(i)
 	print("feet ",feet.size()," joints ",ids.size()," scale ",sk.global_basis.get_scale())
 	var failed:=false
-	for clip in ["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Idle_Attacking","RecieveHit_Attacking"]:
+	for clip in ["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Chop","Mine","Idle_Attacking","RecieveHit_Attacking"]:
 		ap.play(clip)
 		var low:=INF
 		var high:=-INF

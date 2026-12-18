@@ -1,9 +1,14 @@
 extends SceneTree
 const Visual=preload("res://avatar_visual.gd")
-const CLIPS=["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Idle_Attacking","RecieveHit_Attacking"]
+const CLIPS=["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Idle_Attacking","RecieveHit_Attacking","Chop","Mine"]
 var model:Node3D
 var label:Label
 var index:=0
+var gear:Dictionary={}
+var slow:=false
+const ITEMS={"Attack":"combat_assets/wood_sword","Attack2":"combat_assets/iron_sword",
+	"Chop":"gather_assets/axe","Mine":"gather_assets/pickaxe"}
+const KINDS={"Attack":"wood","Attack2":"iron","Chop":"axe","Mine":"pickaxe"}
 
 func _initialize()->void:
 	call_deferred("setup")
@@ -13,11 +18,22 @@ func setup()->void:
 	root.add_child(scene)
 	model=Visual.create({})
 	scene.add_child(model)
+	if model.has_meta("cs01"):
+		var sk:Skeleton3D=model.find_children("*","Skeleton3D",true,false)[0]
+		var socket:=BoneAttachment3D.new()
+		socket.bone_idx=sk.find_bone("Weapon.R")
+		sk.add_child(socket)
+		for clip in ITEMS:
+			var item:=load("res://world/"+ITEMS[clip]+".glb").instantiate() as Node3D
+			socket.add_child(item)
+			item.scale=Vector3.ONE/sk.global_basis.get_scale().x
+			Visual.Motion.fit(item,KINDS[clip])
+			gear[clip]=item
 	var camera:=Camera3D.new()
 	scene.add_child(camera)
 	camera.position=Vector3(0,1.1,3.5)
 	camera.look_at(Vector3(0,.86,0))
-	camera.fov=35
+	camera.fov=45
 	var light:=DirectionalLight3D.new()
 	scene.add_child(light)
 	light.rotation_degrees=Vector3(-38,35,0)
@@ -49,14 +65,20 @@ func setup()->void:
 		quit()
 
 func play_clip()->void:
+	for clip in gear:gear[clip].visible=clip==CLIPS[index]
 	Visual.play(model,CLIPS[index],.1)
-	label.text=("CS01" if model.has_meta("cs01") else "Original")+"  /  "+CLIPS[index]+"     Espaço muda ação · ← → giram · P captura"
+	label.text=("CS02" if model.has_meta("cs01") else "Original")+"  /  "+CLIPS[index]+"     Espaço muda ação · ← → giram · P captura · L câmera lenta" + ("  0,25×" if slow else "")
 
 func input_event(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
+			KEY_L:
+				slow=not slow
+				var ap:AnimationPlayer=model.find_children("*","AnimationPlayer",true,false)[0]
+				ap.speed_scale=.25 if slow else 1.
+				play_clip()
 			KEY_SPACE:
-				index=(index+1)%CLIPS.size()
+				index=(index+1)%(CLIPS.size() if model.has_meta("cs01") else CLIPS.size()-2)
 				play_clip()
 			KEY_LEFT: model.rotate_y(-.18)
 			KEY_RIGHT: model.rotate_y(.18)

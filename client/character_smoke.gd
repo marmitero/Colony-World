@@ -1,6 +1,17 @@
 extends SceneTree
 
+class CameraWorld extends "res://world/bravamar.gd":
+	func _ready()->void:
+		set_process(false)
+	func _exit_tree()->void:
+		pass
+
 class TestWorld extends Node3D:
+	var map_open:=false
+	var refining:Dictionary={}
+	var peer_nodes:Dictionary={}
+	func crew_seat(_seat:int,_point:Vector3)->Vector3:
+		return Vector3(4,2,6)
 	var instance_id := "studio"
 	var gathering := {"active":"tree"}
 	var resource_states := {"tree":{"x":1,"z":0,"tool":"axe"}}
@@ -29,6 +40,13 @@ func run()->void:
 		assert(ap.current_animation==clip)
 	assert(p.weapon and p.iron_weapon and p.pickaxe_tool and p.axe_tool)
 	assert(not p.weapon.visible)
+	if expected:
+		var grip:Node3D=p.weapon.get_parent()
+		for kind in ["wood","iron","axe","pickaxe"]:
+			var gear:Node3D={"wood":p.weapon,"iron":p.iron_weapon,"axe":p.axe_tool,"pickaxe":p.pickaxe_tool}[kind]
+			var handle:Vector3=gear.global_transform*p.AvatarVisual.Motion.GRIPS[kind]
+			assert(handle.distance_to(grip.global_position)<.01)
+			assert(absf(gear.global_basis.get_scale().x-1.)<.002)
 	p.show_equipped_weapon()
 	assert(p.weapon.visible and not p.iron_weapon.visible)
 	world.inventory.equipment.weapon="weapon_iron_sword"
@@ -40,7 +58,39 @@ func run()->void:
 		p.play_work()
 		assert(not p.iron_weapon.visible and not p.weapon.visible)
 		assert(p.axe_tool.visible==(tool=="axe") and p.pickaxe_tool.visible==(tool=="pickaxe"))
-		assert(ap.current_animation==("PickUp" if tool=="hand" else "Attack"))
+		var wanted:={"axe":"Chop","pickaxe":"Mine","hand":"PickUp"}
+		assert(ap.current_animation==(wanted[tool] if expected else ("PickUp" if tool=="hand" else "Attack")))
+		if expected:
+			p.action_until=0
+			p.play_work()
+			assert(not p.axe_tool.visible and not p.pickaxe_tool.visible and ap.current_animation=="Idle")
+	if expected:
+		p.show_equipped_weapon()
+		p.play_action("RecieveHit",350)
+		assert(not p.iron_weapon.visible)
+		p.show_equipped_weapon()
+		p.boat_id="boat"
+		p.busy=true
+		p.sent_at=Time.get_ticks_msec()
+		p._physics_process(.016)
+		assert(p.position==Vector3(4,2,6) and not p.iron_weapon.visible and ap.current_animation=="Idle")
+		p.boat_id=""
+		var camera_world:=CameraWorld.new()
+		root.add_child(camera_world)
+		camera_world.player=p
+		camera_world.set_camera_mode(0)
+		var key:=InputEventKey.new()
+		key.keycode=KEY_F5
+		key.pressed=true
+		for mode in [1,2,0]:
+			camera_world._input(key)
+			assert(camera_world.camera_mode==mode and p.visual.visible==(mode!=2))
+		camera_world.free()
+		p.AvatarVisual.play(p.visual,"Walk",0)
+		ap.seek(.4*ap.current_animation_length,true)
+		p.AvatarVisual.play(p.visual,"Run")
+		assert(is_equal_approx(ap.current_animation_position/ap.current_animation_length,.4))
+		print("CS02 PASS equipment, boat, F5, phase")
 	var capsule:CapsuleShape3D=p.find_children("*","CollisionShape3D",true,false)[0].shape
 	assert(is_equal_approx(capsule.height,1.7) and is_equal_approx(capsule.radius,.32))
 	var remote = preload("res://world/remote_avatar.gd").new()
@@ -59,6 +109,10 @@ func run()->void:
 		remote.apply(event)
 		print("remote ",ra.current_animation)
 		assert(ra.current_animation==clips[i])
-	print("CS01 PASS pilot=",expected)
+	remote.seat_position=func(_seat:int,_point:Vector3)->Vector3:return Vector3(7,1,8)
+	remote.apply({"boat_id":"test","boat_seat":1,"x":2,"z":0})
+	remote._process(.04)
+	assert(remote.position==Vector3(7,1,8) and ra.current_animation=="Idle")
+	print("CS02 PASS pilot=",expected)
 	world.free()
 	quit()

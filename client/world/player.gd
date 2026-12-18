@@ -133,6 +133,11 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 		socket.add_child(pickaxe_tool)
 		axe_tool.scale=weapon.scale
 		pickaxe_tool.scale=weapon.scale
+		if visual.has_meta("cs01"):
+			AvatarVisual.Motion.fit(weapon,"wood")
+			AvatarVisual.Motion.fit(iron_weapon,"iron")
+			AvatarVisual.Motion.fit(axe_tool,"axe")
+			AvatarVisual.Motion.fit(pickaxe_tool,"pickaxe")
 		hide_tools()
 		break
 	position=Vector3(state["x"],world.ground_at(Vector2(state["x"],state["z"])),state["z"])
@@ -329,7 +334,13 @@ func _physics_process(delta:float)->void:
 		visual.rotation.y=lerp_angle(visual.rotation.y,atan2(actual.x,actual.y),minf(delta*15,1))
 		walk_clip="Run" if running else "Walk"
 	else:walk_clip="Idle"
-	if not dead and interaction_locked and world.refining.get("active","")!="":
+	if not dead and boat_id!="" and visual.has_meta("cs01"):
+		hide_tools()
+		hide_weapons()
+		action_clip=""
+		action_until=0
+		AvatarVisual.play(visual,"Idle")
+	elif not dead and interaction_locked and world.refining.get("active","")!="":
 		hide_tools()
 		hide_weapons()
 		AvatarVisual.play(visual,"PickUp")
@@ -593,6 +604,9 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	elif action_path=="/v1/world/consume":action_feedback.emit("Consumível usado. Efeito temporário ativo.")
 
 func play_action(clip:String,duration:int)->void:
+	if visual.has_meta("cs01"):
+		hide_tools()
+		hide_weapons()
 	action_clip=clip
 	action_until=Time.get_ticks_msec()+duration
 	AvatarVisual.play_once(visual,clip)
@@ -814,12 +828,27 @@ func hide_tools()->void:
 
 func play_work()->void:
 	var id:String=world.gathering.get("active","")
-	if not world.resource_states.has(id):return
+	if not world.resource_states.has(id):
+		hide_tools()
+		return
 	var resource:Dictionary=world.resource_states[id]
 	var gap:=Vector2(resource["x"],resource["z"])-authority
 	if gap.length()>.1:visual.rotation.y=atan2(gap.x,gap.y)
 	hide_weapons()
 	var tool:String=resource["tool"]
+	if visual.has_meta("cs01"):
+		var clip:String=AvatarVisual.Motion.TOOLS.get(tool,"PickUp")
+		var now:=Time.get_ticks_msec()
+		if now>=work_at:
+			play_action(clip,850)
+			work_at=now+1350
+		if now>=action_until:
+			hide_tools()
+			AvatarVisual.play(visual,"Idle")
+		else:
+			axe_tool.visible=clip=="Chop" and action_clip==clip
+			pickaxe_tool.visible=clip=="Mine" and action_clip==clip
+		return
 	if is_instance_valid(axe_tool):axe_tool.visible=tool=="axe"
 	if is_instance_valid(pickaxe_tool):pickaxe_tool.visible=tool=="pickaxe"
 	if Time.get_ticks_msec()>=work_at:

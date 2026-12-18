@@ -1,4 +1,5 @@
 extends RefCounted
+const Motion=preload("res://character_motion.gd")
 const MODEL=preload("res://world/assets/avatar_custom.glb")
 # Shared, bounded variants hold strong references to mesh/material resources
 # for the process lifetime, including across preview/world scene destruction.
@@ -12,6 +13,7 @@ static func create(a:Dictionary)->Node3D:
 			var pilot:=scene.instantiate() as Node3D
 			if pilot:
 				pilot.set_meta("cs01",true)
+				Motion.install(pilot)
 				return pilot
 	var n:=MODEL.instantiate() as Node3D
 	apply(n,a)
@@ -71,7 +73,15 @@ static func play(n:Node3D,clip:String,blend:float=.15)->void:
 		var ap:=o as AnimationPlayer
 		if ap.has_animation(clip):
 			if ap.get_animation(clip).loop_mode!=Animation.LOOP_LINEAR:ap.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
-			if ap.current_animation!=clip:ap.play(clip,blend)
+			if ap.current_animation!=clip:
+				if n.has_meta("cs01") and blend>0:
+					if ap.current_animation in ["Walk","Run"] and clip in ["Walk","Run"]:
+						var phase:=ap.current_animation_position/ap.current_animation_length
+						ap.play(clip,.09)
+						ap.seek(phase*ap.get_animation(clip).length,true)
+						continue
+					blend=.1 if clip=="Idle" else .12
+				ap.play(clip,blend)
 
 static func play_once(n:Node3D,clip:String,blend:float=.05)->void:
 	if not n.has_meta("cw_animations"):n.set_meta("cw_animations",n.find_children("*","AnimationPlayer",true,false))
