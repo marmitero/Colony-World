@@ -33,8 +33,14 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 		# Start raised, load the back leg, lead with the torso, then pull
 		# free on a lower, narrower arc before returning to the first pose.
 		var load_back:=smoothstep(0.,.21,t)
-		var drive:=smoothstep(.205,.465,t)
-		var body:=smoothstep(.155,.46,t)
+		# Accelerate the handle under torque, brake over the final 19–35 ms.
+		# Keep the contact time and the entire extraction and lift unchanged.
+		var u:=clampf((t-.265)/.20,0.,1.)
+		var brake:=.93 if mine else .87
+		var drive:=u*u/brake if u<brake else 1.-(1.-u)*(1.-u)/(1.-brake)
+		# The diagonal arc travels farther per degree near the end.
+		if not mine:drive+=.45*drive*(1.-drive)
+		var body:=smoothstep(.215,.46,t)
 		var extract:=smoothstep(.49,.65,t)
 		var return_up:=smoothstep(.575,1.,t)
 		var hit:=body-smoothstep(.505,.92,t)

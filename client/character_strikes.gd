@@ -22,7 +22,7 @@ func run()->void:
 		if clip.begins_with("Attack"):
 			var baseline:=measure(original,clip)
 			if abs(current.peak-baseline.peak)>1:failed=true
-		elif current.gap>.005 or not current.closed:
+		elif current.gap>.005 or not current.closed or current.fastest<131 or current.fastest>151:
 			failed=true
 		elif clip=="Mine" and (current.high<1.95 or current.drop<1.25 or current.sweep>.15):
 			failed=true
@@ -47,6 +47,9 @@ func measure(model:Node3D,clip:String)->Dictionary:
 	var peak:=0
 	var gap:=0.0
 	var high:=-INF
+	var prev_head:=Vector3.ZERO
+	var peak_speed:=0.0
+	var fastest:=0
 	var first:=Transform3D.IDENTITY
 	var closed:=true
 	var min_x:=INF
@@ -74,6 +77,12 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			gap=maxf(gap,(left*Vector3(.02733,.09905,-.00028)).distance_to(tool*left_grip))
 			gap=maxf(gap,(right*Vector3(-.02733,.09905,-.00028)).distance_to(tool*right_grip))
 			var head:=tool*Vector3(0,.88,0)
+			if i>0 and i<=152:
+				var speed:=head.distance_to(prev_head)*240.
+				if speed>peak_speed:
+					peak_speed=speed
+					fastest=i
+			prev_head=head
 			high=maxf(high,head.y)
 			min_x=minf(min_x,head.x)
 			max_x=maxf(max_x,head.x)
@@ -87,7 +96,9 @@ func measure(model:Node3D,clip:String)->Dictionary:
 		var pose:=hand.orthonormalized()*mesh.global_transform
 		for point in vertices:low=minf(low,(pose*point).y)
 	var sweep:=max_x-min_x
-	if work:print(clip," closed=",closed," gap_mm=",gap*1000," highest_head=",high," low=",low," drop=",start.y-end.y," sweep=",sweep)
+	if work:
+		# Peak speed belongs in the last 85 ms before contact.
+		print(clip," speed=",peak_speed," frame=",fastest," closed=",closed," gap_mm=",gap*1000," highest_head=",high," low=",low," drop=",start.y-end.y," sweep=",sweep)
 	else:print("pilot=",pilot," ",clip," peak/120=",peak," low=",low)
 	item.free()
-	return {"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}
+	return {"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}
