@@ -29,13 +29,28 @@ func check()->void:
 		if positions[i].y<.18:feet.append(i)
 	print("feet ",feet.size()," joints ",ids.size()," scale ",sk.global_basis.get_scale())
 	var failed:=false
+	ap.play("Chop")
+	ap.seek(27.5/30.,true)
+	if mesh.get_blend_shape_count()!=3 or mesh.get_blend_shape_value(0)<.95:failed=true
+	ap.play("Idle",.1)
+	for tick in 15:ap.advance(1./60.)
+	for index in mesh.get_blend_shape_count():
+		if absf(mesh.get_blend_shape_value(index))>.001:failed=true
+	print("accessory reset ",not failed)
 	for clip in ["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Chop","Mine","Idle_Attacking","RecieveHit_Attacking"]:
 		ap.play(clip)
+		var anchors:Dictionary={}
+		var drift:=0.
 		var low:=INF
 		var high:=-INF
 		for frame in range(0,ceili(ap.current_animation_length*120)+1):
 			ap.seek(minf(frame/120.0,ap.current_animation_length),true)
 			sk.force_update_all_bone_transforms()
+			if clip in ["Mine","Chop"]:
+				for bone in ["foot_l","ball_r","root"]:
+					var point:Vector3=sk.global_transform*sk.get_bone_global_pose(sk.find_bone(bone)).origin
+					if frame==0:anchors[bone]=point
+					drift=maxf(drift,point.distance_to(anchors[bone]))
 			var matrices:Array[Transform3D]=[]
 			for j in ids.size():
 				matrices.append(sk.global_transform*sk.get_bone_global_pose(ids[j])*mesh.skin.get_bind_pose(j))
@@ -47,6 +62,7 @@ func check()->void:
 				bottom=minf(bottom,y)
 			low=minf(low,bottom)
 			high=maxf(high,bottom)
-		print(clip," ",low," ",high)
+		print(clip," ",low," ",high," drift_mm=",drift*1000.)
+		if drift>.001:failed=true
 		if low<-.002 or (clip in ["Walk","Idle"] and high>.006):failed=true
 	quit(1 if failed else 0)

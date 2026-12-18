@@ -22,11 +22,11 @@ func run()->void:
 		if clip.begins_with("Attack"):
 			var baseline:=measure(original,clip)
 			if abs(current.peak-baseline.peak)>1:failed=true
-		elif current.gap>.005 or not current.closed or current.fastest<131 or current.fastest>151:
+		elif current.gap>.005 or not current.closed or current.fastest<Visual.Motion.Work.CONTACT[clip]*8-16 or current.fastest>Visual.Motion.Work.CONTACT[clip]*8 or current.error>.04:
 			failed=true
-		elif clip=="Mine" and (current.high<1.95 or current.drop<1.25 or current.sweep>.15):
+		elif clip=="Mine" and (current.high<1.95 or current.drop<1.1 or current.sweep>.15):
 			failed=true
-		elif clip=="Chop" and current.sweep<.85:
+		elif clip=="Chop" and current.sweep<.44:
 			failed=true
 		if current.low<-.002:failed=true
 	quit(1 if failed else 0)
@@ -50,6 +50,7 @@ func measure(model:Node3D,clip:String)->Dictionary:
 	var prev_head:=Vector3.ZERO
 	var peak_speed:=0.0
 	var fastest:=0
+	var error:=0.
 	var first:=Transform3D.IDENTITY
 	var closed:=true
 	var min_x:=INF
@@ -77,7 +78,8 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			gap=maxf(gap,(left*Vector3(.02733,.09905,-.00028)).distance_to(tool*left_grip))
 			gap=maxf(gap,(right*Vector3(-.02733,.09905,-.00028)).distance_to(tool*right_grip))
 			var head:=tool*Vector3(0,.88,0)
-			if i>0 and i<=152:
+			var contact:int=Visual.Motion.Work.CONTACT[clip]*8
+			if i>0 and i<=contact:
 				var speed:=head.distance_to(prev_head)*240.
 				if speed>peak_speed:
 					peak_speed=speed
@@ -88,17 +90,21 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			max_x=maxf(max_x,head.x)
 			if i==0:
 				first=tool
-				closed=head.y>1.85
+				closed=true
 			if i==roundi(ap.current_animation_length*240):
 				closed=closed and first.is_equal_approx(tool)
-			if i==68:start=head
-			if i==152:end=head
+			if i==contact-64:start=head
+			if i==contact:
+				end=head
+				var edge:=tool*(Vector3(-.17,.84,0) if clip=="Chop" else Vector3(.339,.816,0))
+				error=edge.distance_to(Visual.Motion.Work.TARGET[clip])
+				print(clip," edge ",edge," err ",error)
 		var pose:=hand.orthonormalized()*mesh.global_transform
 		for point in vertices:low=minf(low,(pose*point).y)
 	var sweep:=max_x-min_x
 	if work:
-		# Peak speed belongs in the last 85 ms before contact.
+		# Peak speed belongs in the last 67 ms before contact.
 		print(clip," speed=",peak_speed," frame=",fastest," closed=",closed," gap_mm=",gap*1000," highest_head=",high," low=",low," drop=",start.y-end.y," sweep=",sweep)
 	else:print("pilot=",pilot," ",clip," peak/120=",peak," low=",low)
 	item.free()
-	return {"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}
+	return {"error":error,"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}

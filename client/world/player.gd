@@ -62,6 +62,15 @@ var iron_weapon:Node3D
 var axe_tool:Node3D
 var pickaxe_tool:Node3D
 var work_at:=0
+const Work=AvatarVisual.Motion.Work
+var work_player:AnimationPlayer
+var work_start:=0
+var work_next:=0.
+var work_period:=0.
+var work_left:=0
+var work_recovery:=false
+var work_event:=-1
+signal tool_impact(effect:String)
 var gather_cancel_pending:=false
 var gathering_requested:=false
 var auto_target:=""
@@ -109,6 +118,7 @@ func setup(w:Node3D,c:Dictionary,state:Dictionary,session:String)->void:
 	add_child(shape)
 	visual=AvatarVisual.create(c.get("appearance",{}))
 	add_child(visual)
+	if visual.has_meta("cs01"):work_player=visual.find_children("*","AnimationPlayer",true,false)[0]
 	AvatarVisual.play(visual,"Idle",0)
 	for n in visual.find_children("*","Skeleton3D",true,false):
 		var skeleton:=n as Skeleton3D
@@ -262,6 +272,9 @@ func _physics_process(delta:float)->void:
 	if directional and (target is Vector2 or route_pending):cancel_destination()
 	var manual:bool=directional or target is Vector2
 	if manual and not interaction_locked and not dead:
+		if work_recovery:
+			hide_tools()
+			action_until=0
 		cancel_gather()
 		if auto_target!="":cancel_auto_attack()
 		if action_clip.begins_with("Attack"):
@@ -538,10 +551,15 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	if data.has("buildings"):world.apply_buildings(data["buildings"])
 	if data.has("farm"):world.apply_farm(data["farm"])
 	world.inventory=data.get("inventory",world.inventory)
+	var old_event:=int(world.gathering.get("event",0))
 	world.apply_gather(data.get("gather",{}))
+	var awarded:=int(world.gathering.get("event",0))>old_event and action_path!="reconnect" and not gather_cancel_pending
+	if awarded and action_clip in Work.CONTACT and work_player!=null:
+		confirm_work(world.gathering)
+
 	if world.gathering.get("active","")=="":
 		gather_cancel_pending=false
-		hide_tools()
+		if not work_recovery:hide_tools()
 	authority=Vector2(data["x"],data["z"])
 	zone=data.get("zone","safe")
 	world.apply_combat(data.get("combat",{}))
@@ -822,7 +840,86 @@ func cancel_gather()->void:
 		queued_body={}
 	action("/v1/world/gather_stop",{})
 
+# The server grants a charge after several strokes. Fit any surplus time
+# into the ready pose, preserving the authored downswing and recovery.
+func schedule_work(ms:int,after_hit:bool)->void:
+	var hit:float=Work.CONTACT[action_clip]/30.
+	var length:float=Work.FRAMES[action_clip]/30.
+	var remaining:=ms/1000.
+	var lead:=length if after_hit else hit
+	work_left=maxi(0,floori((remaining-lead)/length))
+	work_period=length+maxf(0.,remaining-lead-work_left*length)/(work_left+1)
+	work_next=remaining-work_left*work_period
+	work_start=Time.get_ticks_msec()
+
+func drive_work(now:int)->void:
+	var elapsed:=(now-work_start)/1000.
+	var hit:float=Work.CONTACT[action_clip]/30.
+	var length:float=Work.FRAMES[action_clip]/30.
+	var until:=work_next-elapsed
+	if until<=0. and work_left>0:
+		work_left-=1
+		work_next+=work_period
+		work_player.seek(hit,true)
+		impact_feedback()
+		return
+	# Stretch only the breathing segment. Recovery runs at authored speed.
+	var phase:=hit-until
+	var ready:=.2 if action_clip=="Chop" else 7./30.
+	var spare:=work_period-length
+	if phase<ready:
+		phase+=spare
+		if phase<-.00001:phase+=length
+		else:phase=maxf(0.,phase)*ready/(ready+spare)
+	elif work_left==0:
+		# Hold one pose sample before contact until the authoritative award arrives.
+		phase=minf(phase,hit-1./240.)
+	work_player.seek(phase,true)
+
+func confirm_work(data:Dictionary)->void:
+	var event:=int(data.get("event",0))
+	if event==work_event:return
+	work_event=event
+	var hit:float=Work.CONTACT[action_clip]/30.
+	work_player.speed_scale=1.
+	work_player.seek(hit,true)
+	impact_feedback()
+	work_recovery=true
+	action_until=Time.get_ticks_msec()+roundi((Work.FRAMES[action_clip]/30.-hit)*1000.)
+	if data.get("active","")!="":
+		schedule_work(int(data["remaining_ms"]),true)
+
+func impact_feedback()->void:
+	var wood:=action_clip=="Chop"
+	tool_impact.emit("wood" if wood else "stone")
+	var fx:=CPUParticles3D.new()
+	fx.emitting=false
+	fx.one_shot=true
+	fx.amount=7
+	fx.explosiveness=.96
+	fx.lifetime=.32
+	fx.direction=Vector3.UP
+	fx.spread=65.
+	fx.initial_velocity_min=.65
+	fx.initial_velocity_max=1.65
+	fx.gravity=Vector3.DOWN*6.
+	var chip:=BoxMesh.new()
+	chip.size=Vector3(.018,.012,.045 if wood else .022)
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=Color("#bc8652") if wood else Color("#acb4bd")
+	chip.material=mat
+	fx.mesh=chip
+	add_child(fx)
+	fx.top_level=true
+	fx.global_position=visual.to_global(Work.TARGET[action_clip])
+	fx.finished.connect(fx.queue_free)
+	fx.emitting=true
+
 func hide_tools()->void:
+	if work_player!=null and (work_start!=0 or work_recovery):
+		work_player.speed_scale=1.
+		work_recovery=false
+		work_start=0
 	if is_instance_valid(axe_tool):axe_tool.hide()
 	if is_instance_valid(pickaxe_tool):pickaxe_tool.hide()
 
@@ -851,7 +948,14 @@ func play_work()->void:
 				action_clip=clip
 				action_until=0
 				work_at=now+120
+				work_recovery=false
+				if world.gathering.has("remaining_ms"):schedule_work(int(world.gathering["remaining_ms"]),false)
 			AvatarVisual.play(visual,clip)
+			if work_start!=0 and now>=work_at:
+				if work_recovery and now<action_until:return
+				work_recovery=false
+				work_player.speed_scale=0.
+				drive_work(now)
 			axe_tool.visible=clip=="Chop" and now>=work_at
 			pickaxe_tool.visible=clip=="Mine" and now>=work_at
 			return
@@ -871,6 +975,7 @@ func play_work()->void:
 func begin_reconnect()->void:
 	online=false
 	recovering=true
+	work_event=-1
 	slow_connection=false
 	pending_steps.clear()
 	pending_ms=0.0

@@ -501,6 +501,7 @@ func setup(parent:Control,character:Dictionary,state:Dictionary)->void:
 	send_quest("quest","/v1/world/quests",HTTPClient.METHOD_GET,"")
 	build_polish(small)
 	world_audio=WorldAudio.new()
+	village.player.tool_impact.connect(func(effect:String):world_audio.play_effect(effect))
 	add_child(world_audio)
 	configure_audio()
 	reset_event_baseline(state)
@@ -1655,7 +1656,8 @@ func update_gather_hud()->void:
 		single_button.disabled=gather_button.disabled
 	if int(data.get("event",0))!=last_gather_event:
 		var gathered:String=data.get("item","")
-		world_audio.play_effect("wood" if gathered=="pine_log" else "herb" if gathered in ["dew_herb","wild_mushroom"] else "stone")
+		if village.player.work_event!=int(data.get("event",0)):
+			world_audio.play_effect("wood" if gathered=="pine_log" else "herb" if gathered in ["dew_herb","wild_mushroom"] else "stone")
 		var item:Dictionary=item_catalog.get(data["item"],{})
 		notify_hud("+%d %s · +%d XP Coletor"%[data["quantity"],item.get("name",data["item"]),data["reward_xp"]],3000)
 	elif last_gather_active!="" and active=="" and data.get("notice","")!="":

@@ -2,8 +2,9 @@ extends RefCounted
 
 # Generate local joint tracks once per imported library. Coordinates are metres
 # in avatar space, +Z forward. The right hand leads, the left anchors the butt.
-const STEP_COUNT:=162
-const LENGTH:=1.35
+const CONTACT={"Chop":26,"Mine":31}
+const FRAMES={"Chop":42,"Mine":48}
+const TARGET={"Chop":Vector3(0,1.,.8),"Mine":Vector3(0,.45,.9)}
 const RIGHT:=Vector3.RIGHT
 const UP:=Vector3.UP
 const FRONT:=Vector3.BACK
@@ -27,69 +28,85 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 	var upright:=sample(idle,.05)
 	var bent:=sample(strike,.05)
 	result=Animation.new()
-	result.length=LENGTH
-	for frame in STEP_COUNT+1:
-		var t:=float(frame)/STEP_COUNT
-		# Start raised, load the back leg, lead with the torso, then pull
-		# free on a lower, narrower arc before returning to the first pose.
-		var load_back:=smoothstep(0.,.21,t)
-		# Accelerate the handle under torque, brake over the final 19–35 ms.
-		# Keep the contact time and the entire extraction and lift unchanged.
-		var u:=clampf((t-.265)/.20,0.,1.)
-		var brake:=.93 if mine else .87
-		var drive:=u*u/brake if u<brake else 1.-(1.-u)*(1.-u)/(1.-brake)
-		# The diagonal arc travels farther per degree near the end.
-		if not mine:drive+=.45*drive*(1.-drive)
-		var body:=smoothstep(.215,.46,t)
-		var extract:=smoothstep(.49,.65,t)
-		var return_up:=smoothstep(.575,1.,t)
-		var hit:=body-smoothstep(.505,.92,t)
-		var tension:=load_back-body
-		var recoil:=extract-return_up
-		var lift:=1.-drive+return_up
-		var effort:=load_back-drive
-		var lean:=-.055-.06*tension+.795*hit if mine else .005-.055*tension+.285*hit
-		var yaw:=-.16-.08*tension+.21*hit if mine else -.68-.28*tension+1.03*hit-.28*recoil
-		var crouch:=.14-.11*tension+.82*hit if mine else .25-.11*tension+.44*hit
+	var clip:="Mine" if mine else "Chop"
+	var count:int=FRAMES[clip]
+	var impact:float=CONTACT[clip]
+	result.length=count/30.
+	# Bake at 240 Hz through the snap, 120 Hz elsewhere.
+	for tick in count*8+1:
+		var f:=tick/8.
+		var d:=f-impact
+		if tick%2!=0 and (d < -9. or d>5.):continue
+		var ready:=8. if mine else 7.
+		var top:=20. if mine else 16.
+		var load_back:=smoothstep(ready,top,f)
+		var rest:=smoothstep(4. if mine else 3.,count-impact-1.,d)
+		var wind:=load_back-rest
+		var start:=-8. if mine else -7.
+		var push:=smoothstep(start,start+4.,d)
+		var hips:=smoothstep(start+.55,-1.8,d)
+		var body:=smoothstep(start+1.1,-.9,d)
+		var shoulder:=smoothstep(start+1.5,-.45,d)
+		var swing:=smoothstep(start+1.8,0.,d)
+		var u:=clampf((d-start-2.)/(-start-2.),0.,1.)
+		var snap:=u*u*(1.3-.3*u)
+		var release:=smoothstep(4. if mine else 3.,count-impact-2.,d)
+		var hit:=body-rest
+		var tension:=load_back-push
+		var shock:=smoothstep(.6,3. if mine else 2.6,d)-smoothstep(3.,8.,d)
+		var bounce:=smoothstep(.7,1.8,d)-smoothstep(1.8,3.5,d)
+		var pull:=smoothstep(3.5,6.,d)-smoothstep(6.,count-impact-2.,d)
+		var breath:=sin(PI*clampf(f/ready,0.,1.))
+		var lift:=load_back-swing
+		var reach:=swing-release
+		var wrist:=snap-release
+		var lean:=(.19 if mine else .10)* (1.-wind)-.09*wind+(.77 if mine else .41)*hit+.07*shock+.025*pull
+		var yaw:=(-.12-.35*wind+.54*(shoulder-rest)) if mine else (-.28-.73*wind+1.38*(shoulder-rest))
+		var turn:=(-.1-.21*wind+.38*(hips-rest)) if mine else (-.18-.38*wind+.82*(hips-rest))
+		var transfer:=push-rest
+		var height:=(.66 if mine else .703)-(.055 if mine else .027)*tension+.005*breath
+		height+=.043*(push-body)-(.065 if mine else .034)*hit-.038*shock
+		var pelvis:=Vector3(-.065*tension+.052*transfer,height,-.05-.085*tension+.108*transfer-.04*pull)
+		var heel:=.23*(push-smoothstep(3.,9.,d))
 		var center:Vector3
 		var pitch:float
 		var sweep:float
-		var arc:=4.*drive*(1.-drive)
+		var arc:=4.*swing*(1.-swing)
 		if mine:
-			center=Vector3(-.075,1.54,.23).lerp(Vector3(0,.72,.61),drive-return_up)
-			center+=Vector3(-.015,.075,-.05)*effort+Vector3(0,.02,-.07)*recoil
-			center.z+=.105*arc+.08*sin(PI*return_up)
-			pitch=1.75+.39*effort-2.23*(drive-return_up)+.14*recoil
-			sweep=-.1
+			center=Vector3(-.06,.98,.38)+Vector3(-.03,.64,-.205)*lift+Vector3(.06,-.195,.004)*reach
+			center+=Vector3(-.04,.06,.327)*arc+Vector3(0,.035,-.09)*pull
+			pitch=.49+1.68*wind-2.14*wrist+.045*bounce+.018*pull
+			sweep=-.12+.12*wrist
 		else:
-			center=Vector3(-.24,1.455,.205).lerp(Vector3(.095,.91,.44),drive-return_up)
-			center+=Vector3(-.05,.085,-.07)*effort+Vector3(-.15,.035,-.095)*recoil
-			center+=Vector3(-.165,-.018,.055)*arc
-			pitch=1.43+.39*effort-1.49*(drive-return_up)-.15*arc+.16*recoil
-			sweep=-.87-.36*effort+1.26*(drive-return_up)-.61*arc-.19*recoil
+			center=Vector3(-.19,1.04,.36)+Vector3(-.115,.48,-.23)*lift+Vector3(.072,.206,-.077)*reach
+			center+=Vector3(-.19,.025,.065)*arc+Vector3(-.12,.02,-.09)*pull
+			pitch=.48+1.32*wind-1.94*wrist+.055*bounce+.15*pull
+			sweep=-.64-.64*wind+1.17*wrist-.49*arc-.23*pull
+		center.y+=.006*breath+.012*bounce
 		var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
-		var across:=Basis(UP,sweep)*RIGHT
+		var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,0. if mine else -.785*wrist)
 		var torso:=Basis(UP,yaw)*Basis(RIGHT,lean)
-		var time:=t*LENGTH
-		# The original clips share a planted, staggered stance.
+		var time:=f/30.
+		# Keep the root from Idle. Pelvis movement is local to the planted stance.
 		for j in rig.get_bone_count():
 			var name:=String(rig.get_bone_name(j))
 			var parent:=rig.get_bone_parent(j)
-			var local:Transform3D=upright[j].interpolate_with(bent[j],crouch)
-			if name=="pelvis":
-				# Compensation for the knee arc between planted UAL poses.
-				local.origin+=poses[parent].basis.inverse()*UP*(.064*crouch*(1.-crouch)/scale)
+			var local:Transform3D=upright[j]
 			var base:Transform3D=poses[parent] if parent>=0 else Transform3D.IDENTITY
-			var rest:=rig.get_bone_global_rest(j).basis
-			if name.begins_with("spine_"):
-				var weight:=float(name.right(1).to_int())/3.
-				local.basis=base.basis.inverse()*Basis.IDENTITY.slerp(torso,weight)*rest
+			var rest_basis:=rig.get_bone_global_rest(j).basis
+			if name=="pelvis":
+				local.origin=base.affine_inverse()*(pelvis/scale)
+				local.basis=base.basis.inverse()*Basis(UP,turn)*Basis(RIGHT,lean*.18)*rest_basis
+			elif name.begins_with("spine_"):
+				var weight:=float(name.get_slice("_",1).to_int())/3.
+				local.basis=base.basis.inverse()*(Basis(UP,turn)*Basis(RIGHT,lean*.18)).slerp(torso,weight)*rest_basis
 			elif name=="neck_01" or name=="Head":
-				var follow:=.55 if name=="neck_01" else .2
-				local.basis=base.basis.inverse()*Basis(UP,yaw*follow)*Basis(RIGHT,lean*follow+.1+.19*hit)*rest
+				var aim:Vector3=TARGET[clip]-(base*local.origin)*scale
+				var look:=Basis.looking_at(aim,UP,true)
+				local.basis=base.basis.inverse()*(torso.slerp(look,.52) if name=="neck_01" else look)*rest_basis
 			elif name.begins_with("clavicle_"):
 				var side:=1. if name.ends_with("_l") else -1.
-				local.basis=base.basis.inverse()*torso*Basis(UP,-side*.35)*Basis(Vector3.BACK,side*.32*lift)*rest
+				local.basis=base.basis.inverse()*torso*Basis(UP,-side*.35)*Basis(Vector3.BACK,side*(.37*lift-.14*shock-.10*(shoulder-rest)))*rest_basis
 			elif name.get_slice("_",0) in ["thumb","index","middle","ring","pinky"]:
 				var source:=rig.find_bone(name.left(-1)+"r")
 				if source>=0:
@@ -99,10 +116,12 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 					if name.ends_with("_l"):q=Quaternion(q.x,-q.y,-q.z,q.w)
 					local.basis=Basis(q)
 			poses[j]=base*local
-			if name.get_slice("_",0) in ["upperarm","lowerarm","hand"]:continue
-			if frame==0 or name.get_slice("_",0) in ["pelvis","spine","neck","Head","clavicle","thigh","calf","foot","ball"]:
+			if name.get_slice("_",0) in ["upperarm","lowerarm","hand","thigh","calf","foot","ball"]:continue
+			if tick==0 or name.get_slice("_",0) in ["pelvis","spine","neck","Head","clavicle"]:
 				key(name,time,local.basis)
 				if name=="pelvis" or name=="root":position_key(name,time,local.origin)
+		leg("l",mine,0.,time)
+		leg("r",mine,heel,time)
 		# Project the whole handle, never an individual hand, into reach.
 		for _pass in 3:
 			center=reachable("r",center,shaft,across)
@@ -110,6 +129,38 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 		arm("r",center,shaft,across,time)
 		arm("l",center-shaft*.20,shaft,-across,time)
 	return result
+
+# Fixed front sole and rear toe pivot. Bend each knee toward its own toes.
+func leg(side:String,mine:bool,heel:float,time:float)->void:
+	var front:=side=="l"
+	var thigh:=rig.find_bone("thigh_"+side)
+	var calf:=rig.find_bone("calf_"+side)
+	var foot:=rig.find_bone("foot_"+side)
+	var ball:=rig.find_bone("ball_"+side)
+	var facing:=Basis(UP,.06 if front else -.62)
+	var ankle:=Vector3((.235 if mine else .19)*(1. if front else -1.),.092,.142 if front else -.215)
+	var pivot:=(rig.get_bone_global_rest(ball).origin-rig.get_bone_global_rest(foot).origin)*scale
+	var tilt:=Basis(RIGHT,heel)
+	ankle+=facing*(pivot-tilt*pivot)
+	var hip:Vector3=poses[thigh].origin
+	var delta:=ankle/scale-hip
+	var axis:=delta.normalized()
+	var a:=rig.get_bone_rest(calf).origin.length()
+	var b:=rig.get_bone_rest(foot).origin.length()
+	var dist:=minf(delta.length(),a+b-.0001)
+	var along:=(a*a-b*b+dist*dist)/(2.*dist)
+	var pole:=(facing*FRONT+RIGHT*(.22 if front else -.06)).slide(axis).normalized()
+	var knee:=axis*along+pole*sqrt(maxf(0.,a*a-along*along))
+	var parent:Basis=poses[rig.get_bone_parent(thigh)].basis
+	for bone in [thigh,calf,foot,ball]:
+		var basis:=facing*rig.get_bone_global_rest(bone).basis
+		if bone==thigh or bone==calf:
+			var dir:Vector3=knee if bone==thigh else delta-knee
+			var child:=calf if bone==thigh else foot
+			basis=Basis(Quaternion((basis*rig.get_bone_rest(child).origin).normalized(),dir.normalized()))*basis
+		elif bone==foot:basis=facing*tilt*rig.get_bone_global_rest(foot).basis
+		key(rig.get_bone_name(bone),time,parent.inverse()*basis)
+		parent=basis
 
 # Wrap diagonally across the palm rather than bending the wrist at a right angle.
 func hold(side:String,shaft:Vector3,across:Vector3)->Basis:

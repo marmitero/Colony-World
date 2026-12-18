@@ -52,6 +52,11 @@ func run()->void:
 	world.inventory.equipment.weapon="weapon_iron_sword"
 	p.show_equipped_weapon()
 	assert(p.iron_weapon.visible and not p.weapon.visible)
+	var audio:=preload("res://world/world_audio.gd").new()
+	root.add_child(audio)
+	p.tool_impact.connect(audio.play_effect)
+	var effects:=[]
+	p.tool_impact.connect(func(effect:String):effects.append(effect))
 	for tool in ["axe","pickaxe","hand"]:
 		world.resource_states.tree.tool=tool
 		p.action_until=0
@@ -68,11 +73,35 @@ func run()->void:
 		assert(ap.current_animation==(wanted[tool] if expected else ("PickUp" if tool=="hand" else "Attack")))
 		if expected and tool!="hand":
 			for cycle in 2:
-				ap.advance(1.30)
+				ap.advance(ap.current_animation_length)
 				var phase:=ap.current_animation_position
 				p.play_work()
 				assert(phase>0 and phase<.14 and is_equal_approx(ap.current_animation_position,phase))
 				assert(ap.current_animation==wanted[tool] and (p.axe_tool.visible or p.pickaxe_tool.visible))
+			var ms:=6000 if tool=="axe" else 7000
+			var hit:float=p.Work.CONTACT[wanted[tool]]/30.
+			p.schedule_work(ms,false)
+			var count:int=p.work_left
+			var before:=effects.size()
+			ap.speed_scale=0.
+			for t in range(0,ms+101,16):
+				p.drive_work(p.work_start+t)
+			assert(effects.size()==before+count)
+			assert(is_equal_approx(ap.current_animation_position,hit-1./240.))
+			var award:={"event":before+1,"active":"tree","remaining_ms":ms}
+			p.confirm_work(award)
+			p.confirm_work(award)
+			assert(effects.size()==before+count+1 and is_equal_approx(ap.current_animation_position,hit))
+			assert(effects.back()==("wood" if tool=="axe" else "stone"))
+			assert(audio.event_count==effects.size() and audio.last_effect==effects.back())
+			var bursts:Array=p.find_children("*","CPUParticles3D",true,false)
+			assert(bursts.size()==effects.size() and bursts.back().emitting)
+			assert(bursts.back().global_position.distance_to(p.visual.to_global(p.Work.TARGET[wanted[tool]]))<.001)
+			p.drive_work(p.work_start+200)
+			assert(is_equal_approx(ap.current_animation_position,hit+.2))
+			p.hide_tools()
+			assert(ap.speed_scale==1. and not p.work_recovery)
+			print("Confirmed ",tool," at ",hit," after ",count," intermediate strokes")
 		elif expected:
 			p.action_until=0
 			p.play_work()
@@ -128,4 +157,8 @@ func run()->void:
 	assert(remote.position==Vector3(7,1,8) and ra.current_animation=="Idle")
 	print("CS02 PASS pilot=",expected)
 	world.free()
+	await create_timer(.55).timeout
+	audio.stop_all()
+	await create_timer(.3).timeout
+	audio.free()
 	quit()
