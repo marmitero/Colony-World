@@ -26,7 +26,7 @@ func run()->void:
 			failed=true
 		elif clip=="Mine" and (current.high<1.95 or current.drop<1.1 or current.sweep>.15):
 			failed=true
-		elif clip=="Chop" and current.sweep<.44:
+		elif clip=="Chop" and (current.sweep<.44 or current.clearance<.14 or current.step>9.):
 			failed=true
 		if current.low<-.002:failed=true
 	quit(1 if failed else 0)
@@ -57,8 +57,11 @@ func measure(model:Node3D,clip:String)->Dictionary:
 	var max_x:=-INF
 	var start:=Vector3.ZERO
 	var end:=Vector3.ZERO
+	var clearance:=INF
+	var step:=0.
+	var last_arm:Dictionary={}
 	var work:=clip in ["Chop","Mine"]
-	var left_grip:=Vector3(.0785,.11,0) if clip=="Chop" else Vector3(-.0075,.11,0)
+	var left_grip:=Vector3(.079,.045,0) if clip=="Chop" else Vector3(-.0075,.11,0)
 	var right_grip:Vector3=Visual.Motion.GRIPS[Kinds[clip]]
 	if work:ap.get_animation(clip).loop_mode=Animation.LOOP_NONE
 	ap.play(clip)
@@ -72,6 +75,16 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			reach=forward
 		if work:
 			var tool:=hand.orthonormalized()*item.transform
+			if clip=="Chop":
+				var butt:=tool*Vector3(.079,0,0)
+				var top:=tool*Vector3(.079,.96,0)
+				for bone in ["spine_01","spine_02","spine_03","neck_01","Head"]:
+					var joint:Vector3=sk.global_transform*sk.get_bone_global_pose(sk.find_bone(bone)).origin
+					clearance=minf(clearance,joint.distance_to(Geometry3D.get_closest_point_to_segment(joint,butt,top)))
+				for bone in ["upperarm_r","upperarm_l","lowerarm_r","lowerarm_l"]:
+					var rotation:=sk.get_bone_global_pose(sk.find_bone(bone)).basis.get_rotation_quaternion()
+					if i>0:step=maxf(step,rad_to_deg(rotation.angle_to(last_arm[bone])))
+					last_arm[bone]=rotation
 			var left:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("hand_l"))
 			var right:=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("hand_r"))
 			# Calibrated palm centres in the UAL hand bones, independent of the tool pivot.
@@ -101,10 +114,11 @@ func measure(model:Node3D,clip:String)->Dictionary:
 				print(clip," edge ",edge," err ",error)
 		var pose:=hand.orthonormalized()*mesh.global_transform
 		for point in vertices:low=minf(low,(pose*point).y)
+	if clip=="Chop":print("shaft to spine/head joints ",clearance," max arm degrees/240Hz ",step)
 	var sweep:=max_x-min_x
 	if work:
 		# Peak speed belongs in the last 67 ms before contact.
 		print(clip," speed=",peak_speed," frame=",fastest," closed=",closed," gap_mm=",gap*1000," highest_head=",high," low=",low," drop=",start.y-end.y," sweep=",sweep)
 	else:print("pilot=",pilot," ",clip," peak/120=",peak," low=",low)
 	item.free()
-	return {"error":error,"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}
+	return {"step":step,"clearance":clearance,"error":error,"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}

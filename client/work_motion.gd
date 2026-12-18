@@ -11,6 +11,7 @@ const FRONT:=Vector3.BACK
 const TILT:=.42
 const BASE:=Vector3(.006,.002,.003)
 const MIRROR:=Vector3(-1,1,1)
+var chopping:=false
 var rig:Skeleton3D
 var scale:float
 var poses:Dictionary={}
@@ -19,6 +20,7 @@ var path:String
 var result:Animation
 
 func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
+	chopping=not mine
 	rig=model.find_children("*","Skeleton3D",true,false)[0]
 	scale=rig.scale.x
 	if rig.get_parent() is Node3D:scale*=rig.get_parent().scale.x
@@ -47,7 +49,7 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 		var hips:=smoothstep(start+.55,-1.8,d)
 		var body:=smoothstep(start+1.1,-.9,d)
 		var shoulder:=smoothstep(start+1.5,-.45,d)
-		var swing:=smoothstep(start+1.8,0.,d)
+		var swing:=smoothstep(start+1.8 if mine else -6.,0.,d)
 		var u:=clampf((d-start-2.)/(-start-2.),0.,1.)
 		var snap:=u*u*(1.3-.3*u)
 		var release:=smoothstep(4. if mine else 3.,count-impact-2.,d)
@@ -60,13 +62,13 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 		var lift:=load_back-swing
 		var reach:=swing-release
 		var wrist:=snap-release
-		var lean:=(.19 if mine else .10)* (1.-wind)-.09*wind+(.77 if mine else .41)*hit+.07*shock+.025*pull
-		var yaw:=(-.12-.35*wind+.54*(shoulder-rest)) if mine else (-.28-.73*wind+1.38*(shoulder-rest))
+		var lean:=(.19 if mine else .10)* (1.-wind)-.09*wind+(.77 if mine else .30)*hit+.07*shock+.025*pull
+		var yaw:=(-.12-.35*wind+.54*(shoulder-rest)) if mine else (-.28-.73*wind+1.56*(shoulder-rest))
 		var turn:=(-.1-.21*wind+.38*(hips-rest)) if mine else (-.18-.38*wind+.82*(hips-rest))
 		var transfer:=push-rest
 		var height:=(.66 if mine else .703)-(.055 if mine else .027)*tension+.005*breath
 		height+=.043*(push-body)-(.065 if mine else .034)*hit-.038*shock
-		var pelvis:=Vector3(-.065*tension+.052*transfer,height,-.05-.085*tension+.108*transfer-.04*pull)
+		var pelvis:=Vector3(-.065*tension+.052*transfer,height,-.05-.085*tension+(.108 if mine else .042)*transfer-.04*pull)
 		var heel:=.23*(push-smoothstep(3.,9.,d))
 		var center:Vector3
 		var pitch:float
@@ -78,10 +80,10 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 			pitch=.49+1.68*wind-2.14*wrist+.045*bounce+.018*pull
 			sweep=-.12+.12*wrist
 		else:
-			center=Vector3(-.19,1.04,.36)+Vector3(-.115,.48,-.23)*lift+Vector3(.072,.206,-.077)*reach
-			center+=Vector3(-.19,.025,.065)*arc+Vector3(-.12,.02,-.09)*pull
-			pitch=.48+1.32*wind-1.94*wrist+.055*bounce+.15*pull
-			sweep=-.64-.64*wind+1.17*wrist-.49*arc-.23*pull
+			center=Vector3(-.12,1.04,.52)+Vector3(-.185,.48,-.39)*lift+Vector3(.413,.136,-.266)*reach
+			center+=Vector3(-.045,.04,.208)*arc+Vector3(-.05,-.055,.165)*pull
+			pitch=.48+1.32*wind-1.80*wrist+.055*bounce+.15*pull
+			sweep=-.64-.64*wind+.50*wrist+.695*arc+.66*pull
 		center.y+=.006*breath+.012*bounce
 		var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
 		var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,0. if mine else -.785*wrist)
@@ -164,7 +166,7 @@ func leg(side:String,mine:bool,heel:float,time:float)->void:
 
 # Wrap diagonally across the palm rather than bending the wrist at a right angle.
 func hold(side:String,shaft:Vector3,across:Vector3)->Basis:
-	var tilt:=TILT if side=="r" else .16
+	var tilt:=TILT if side=="r" or chopping else .16
 	return Basis(across.cross(shaft),across,shaft)*Basis(RIGHT,tilt)
 
 func reachable(side:String,point:Vector3,shaft:Vector3,across:Vector3)->Vector3:
@@ -193,6 +195,8 @@ func arm(side:String,point:Vector3,shaft:Vector3,across:Vector3,time:float)->voi
 	var dist:=minf(shoulder.distance_to(wrist),a+b-.0005)
 	var along:=(a*a-b*b+dist*dist)/(2.*dist)
 	var pole:=(Vector3(sign_x*.35,-.56,-.24)-across).slide(direction).normalized()
+	# Keep the elbow guides independent of the axe roll across the chest.
+	if chopping:pole=Vector3(sign_x*.62,-.98,-.35 if side=="l" else .55).slide(direction).normalized()
 	var elbow:=shoulder+direction*along+pole*sqrt(maxf(0.,a*a-along*along))
 	var y:=(elbow-shoulder).normalized()
 	var fy:=(direction*dist+shoulder-elbow).normalized()
