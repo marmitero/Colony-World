@@ -5,7 +5,7 @@ const Work=preload("res://work_motion.gd")
 const TOOLS={"axe":"Chop","pickaxe":"Mine"}
 # Handle centre in metres in the imported item's local axes at the grip.
 const GRIPS={"wood":Vector3.ZERO,"iron":Vector3.ZERO,
-	"axe":Vector3(.079,.245,0),"pickaxe":Vector3(-.0085,.31,0)}
+	"axe":Vector3(.079,.225,0),"pickaxe":Vector3(-.0085,.31,0)}
 
 static func fit(item:Node3D,kind:String)->void:
 	var grip:Vector3=GRIPS[kind]

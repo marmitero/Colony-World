@@ -26,7 +26,7 @@ func run()->void:
 			failed=true
 		elif clip=="Mine" and (current.high<1.95 or current.drop<1.1 or current.sweep>.15):
 			failed=true
-		elif clip=="Chop" and (current.sweep<.44 or current.clearance<.14 or current.step>9.):
+		elif clip=="Chop" and (current.sweep<.44 or current.clearance<.14 or current.step>9. or not current.blade_first):
 			failed=true
 		if current.low<-.002:failed=true
 	quit(1 if failed else 0)
@@ -57,11 +57,13 @@ func measure(model:Node3D,clip:String)->Dictionary:
 	var max_x:=-INF
 	var start:=Vector3.ZERO
 	var end:=Vector3.ZERO
+	var blade_first:=true
+	var frontmost:=-INF
 	var clearance:=INF
 	var step:=0.
 	var last_arm:Dictionary={}
 	var work:=clip in ["Chop","Mine"]
-	var left_grip:=Vector3(.079,.045,0) if clip=="Chop" else Vector3(-.0075,.11,0)
+	var left_grip:=Vector3(.079,.025,0) if clip=="Chop" else Vector3(-.0075,.11,0)
 	var right_grip:Vector3=Visual.Motion.GRIPS[Kinds[clip]]
 	if work:ap.get_animation(clip).loop_mode=Animation.LOOP_NONE
 	ap.play(clip)
@@ -109,11 +111,20 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			if i==contact-64:start=head
 			if i==contact:
 				end=head
-				var edge:=tool*(Vector3(-.17,.84,0) if clip=="Chop" else Vector3(.339,.816,0))
+				var edge:=tool*(Vector3(-.1513,.95,0) if clip=="Chop" else Vector3(.339,.816,0))
+				if clip=="Chop":
+					# The cutting corner must lead the whole head, not the poll or shaft.
+					var surface:=hand.orthonormalized()*mesh.global_transform
+					for vertex in vertices:frontmost=maxf(frontmost,(surface*vertex).z)
+					blade_first=tool.basis.y.z>.90 and absf(frontmost-edge.z)<.002
+					print("blade first ",blade_first," forward ",tool.basis.y.z," reach ",frontmost)
 				error=edge.distance_to(Visual.Motion.Work.TARGET[clip])
 				print(clip," edge ",edge," err ",error)
 		var pose:=hand.orthonormalized()*mesh.global_transform
-		for point in vertices:low=minf(low,(pose*point).y)
+		for point in vertices:
+			var v:=pose*point
+			low=minf(low,v.y)
+			if clip=="Chop":frontmost=maxf(frontmost,v.z)
 	if clip=="Chop":print("shaft to spine/head joints ",clearance," max arm degrees/240Hz ",step)
 	var sweep:=max_x-min_x
 	if work:
@@ -121,4 +132,4 @@ func measure(model:Node3D,clip:String)->Dictionary:
 		print(clip," speed=",peak_speed," frame=",fastest," closed=",closed," gap_mm=",gap*1000," highest_head=",high," low=",low," drop=",start.y-end.y," sweep=",sweep)
 	else:print("pilot=",pilot," ",clip," peak/120=",peak," low=",low)
 	item.free()
-	return {"step":step,"clearance":clearance,"error":error,"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}
+	return {"blade_first":blade_first,"step":step,"clearance":clearance,"error":error,"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}

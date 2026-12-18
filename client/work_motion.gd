@@ -4,7 +4,7 @@ extends RefCounted
 # in avatar space, +Z forward. The right hand leads, the left anchors the butt.
 const CONTACT={"Chop":26,"Mine":31}
 const FRAMES={"Chop":42,"Mine":48}
-const TARGET={"Chop":Vector3(0,1.,.8),"Mine":Vector3(0,.45,.9)}
+const TARGET={"Chop":Vector3(0,1.,1.33),"Mine":Vector3(0,.45,.9)}
 const RIGHT:=Vector3.RIGHT
 const UP:=Vector3.UP
 const FRONT:=Vector3.BACK
@@ -63,7 +63,7 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 		var reach:=swing-release
 		var wrist:=snap-release
 		var lean:=(.19 if mine else .10)* (1.-wind)-.09*wind+(.77 if mine else .30)*hit+.07*shock+.025*pull
-		var yaw:=(-.12-.35*wind+.54*(shoulder-rest)) if mine else (-.28-.73*wind+1.56*(shoulder-rest))
+		var yaw:=(-.12-.35*wind+.54*(shoulder-rest)) if mine else (-.28-.73*wind+1.12*(shoulder-rest))
 		var turn:=(-.1-.21*wind+.38*(hips-rest)) if mine else (-.18-.38*wind+.82*(hips-rest))
 		var transfer:=push-rest
 		var height:=(.66 if mine else .703)-(.055 if mine else .027)*tension+.005*breath
@@ -80,13 +80,14 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 			pitch=.49+1.68*wind-2.14*wrist+.045*bounce+.018*pull
 			sweep=-.12+.12*wrist
 		else:
-			center=Vector3(-.12,1.04,.52)+Vector3(-.185,.48,-.39)*lift+Vector3(.413,.136,-.266)*reach
-			center+=Vector3(-.045,.04,.208)*arc+Vector3(-.05,-.055,.165)*pull
-			pitch=.48+1.32*wind-1.80*wrist+.055*bounce+.15*pull
-			sweep=-.64-.64*wind+.50*wrist+.695*arc+.66*pull
+			center=Vector3(-.12,1.04,.52)+Vector3(-.185,.48,-.39)*lift+Vector3(.245,.02,.059)*reach
+			center+=Vector3(-.275,.04,.05)*arc+Vector3(-.11,-.055,-.068)*pull
+			pitch=.48+1.32*wind-1.60*wrist+.055*bounce+.15*pull
+			sweep=-.64-.64*wind+.994*wrist+.8*arc+.36*pull+.78*arc*reach*reach
+			center.z-=.036*bounce+.036*shock+.18*snap*(1.-snap)
 		center.y+=.006*breath+.012*bounce
 		var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
-		var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,0. if mine else -.785*wrist)
+		var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,0. if mine else -1.12*wrist*wrist)
 		var torso:=Basis(UP,yaw)*Basis(RIGHT,lean)
 		var time:=f/30.
 		# Keep the root from Idle. Pelvis movement is local to the planted stance.
@@ -166,7 +167,7 @@ func leg(side:String,mine:bool,heel:float,time:float)->void:
 
 # Wrap diagonally across the palm rather than bending the wrist at a right angle.
 func hold(side:String,shaft:Vector3,across:Vector3)->Basis:
-	var tilt:=TILT if side=="r" or chopping else .16
+	var tilt:=TILT if side=="r" else (.58 if chopping else .16)
 	return Basis(across.cross(shaft),across,shaft)*Basis(RIGHT,tilt)
 
 func reachable(side:String,point:Vector3,shaft:Vector3,across:Vector3)->Vector3:
@@ -196,7 +197,7 @@ func arm(side:String,point:Vector3,shaft:Vector3,across:Vector3,time:float)->voi
 	var along:=(a*a-b*b+dist*dist)/(2.*dist)
 	var pole:=(Vector3(sign_x*.35,-.56,-.24)-across).slide(direction).normalized()
 	# Keep the elbow guides independent of the axe roll across the chest.
-	if chopping:pole=Vector3(sign_x*.62,-.98,-.35 if side=="l" else .55).slide(direction).normalized()
+	if chopping:pole=Vector3(.43 if side=="l" else -.62,-.98,-.35 if side=="l" else .38).slide(direction).normalized()
 	var elbow:=shoulder+direction*along+pole*sqrt(maxf(0.,a*a-along*along))
 	var y:=(elbow-shoulder).normalized()
 	var fy:=(direction*dist+shoulder-elbow).normalized()
