@@ -54,18 +54,26 @@ func run()->void:
 	assert(p.iron_weapon.visible and not p.weapon.visible)
 	for tool in ["axe","pickaxe","hand"]:
 		world.resource_states.tree.tool=tool
+		p.action_until=0
 		p.work_at=0
 		p.play_work()
 		if expected:
 			assert(not p.axe_tool.visible and not p.pickaxe_tool.visible)
-			ap.advance(.06)
-			p.action_until-=60
+			ap.advance(.13)
+			p.work_at-=130
 			p.play_work()
 		assert(not p.iron_weapon.visible and not p.weapon.visible)
 		assert(p.axe_tool.visible==(tool=="axe") and p.pickaxe_tool.visible==(tool=="pickaxe"))
 		var wanted:={"axe":"Chop","pickaxe":"Mine","hand":"PickUp"}
 		assert(ap.current_animation==(wanted[tool] if expected else ("PickUp" if tool=="hand" else "Attack")))
-		if expected:
+		if expected and tool!="hand":
+			for cycle in 2:
+				ap.advance(1.30)
+				var phase:=ap.current_animation_position
+				p.play_work()
+				assert(phase>0 and phase<.14 and is_equal_approx(ap.current_animation_position,phase))
+				assert(ap.current_animation==wanted[tool] and (p.axe_tool.visible or p.pickaxe_tool.visible))
+		elif expected:
 			p.action_until=0
 			p.play_work()
 			assert(not p.axe_tool.visible and not p.pickaxe_tool.visible and ap.current_animation=="Idle")

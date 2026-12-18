@@ -2,8 +2,8 @@ extends RefCounted
 
 # Generate local joint tracks once per imported library. Coordinates are metres
 # in avatar space, +Z forward. The right hand leads, the left anchors the butt.
-const STEP_COUNT:=68
-const LENGTH:=.85
+const STEP_COUNT:=162
+const LENGTH:=1.35
 const RIGHT:=Vector3.RIGHT
 const UP:=Vector3.UP
 const FRONT:=Vector3.BACK
@@ -30,27 +30,37 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 	result.length=LENGTH
 	for frame in STEP_COUNT+1:
 		var t:=float(frame)/STEP_COUNT
-		var raise_tool:=smoothstep(0.,.42,t)
-		var drive:=smoothstep(.40,.69,t)
-		var recover:=smoothstep(.72,1.,t)
-		var lift:=raise_tool-drive
-		var hit:=drive-recover
-		var lean:=.17-.26*lift+.57*hit if mine else .14-.07*lift+.15*hit
-		var yaw:=-.10-.12*lift+.15*hit if mine else -.14-.79*lift+.49*hit
-		var crouch:=.38-.35*lift+.58*hit if mine else .48+.14*lift+.21*hit
-		var center:=Vector3(-.045,1.03,.29)
-		var pitch:=.68
-		var sweep:=-.1
+		# Start raised, load the back leg, lead with the torso, then pull
+		# free on a lower, narrower arc before returning to the first pose.
+		var load_back:=smoothstep(0.,.21,t)
+		var drive:=smoothstep(.205,.465,t)
+		var body:=smoothstep(.155,.46,t)
+		var extract:=smoothstep(.49,.65,t)
+		var return_up:=smoothstep(.575,1.,t)
+		var hit:=body-smoothstep(.505,.92,t)
+		var tension:=load_back-body
+		var recoil:=extract-return_up
+		var lift:=1.-drive+return_up
+		var effort:=load_back-drive
+		var lean:=-.055-.06*tension+.795*hit if mine else .005-.055*tension+.285*hit
+		var yaw:=-.16-.08*tension+.21*hit if mine else -.68-.28*tension+1.03*hit-.28*recoil
+		var crouch:=.14-.11*tension+.82*hit if mine else .25-.11*tension+.44*hit
+		var center:Vector3
+		var pitch:float
+		var sweep:float
+		var arc:=4.*drive*(1.-drive)
 		if mine:
-			center+=Vector3(-.035,.49,-.065)*lift+Vector3(.045,-.31,.32)*hit
-			pitch+=1.15*lift-1.16*hit
-			# Keep the shaft outside the visor on both halves of the arc.
-			center.z+=.115*sin(PI*(lift+hit))+.10*sin(PI*drive)
+			center=Vector3(-.075,1.54,.23).lerp(Vector3(0,.72,.61),drive-return_up)
+			center+=Vector3(-.015,.075,-.05)*effort+Vector3(0,.02,-.07)*recoil
+			center.z+=.105*arc+.08*sin(PI*return_up)
+			pitch=1.75+.39*effort-2.23*(drive-return_up)+.14*recoil
+			sweep=-.1
 		else:
-			center+=Vector3(-.295,.13,-.19)*lift+Vector3(.14,-.12,.15)*hit
-			pitch+=.05*lift-.74*hit
-			sweep+=-1.23*lift+.49*hit
-			center.z+=.12*sin(PI*drive)
+			center=Vector3(-.24,1.455,.205).lerp(Vector3(.095,.91,.44),drive-return_up)
+			center+=Vector3(-.05,.085,-.07)*effort+Vector3(-.15,.035,-.095)*recoil
+			center+=Vector3(-.165,-.018,.055)*arc
+			pitch=1.43+.39*effort-1.49*(drive-return_up)-.15*arc+.16*recoil
+			sweep=-.87-.36*effort+1.26*(drive-return_up)-.61*arc-.19*recoil
 		var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
 		var across:=Basis(UP,sweep)*RIGHT
 		var torso:=Basis(UP,yaw)*Basis(RIGHT,lean)
@@ -73,7 +83,7 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 				local.basis=base.basis.inverse()*Basis(UP,yaw*follow)*Basis(RIGHT,lean*follow+.1+.19*hit)*rest
 			elif name.begins_with("clavicle_"):
 				var side:=1. if name.ends_with("_l") else -1.
-				local.basis=base.basis.inverse()*torso*Basis(UP,-side*.35)*Basis(Vector3.BACK,side*.32*lift if mine else 0.)*rest
+				local.basis=base.basis.inverse()*torso*Basis(UP,-side*.35)*Basis(Vector3.BACK,side*.32*lift)*rest
 			elif name.get_slice("_",0) in ["thumb","index","middle","ring","pinky"]:
 				var source:=rig.find_bone(name.left(-1)+"r")
 				if source>=0:

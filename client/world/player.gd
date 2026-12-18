@@ -830,6 +830,9 @@ func play_work()->void:
 	var id:String=world.gathering.get("active","")
 	if not world.resource_states.has(id):
 		hide_tools()
+		if action_clip in ["Chop","Mine"]:
+			action_clip=""
+			AvatarVisual.play(visual,"Idle")
 		return
 	var resource:Dictionary=world.resource_states[id]
 	var gap:=Vector2(resource["x"],resource["z"])-authority
@@ -839,17 +842,24 @@ func play_work()->void:
 	if visual.has_meta("cs01"):
 		var clip:String=AvatarVisual.Motion.TOOLS.get(tool,"PickUp")
 		var now:=Time.get_ticks_msec()
-		if now>=work_at:
+		if now<action_until and action_clip not in ["Chop","Mine","PickUp"]:
+			hide_tools()
+			return
+		if clip in ["Chop","Mine"]:
+			# Blend only on entry. AnimationPlayer owns the full strike and recovery.
+			if action_clip!=clip or work_at==0:
+				action_clip=clip
+				action_until=0
+				work_at=now+120
+			AvatarVisual.play(visual,clip)
+			axe_tool.visible=clip=="Chop" and now>=work_at
+			pickaxe_tool.visible=clip=="Mine" and now>=work_at
+			return
+		hide_tools()
+		if now>=work_at or action_clip in ["Chop","Mine"]:
 			play_action(clip,850)
 			work_at=now+1350
-		if now>=action_until:
-			hide_tools()
-			AvatarVisual.play(visual,"Idle")
-		else:
-			# Wait for the 50 ms blend from locomotion before revealing a rigid handle.
-			var held:=action_clip==clip and now>=action_until-800
-			axe_tool.visible=clip=="Chop" and held
-			pickaxe_tool.visible=clip=="Mine" and held
+		if now>=action_until:AvatarVisual.play(visual,"Idle")
 		return
 	if is_instance_valid(axe_tool):axe_tool.visible=tool=="axe"
 	if is_instance_valid(pickaxe_tool):pickaxe_tool.visible=tool=="pickaxe"

@@ -32,8 +32,8 @@ func setup()->void:
 	var camera:=Camera3D.new()
 	scene.add_child(camera)
 	camera.position=Vector3(0,1.1,3.5)
-	camera.look_at(Vector3(0,.86,0))
-	camera.fov=45
+	camera.look_at(Vector3(0,1.04,0))
+	camera.fov=50
 	var light:=DirectionalLight3D.new()
 	scene.add_child(light)
 	light.rotation_degrees=Vector3(-38,35,0)
