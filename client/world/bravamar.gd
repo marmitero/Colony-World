@@ -63,6 +63,8 @@ var session_token:String=""
 var collision_count:=0
 var layout:Dictionary
 var map_id:="bravamar"
+const Landscape=preload("res://world/visual/residence_landscape.gd")
+var landscape:Landscape
 var instance_id:=""
 var public_root:Node3D
 var street_lamps:Node3D
@@ -438,7 +440,7 @@ func _ready()->void:
 	add_child(camera)
 	camera.make_current()
 	sky_dome=palette.sky_dome()
-	sky_dome.visible=instance_id==""
+	sky_dome.visible=true
 	add_child(sky_dome)
 	var sky_follow:=RemoteTransform3D.new()
 	sky_follow.update_rotation=false
@@ -745,6 +747,7 @@ func set_low_effects(value:bool)->void:
 	low_effects=value
 	region_sun.directional_shadow_max_distance=35.0 if value else 85.0
 	palette.set_low(value)
+	if is_instance_valid(landscape):landscape.set_low(value)
 	for cell in visual_cell_roots.values():
 		for child in cell.get_children():
 			if child is MultiMeshInstance3D:palette.limit_grass(child)
@@ -1042,16 +1045,17 @@ func set_focus(pos:Vector3,size_:float)->void:
 	update_camera()
 func update_outdoor_wind(delta:float)->void:
 	outdoor_wind.update(delta,day_cycle.visual_time(),day_cycle.preview_rate)
-	terrain.trails.advance(delta)
+	var active_trails=terrain.trails if instance_id=="" else landscape.trails
+	active_trails.advance(delta)
 	if outdoor_wind.sampling_time<OutdoorWind.SAMPLE_SECONDS:return
 	outdoor_wind.sampling_time=fmod(outdoor_wind.sampling_time,OutdoorWind.SAMPLE_SECONDS)
 	var previous:=outdoor_wind.last_positions
 	outdoor_wind.last_positions={}
-	if is_instance_valid(player) and instance_id=="" and enabled and player.boat_id=="" and not player.dead:
+	if is_instance_valid(player) and enabled and player.boat_id=="" and not player.dead:
 		var point:=Vector2(player.position.x,player.position.z)
 		outdoor_wind.last_positions[""]=previous.get("",point)
 		outdoor_wind.sample("",point)
-		terrain.trails.step(point)
+		active_trails.step(point)
 		var nearby:Array[String]=[]
 		for id in peer_nodes:
 			var peer=peer_nodes[id]
@@ -1065,9 +1069,9 @@ func update_outdoor_wind(delta:float)->void:
 			outdoor_wind.last_positions[id]=previous.get(id,at)
 			outdoor_wind.sample(id,at)
 	else:
-		terrain.trails.clear_track()
+		active_trails.clear_track()
 	outdoor_wind.upload(palette.grass_material)
-	terrain.trails.upload(palette.ground_materials)
+	active_trails.upload(palette.ground_materials if instance_id=="" else landscape.materials)
 
 func update_daylight(delta:float)->void:
 	var profile:=WorldBiomes.profile("bravamar" if instance_id!="" else map_id)
@@ -1075,21 +1079,27 @@ func update_daylight(delta:float)->void:
 	var ambient_target:Color=profile[1]
 	var visibility:Vector2=profile[2]
 	var blend:=1.0-exp(-delta*.84)
-	var has_nama:=instance_id=="" and Namaqualand.Profiles.has(map_id)
+	var has_nama:=instance_id!="" or Namaqualand.Profiles.has(map_id)
 	nama_horizon_strength=lerpf(nama_horizon_strength,1.0 if has_nama else 0.0,blend)
 	nama_dry_light=lerpf(nama_dry_light,1.0 if map_id in ["encosta","muralha"] else 0.0,blend)
 	region_light_tint=region_light_tint.lerp(light_target,blend)
 	region_ambient_tint=region_ambient_tint.lerp(ambient_target,blend)
-	if instance_id=="":
+	if instance_id!="":
+		region_env.fog_depth_begin=48. if camera_mode==0 else 28.
+		region_env.fog_depth_end=83. if camera_mode==0 else 66.
+		RenderingServer.global_shader_parameter_set("terrain_air_range",Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
+	else:
 		region_env.fog_depth_begin=lerpf(region_env.fog_depth_begin,visibility.x,blend)
 		region_env.fog_depth_end=lerpf(region_env.fog_depth_end,visibility.y,blend)
 		RenderingServer.global_shader_parameter_set("terrain_air_range",
 			Vector2(region_env.fog_depth_begin,region_env.fog_depth_end))
-	city_night_grade=lerpf(city_night_grade,1.0 if map_id=="bravamar" else 0.0,blend)
+	city_night_grade=lerpf(city_night_grade,1.0 if map_id=="bravamar" or instance_id!="" else 0.0,blend)
 	day_cycle.illuminate(region_sun,region_env,outdoor_wind.cloud_shift,region_light_tint,
-		region_ambient_tint,instance_id!="",low_effects,nama_dry_light,city_night_grade)
+		region_ambient_tint,false,low_effects,nama_dry_light,city_night_grade)
 	var viewer:=player.position if is_instance_valid(player) else camera.position
-	street_lamps.update(day_cycle.sun_direction.y,Vector2(viewer.x,viewer.z),low_effects)
+	var at:=Vector2(viewer.x,viewer.z)
+	if instance_id=="":street_lamps.update(day_cycle.sun_direction.y,at,low_effects)
+	else:landscape.illuminate(day_cycle.sun_direction.y,at,low_effects)
 	var sky_sample:=Namaqualand.DawnLight if day_cycle.sun_direction.x>=0 else Namaqualand.SunsetLight
 	RenderingServer.global_shader_parameter_set("sky_nama_horizon",
 		Vector4(sky_sample.x,sky_sample.y,sky_sample.z,nama_horizon_strength))
@@ -1110,13 +1120,14 @@ func _process(delta:float)->void:
 		air_motes.direction=Vector3(breeze.x,.10,breeze.y).normalized()
 		air_motes.initial_velocity_min=breeze.length()*.42
 		air_motes.initial_velocity_max=breeze.length()*1.25
-		air_motes.emitting=instance_id=="" and not low_effects and enabled and map_id not in ["bravamar","vigilia_alta","porto_junco","forjaponte"]
+		air_motes.emitting=not low_effects and enabled and map_id not in ["bravamar","vigilia_alta","porto_junco","forjaponte"]
 	if is_instance_valid(pilot_dust):
 		var foot:=Vector2(player.position.x,player.position.z)
 		pilot_dust.emitting=instance_id=="" and not low_effects and enabled and not player.dead and player.boat_id=="" \
 			and player.velocity.length_squared()>4.0 and (map_id=="baixio" or terrain.trails.coverage(foot)>.58)
 	if instance_id!="":
 		if is_instance_valid(player):
+			RenderingServer.global_shader_parameter_set("meadow_focus",Vector2(player.position.x,player.position.z))
 			focus=focus.lerp(player.position,minf(delta*9,1))
 			update_camera()
 		return
@@ -1592,9 +1603,10 @@ func show_instance(id:String)->void:
 		peer_nodes.clear()
 	instance_id=id
 	day_cycle.elapsed=Daylight.LIGHT_INTERVAL
-	region_env.fog_enabled=id==""
+	region_env.fog_enabled=true
 	RenderingServer.global_shader_parameter_set("terrain_air_range",Vector2(48,105))
-	if is_instance_valid(sky_dome):sky_dome.visible=id==""
+	terrain.trails.clear_track()
+	if is_instance_valid(landscape):landscape.trails.clear_track()
 	if id!="" and not is_instance_valid(residence_root):build_residence()
 	if is_instance_valid(public_root):
 		public_root.visible=id==""
@@ -1629,33 +1641,9 @@ func build_residence()->void:
 	farm_root=Node3D.new()
 	farm_root.name="FarmContents"
 	residence_root.add_child(farm_root)
-	# Empty buildable 32 × 32 meadow; all scenery is outside its boundary.
-	plot_plane(residence_root,Vector2(108,108),Vector3(0,-.035,0),Color("#687e4c"))
-	plot_plane(residence_root,Vector2(32,32),Vector3.ZERO,Color("#91ac64"))
-	for side in [-1,1]:
-		plot_plane(residence_root,Vector2(32,.40),Vector3(0,.018,side*15.8),Color("#bcad78"))
-		plot_plane(residence_root,Vector2(.40,32),Vector3(side*15.8,.018,0),Color("#bcad78"))
-	var tree_asset:=preload("res://world/forest_assets/pine.glb")
-	var rock_asset:=preload("res://menu_assets/rock.glb")
-	var rng:=RandomNumberGenerator.new()
-	rng.seed=207
-	for i in range(28):
-		var angle:=TAU*float(i)/28.0
-		var radius:=rng.randf_range(22,43)
-		var pos:=Vector3(cos(angle)*radius,0,sin(angle)*radius)
-		if absf(pos.x)<19 and absf(pos.z)<19:continue
-		var tree:=tree_asset.instantiate() as Node3D
-		residence_root.add_child(tree)
-		palette.dress_tree(tree)
-		tree.position=pos
-		tree.rotation.y=rng.randf_range(0,TAU)
-		tree.scale=Vector3.ONE*rng.randf_range(.8,1.35)
-		if i%4==0:
-			var rock:=rock_asset.instantiate() as Node3D
-			residence_root.add_child(rock)
-			rock.position=pos+Vector3(1,0,1)
-			rock.scale=Vector3.ONE*.7
-
+	landscape=Landscape.new()
+	residence_root.add_child(landscape)
+	landscape.setup(palette)
 
 func building_half(b:Dictionary)->Vector2:
 	var r:Dictionary=building_catalog.get(b.get("recipe",""),{})
@@ -1702,9 +1690,15 @@ func apply_buildings(value:Array)->void:
 	for child in building_root.get_children():
 		building_root.remove_child(child)
 		child.queue_free()
+	landscape.fires.clear()
+	var footprints:Array[Rect2]=[]
 	for b in buildings:
 		if building_catalog.has(b.get("recipe","")):
 			make_building(building_root,b,false)
+			if b.recipe=="bonfire":landscape.fires.append(Vector3(b.x,.85,b.z))
+			var half:=building_half(b)
+			footprints.append(Rect2(Vector2(b.x,b.z)-half,half*2.).grow(.24))
+	landscape.replant(footprints)
 	show_building_selection(selected_building_id)
 	farm_signature=""
 	apply_farm(farm)
@@ -1732,6 +1726,7 @@ func make_building(parent:Node3D,b:Dictionary,ghost:bool)->Node3D:
 		if not ResourceLoader.exists(path):path="res://menu_assets/"+str(r["asset"])+".glb"
 		model=load(path).instantiate()
 	wrapper.add_child(model)
+	if not ghost:landscape.dress_building(model,r["asset"]=="bench")
 	var meshes:=model.find_children("*","MeshInstance3D",true,false)
 	var bounds:=AABB()
 	var first:=true
@@ -1812,6 +1807,16 @@ func piece_box(parent:Node3D,at:Vector3,dimensions:Vector3,color:Color)->MeshIns
 	if color.a<1:mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.material=mat
 	n.mesh=mesh
+	if color.a==1. and is_instance_valid(landscape) and parent.has_meta("building_id"):
+		if color in [Color("#725033"),Color("#9c8d61")]:
+			var dirt:=StandardMaterial3D.new()
+			dirt.albedo_texture=preload("res://world/visual/trail_assets/sand_color.webp")
+			dirt.albedo_color=color.lightened(.21)
+			dirt.uv1_triplanar=true
+			dirt.uv1_scale=Vector3.ONE*.65
+			n.material_override=dirt
+		elif color in [Color("#a77c4d"),Color("#b58a59"),Color("#93663f"),Color("#af8051")]:
+			n.material_override=landscape.wood(color,dimensions.x>dimensions.y)
 	n.position=at
 	parent.add_child(n)
 	return n
