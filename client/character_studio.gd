@@ -1,14 +1,14 @@
 extends SceneTree
 const Visual=preload("res://avatar_visual.gd")
-const CLIPS=["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Idle_Attacking","RecieveHit_Attacking","Chop","Mine"]
+const CLIPS=["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Idle_Attacking","RecieveHit_Attacking","Chop","Mine","Gather","Forage","Harvest","Haul","Plant","Sow","Hammer","Split"]
 var model:Node3D
 var label:Label
 var index:=0
 var gear:Dictionary={}
 var slow:=false
-const ITEMS={"Attack":"combat_assets/wood_sword","Attack2":"combat_assets/iron_sword",
+const ITEMS={"Plant":"gather_assets/cw_hoe","Hammer":"gather_assets/cw_hammer","Split":"gather_assets/axe","Attack":"combat_assets/wood_sword","Attack2":"combat_assets/iron_sword",
 	"Chop":"gather_assets/axe","Mine":"gather_assets/pickaxe"}
-const KINDS={"Attack":"wood","Attack2":"iron","Chop":"axe","Mine":"pickaxe"}
+const KINDS={"Plant":"axe","Hammer":"axe","Split":"axe","Attack":"wood","Attack2":"iron","Chop":"axe","Mine":"pickaxe"}
 
 func _initialize()->void:
 	call_deferred("setup")
@@ -78,7 +78,7 @@ func input_event(event:InputEvent)->void:
 				ap.speed_scale=.25 if slow else 1.
 				play_clip()
 			KEY_SPACE:
-				index=(index+1)%(CLIPS.size() if model.has_meta("cs01") else CLIPS.size()-2)
+				index=(index+1)%(CLIPS.size() if model.has_meta("cs01") else CLIPS.find("Chop"))
 				play_clip()
 			KEY_LEFT: model.rotate_y(-.18)
 			KEY_RIGHT: model.rotate_y(.18)

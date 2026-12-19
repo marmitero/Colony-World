@@ -2,6 +2,8 @@ extends RefCounted
 
 # Generate local joint tracks once per imported library. Coordinates are metres
 # in avatar space, +Z forward. The right hand leads, the left anchors the butt.
+const PROFILES=preload("res://craft_curves.gd").CURVES
+const JOBS={"Gather":1.,"Forage":1.15,"Harvest":1.25,"Haul":1.6,"Plant":47./30.,"Hammer":1.12,"Split":1.45,"Sow":1.18}
 const CONTACT={"Chop":26,"Mine":31}
 const FRAMES={"Chop":42,"Mine":48}
 const TARGET={"Chop":Vector3(0,1.,1.33),"Mine":Vector3(0,.45,.9)}
@@ -19,17 +21,34 @@ var tracks:Dictionary={}
 var path:String
 var result:Animation
 
-func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
-	chopping=not mine
+var upright:Array[Transform3D]
+var bent:Array[Transform3D]
+var free_hands:=false
+
+func setup(model:Node3D,library:AnimationLibrary)->void:
 	rig=model.find_children("*","Skeleton3D",true,false)[0]
 	scale=rig.scale.x
 	if rig.get_parent() is Node3D:scale*=rig.get_parent().scale.x
 	var idle:=library.get_animation("Idle")
 	var strike:=library.get_animation("Attack")
 	path=String(idle.track_get_path(0)).get_slice(":",0)
-	var upright:=sample(idle,.05)
-	var bent:=sample(strike,.05)
+	upright=sample(idle,.05)
+	bent=sample(strike,.05)
 	result=Animation.new()
+
+# Cubic interpolation of normalized right/left effort and trunk travel.
+func profile(clip:String,t:float)->Vector3:
+	var x:=clampf(t,0.,1.)*16.
+	var i:=mini(int(x),15)
+	var out:=Vector3.ZERO
+	for axis in 3:
+		var c:Array=PROFILES[clip][axis]
+		out[axis]=clampf(cubic_interpolate(c[i],c[i+1],c[maxi(0,i-1)],c[mini(16,i+2)],x-i)*.01,0.,1.)
+	return out
+
+func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
+	chopping=not mine
+	setup(model,library)
 	var clip:="Mine" if mine else "Chop"
 	var count:int=FRAMES[clip]
 	var impact:float=CONTACT[clip]
@@ -42,7 +61,16 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 		var ready:=8. if mine else 7.
 		var top:=20. if mine else 16.
 		var load_back:=smoothstep(ready,top,f)
+		# Map the one-handed source to our anticipation and recovery windows.
+		# Lock contact and keep both palms on the two-handed shaft.
+		var apex:=.19 if mine else .31
+		var raised:=profile(clip,load_back*apex).x
+		var baseline:=profile(clip,0.).x
+		load_back=lerpf(load_back,clampf((raised-baseline)/(1.-baseline),0.,1.),.46)
+		if f>=top:load_back=1.
 		var rest:=smoothstep(4. if mine else 3.,count-impact-1.,d)
+		var return_pose:=profile(clip,.58+.42*rest)
+		rest=lerpf(rest,1.-smoothstep(profile(clip,1.).z,1.,return_pose.z),.32)
 		var wind:=load_back-rest
 		var start:=-8. if mine else -7.
 		var push:=smoothstep(start,start+4.,d)
@@ -88,50 +116,56 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 		center.y+=.006*breath+.012*bounce
 		var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
 		var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,0. if mine else -1.12*wrist*wrist)
-		var torso:=Basis(UP,yaw)*Basis(RIGHT,lean)
 		var time:=f/30.
-		# Keep the root from Idle. Pelvis movement is local to the planted stance.
-		for j in rig.get_bone_count():
-			var name:=String(rig.get_bone_name(j))
-			var parent:=rig.get_bone_parent(j)
-			var local:Transform3D=upright[j]
-			var base:Transform3D=poses[parent] if parent>=0 else Transform3D.IDENTITY
-			var rest_basis:=rig.get_bone_global_rest(j).basis
-			if name=="pelvis":
-				local.origin=base.affine_inverse()*(pelvis/scale)
-				local.basis=base.basis.inverse()*Basis(UP,turn)*Basis(RIGHT,lean*.18)*rest_basis
-			elif name.begins_with("spine_"):
-				var weight:=float(name.get_slice("_",1).to_int())/3.
-				local.basis=base.basis.inverse()*(Basis(UP,turn)*Basis(RIGHT,lean*.18)).slerp(torso,weight)*rest_basis
-			elif name=="neck_01" or name=="Head":
-				var aim:Vector3=TARGET[clip]-(base*local.origin)*scale
-				var look:=Basis.looking_at(aim,UP,true)
-				local.basis=base.basis.inverse()*(torso.slerp(look,.52) if name=="neck_01" else look)*rest_basis
-			elif name.begins_with("clavicle_"):
-				var side:=1. if name.ends_with("_l") else -1.
-				local.basis=base.basis.inverse()*torso*Basis(UP,-side*.35)*Basis(Vector3.BACK,side*(.37*lift-.14*shock-.10*(shoulder-rest)))*rest_basis
-			elif name.get_slice("_",0) in ["thumb","index","middle","ring","pinky"]:
-				var source:=rig.find_bone(name.left(-1)+"r")
-				if source>=0:
-					var q:Quaternion=bent[source].basis.get_rotation_quaternion()
-					if name.contains("_02_") and not name.begins_with("thumb"):
-						q=q*Quaternion(RIGHT,-.19 if mine else -.10)
-					if name.ends_with("_l"):q=Quaternion(q.x,-q.y,-q.z,q.w)
-					local.basis=Basis(q)
-			poses[j]=base*local
-			if name.get_slice("_",0) in ["upperarm","lowerarm","hand","thigh","calf","foot","ball"]:continue
-			if tick==0 or name.get_slice("_",0) in ["pelvis","spine","neck","Head","clavicle"]:
-				key(name,time,local.basis)
-				if name=="pelvis" or name=="root":position_key(name,time,local.origin)
-		leg("l",mine,0.,time)
-		leg("r",mine,heel,time)
-		# Project the whole handle, never an individual hand, into reach.
-		for _pass in 3:
-			center=reachable("r",center,shaft,across)
-			center=reachable("l",center-shaft*.20,shaft,-across)+shaft*.20
-		arm("r",center,shaft,across,time)
-		arm("l",center-shaft*.20,shaft,-across,time)
+		stance(time,mine,pelvis,turn,yaw,lean,.37*lift-.14*shock-.10*(shoulder-rest),heel,TARGET[clip])
+		handle(center,shaft,across,time)
 	return result
+
+func stance(time:float,mine:bool,pelvis:Vector3,turn:float,yaw:float,lean:float,roll:float,heel:float,target:Vector3,one_hand:=false)->void:
+	var torso:=Basis(UP,yaw)*Basis(RIGHT,lean)
+	# Keep the root from Idle. Pelvis movement is local to the planted stance.
+	for j in rig.get_bone_count():
+		var name:=String(rig.get_bone_name(j))
+		var parent:=rig.get_bone_parent(j)
+		var local:Transform3D=upright[j]
+		var base:Transform3D=poses[parent] if parent>=0 else Transform3D.IDENTITY
+		var rest_basis:=rig.get_bone_global_rest(j).basis
+		if name=="pelvis":
+			local.origin=base.affine_inverse()*(pelvis/scale)
+			local.basis=base.basis.inverse()*Basis(UP,turn)*Basis(RIGHT,lean*.18)*rest_basis
+		elif name.begins_with("spine_"):
+			var weight:=float(name.get_slice("_",1).to_int())/3.
+			local.basis=base.basis.inverse()*(Basis(UP,turn)*Basis(RIGHT,lean*.18)).slerp(torso,weight)*rest_basis
+		elif name=="neck_01" or name=="Head":
+			var aim:Vector3=target-(base*local.origin)*scale
+			var look:=Basis.looking_at(aim,UP,true)
+			local.basis=base.basis.inverse()*(torso.slerp(look,.52) if name=="neck_01" else look)*rest_basis
+		elif name.begins_with("clavicle_"):
+			var side:=1. if name.ends_with("_l") else -1.
+			local.basis=base.basis.inverse()*torso*Basis(UP,-side*.35)*Basis(Vector3.BACK,side*roll)*rest_basis
+		elif name.get_slice("_",0) in ["thumb","index","middle","ring","pinky"]:
+			var source:=rig.find_bone(name.left(-1)+"r")
+			if source>=0 and not free_hands and not (one_hand and name.ends_with("_l")):
+				var q:Quaternion=bent[source].basis.get_rotation_quaternion()
+				if name.contains("_02_") and not name.begins_with("thumb"):
+					q=q*Quaternion(RIGHT,-.19 if mine else -.10)
+				if name.ends_with("_l"):q=Quaternion(q.x,-q.y,-q.z,q.w)
+				local.basis=Basis(q)
+		poses[j]=base*local
+		if name.get_slice("_",0) in ["upperarm","lowerarm","hand","thigh","calf","foot","ball"]:continue
+		if time==0. or name.get_slice("_",0) in ["pelvis","spine","neck","Head","clavicle"]:
+			key(name,time,local.basis)
+			if name=="pelvis" or name=="root":position_key(name,time,local.origin)
+	leg("l",mine,0.,time)
+	leg("r",mine,heel,time)
+
+func handle(center:Vector3,shaft:Vector3,across:Vector3,time:float)->void:
+	# Project the whole handle, never an individual hand, into reach.
+	for _pass in 3:
+		center=reachable("r",center,shaft,across)
+		center=reachable("l",center-shaft*.20,shaft,-across)+shaft*.20
+	arm("r",center,shaft,across,time)
+	arm("l",center-shaft*.20,shaft,-across,time)
 
 # Fixed front sole and rear toe pivot. Bend each knee toward its own toes.
 func leg(side:String,mine:bool,heel:float,time:float)->void:
@@ -198,6 +232,7 @@ func arm(side:String,point:Vector3,shaft:Vector3,across:Vector3,time:float)->voi
 	var pole:=(Vector3(sign_x*.35,-.56,-.24)-across).slide(direction).normalized()
 	# Keep the elbow guides independent of the axe roll across the chest.
 	if chopping:pole=Vector3(.43 if side=="l" else -.62,-.98,-.35 if side=="l" else .38).slide(direction).normalized()
+	if free_hands:pole=Vector3(sign_x*.72,-.8,-.25).slide(direction).normalized()
 	var elbow:=shoulder+direction*along+pole*sqrt(maxf(0.,a*a-along*along))
 	var y:=(elbow-shoulder).normalized()
 	var fy:=(direction*dist+shoulder-elbow).normalized()
@@ -232,3 +267,58 @@ func position_key(name:String,time:float,point:Vector3)->void:
 		tracks[id]=result.add_track(Animation.TYPE_POSITION_3D)
 		result.track_set_path(tracks[id],NodePath(path+":"+name))
 	result.position_track_insert_key(tracks[id],time,point)
+
+func bare(side:String,goal:Vector3,time:float)->void:
+	var sign_x:=1. if side=="l" else -1.
+	var direction:=Vector3(-sign_x*.25,-.52,1.).normalized()
+	var normal:=Vector3.RIGHT.cross(direction).normalized()*sign_x
+	free_hands=true
+	arm(side,reachable(side,goal,normal,direction),normal,direction,time)
+	free_hands=false
+
+func job(model:Node3D,library:AnimationLibrary,clip:String)->Animation:
+	setup(model,library)
+	result.length=JOBS[clip]
+	var steps:=roundi(result.length*60.)
+	for frame in steps+1:
+		var t:=float(frame)/steps
+		var time:=t*result.length
+		var source:="Forage" if clip=="Sow" else "Plant" if clip=="Split" else clip
+		var motion:=profile(source,t)
+		if clip=="Haul":motion=motion.lerp(profile(source,0.),smoothstep(.82,1.,t))
+		var bend:=motion.z
+		if clip in ["Plant","Split"]:
+			var split:=clip=="Split"
+			var lift:=motion.x*.65+motion.y*.35
+			var drag:=smoothstep(.46,.72,t)-smoothstep(.76,1.,t)
+			var hip:=Vector3(-.035*lift,.704-.103*bend,.055*bend-.058*drag)
+			stance(time,false,hip,-.14,-.22-.11*lift,.69*bend-.085*lift,.32*lift,0.,Vector3(0,.12 if not split else .52,1.))
+			var pitch:=lerpf(-.62 if not split else -.32,1.78,lift)
+			var forward:=.59-.34*lift+.18*sin(PI*lift)-.14*drag
+			var center:=Vector3(-.075-.06*lift,(.60 if not split else .82)+(.97 if not split else .75)*lift,forward)
+			var shaft:=Basis(UP,.10)*Basis(RIGHT,-pitch)*FRONT
+			var across:=(Basis(UP,.10)*RIGHT).rotated(shaft,-1.5+.45*lift)
+			handle(center,shaft,across,time)
+		elif clip=="Hammer":
+			var lift:=motion.x
+			stance(time,false,Vector3(0,.53-.06*bend,.015),-.08,.22-.53*lift,.32+.56*bend,.16*lift,0.,Vector3(-.19,.22,.66),true)
+			var shaft:=Basis(RIGHT,-lerpf(-.34,1.75,lift))*FRONT
+			var across:=RIGHT.rotated(shaft,-1.46)
+			var goal:=Vector3(-.22-.11*lift,.395+.79*lift,.61-.42*lift)
+			arm("r",reachable("r",goal,shaft,across),shaft,across,time)
+			bare("l",Vector3(.22,.46+.06*motion.y,.39),time)
+		else:
+			var low:=clip!="Gather"
+			var depth:=.44 if low else .704
+			var altitude:=.19 if clip=="Sow" else .26 if clip=="Forage" else .42 if low else .93
+			var tilt:=(.67 if low else .18)+bend*.12
+			var shift:=motion.x-motion.y
+			free_hands=true
+			stance(time,false,Vector3(.02*shift,depth+.018*bend,-.04),.08*shift,.30*shift,tilt,-.07,0.,Vector3(0,altitude,.68))
+			for side in ["r","l"]:
+				var effort:=motion.x if side=="r" else motion.y
+				var x:=(-1. if side=="r" else 1.)*(.22-.11*effort)
+				var goal:=Vector3(x,altitude+(.19 if clip!="Sow" else -.11)*effort,.34+.31*effort)
+				if clip=="Haul":goal=Vector3(x,.23+.5*effort,.64-.29*effort)
+				bare(side,goal,time)
+	return result

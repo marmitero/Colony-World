@@ -28,6 +28,8 @@ static func install(model:Node3D)->void:
 		for name in ["Chop","Mine"]:
 			lib.add_animation(name,Work.new().make(model,source,name=="Mine"))
 			if mi.mesh in detail_meshes.values():follow_through(lib.get_animation(name),ap.get_node(ap.root_node).get_path_to(mi),name)
+		for clip in Work.JOBS:
+			lib.add_animation(clip,Work.new().job(model,source,clip))
 		# Align sword reach to the original 120 Hz samples.
 		for name in ["Attack","Attack2"]:
 			var original:=source.get_animation("Attack2" if name=="Attack2" else "Attack")

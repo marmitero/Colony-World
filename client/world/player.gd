@@ -64,6 +64,12 @@ var pickaxe_tool:Node3D
 var work_at:=0
 const Work=AvatarVisual.Motion.Work
 var work_player:AnimationPlayer
+var job_tools:Dictionary={}
+var job_show_at:=0
+var sent_operation:=""
+var sent_plot:=0
+const FARM_JOBS={"plant":"Plant","harvest":"Harvest","fertilize":"Sow","water":"Sow","feed":"Sow","collect":"Haul","clear":"Forage","adopt":"Gather"}
+const GATHER_JOBS={"dew_herb":"Forage","wild_mushroom":"Forage","watch_fragment":"Forage","wheat":"Harvest","meadow_fiber":"Harvest","tide_fish":"Haul","resin":"Gather"}
 var work_start:=0
 var work_next:=0.
 var work_period:=0.
@@ -347,6 +353,10 @@ func _physics_process(delta:float)->void:
 		visual.rotation.y=lerp_angle(visual.rotation.y,atan2(actual.x,actual.y),minf(delta*15,1))
 		walk_clip="Run" if running else "Walk"
 	else:walk_clip="Idle"
+	if manual and not interaction_locked and action_clip in Work.JOBS:
+		action_until=0
+		hide_tools()
+		action_clip=""
 	if not dead and boat_id!="" and visual.has_meta("cs01"):
 		hide_tools()
 		hide_weapons()
@@ -354,19 +364,30 @@ func _physics_process(delta:float)->void:
 		action_until=0
 		AvatarVisual.play(visual,"Idle")
 	elif not dead and interaction_locked and world.refining.get("active","")!="":
-		hide_tools()
-		hide_weapons()
-		AvatarVisual.play(visual,"PickUp")
+		var recipe:String=world.refining.get("active","")
+		if work_player==null:
+			hide_tools()
+			hide_weapons()
+			AvatarVisual.play(visual,"PickUp")
+		elif action_until<=Time.get_ticks_msec() or action_clip in Work.JOBS:
+			var craft:="Gather"
+			if recipe in ["pine_plank_t1","charcoal_t1"]:craft="Split"
+			elif recipe.contains("ingot") or recipe.contains("quartz") or recipe=="crown_iron_t2":craft="Hammer"
+			play_job(craft,true)
 	elif not dead and not manual and not interaction_locked and not gather_cancel_pending and world.gathering.get("active","")!="":
 		play_work()
 	elif dead:
 		hide_tools()
 		if action_clip!="Death":play_action("Death",0)
+	elif action_clip=="Plant" and Time.get_ticks_msec()>=action_until and desired==Vector2.ZERO and world.gathering.get("active","")=="" and boat_id=="":
+		play_job("Sow")
 	elif Time.get_ticks_msec()>=action_until:
 		hide_tools()
 		hide_weapons()
 		action_clip=""
 		AvatarVisual.play(visual,walk_clip)
+	if action_clip in Work.JOBS and Time.get_ticks_msec()>=job_show_at:
+		show_job_tool()
 	var now:=Time.get_ticks_msec()
 	var stalled:=busy and now-sent_at>=1200
 	if stalled!=slow_connection:
@@ -452,6 +473,8 @@ func action(path:String,body:Dictionary)->void:
 	if path in ["/v1/world/gather","/v1/world/craft","/v1/world/respawn","/v1/world/residence","/v1/world/building","/v1/world/dev/residence",DEV_BOAT_PATH,"/v1/world/naval"]:
 		pending_steps.clear()
 		pending_ms=0.0
+	sent_plot=int(body.get("building_id",0)) if path=="/v1/world/farm" else 0
+	sent_operation=body.get("op","")
 	request_action=path
 	busy=true
 	sent_at=Time.get_ticks_msec()
@@ -463,6 +486,8 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	slow_connection=false
 	latency_ms=lerpf(latency_ms,float(Time.get_ticks_msec()-sent_at),.25) if latency_ms>0 else float(Time.get_ticks_msec()-sent_at)
 	received_bytes+=body.size()
+	var operation:=sent_operation
+	var plot_id:=sent_plot
 	var action_path:=request_action
 	request_action=""
 	if action_path=="/v1/world/gather":gathering_requested=false
@@ -559,7 +584,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 
 	if world.gathering.get("active","")=="":
 		gather_cancel_pending=false
-		if not work_recovery:hide_tools()
+		if not work_recovery and action_clip not in Work.JOBS:hide_tools()
 	authority=Vector2(data["x"],data["z"])
 	zone=data.get("zone","safe")
 	world.apply_combat(data.get("combat",{}))
@@ -608,8 +633,11 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	elif action_path=="/v1/world/market":
 		market_response.emit(data,true)
 	elif action_path=="/v1/world/farm":
+		var job:String=FARM_JOBS.get(operation,"")
+		play_job(job,false,plot_id)
 		farm_response.emit(true)
 	elif action_path=="/v1/world/building":
+		if operation in ["place","edit","dismantle"]:play_job("Hammer")
 		building_response.emit(true)
 		action_feedback.emit("Construção atualizada.")
 	elif action_path=="/v1/world/residence":residence_response.emit(data,true)
@@ -915,7 +943,40 @@ func impact_feedback()->void:
 	fx.finished.connect(fx.queue_free)
 	fx.emitting=true
 
+# Visual only. Start single jobs after the accepted server response.
+func play_job(clip:String,continuous:=false,plot_id:=0)->void:
+	if work_player==null or clip not in Work.JOBS or dead or boat_id!="":return
+	if continuous and action_clip==clip and work_player.current_animation==clip:return
+	var now:=Time.get_ticks_msec()
+	if not continuous and (desired!=Vector2.ZERO or world.gathering.get("active","")!="" or (now<action_until and action_clip not in Work.JOBS)):return
+	if plot_id>0:
+		var plot:Dictionary=world.building_by_id(plot_id)
+		if not plot.is_empty():
+			var toward:=Vector2(plot.x,plot.z)-authority
+			if toward.length_squared()>.01:visual.rotation.y=atan2(toward.x,toward.y)
+	hide_tools()
+	hide_weapons()
+	action_clip=clip
+	action_until=0 if continuous else now+roundi(Work.JOBS[clip]*1000.)
+	job_show_at=now+120
+	AvatarVisual.play(visual,clip,.12)
+	if not continuous:work_player.seek(0.,true)
+
+func show_job_tool()->void:
+	if action_clip=="Split":
+		axe_tool.show()
+		return
+	if action_clip not in ["Plant","Hammer"]:return
+	if not job_tools.has(action_clip):
+		var scene:=preload("res://world/gather_assets/cw_hoe.glb") if action_clip=="Plant" else preload("res://world/gather_assets/cw_hammer.glb")
+		var prop:=scene.instantiate() as Node3D
+		axe_tool.get_parent().add_child(prop)
+		prop.transform=axe_tool.transform
+		job_tools[action_clip]=prop
+	job_tools[action_clip].show()
+
 func hide_tools()->void:
+	for prop in job_tools.values():prop.hide()
 	if work_player!=null and (work_start!=0 or work_recovery):
 		work_player.speed_scale=1.
 		work_recovery=false
@@ -927,7 +988,7 @@ func play_work()->void:
 	var id:String=world.gathering.get("active","")
 	if not world.resource_states.has(id):
 		hide_tools()
-		if action_clip in ["Chop","Mine"]:
+		if action_clip in Work.CONTACT or action_clip in Work.JOBS:
 			action_clip=""
 			AvatarVisual.play(visual,"Idle")
 		return
@@ -945,6 +1006,7 @@ func play_work()->void:
 		if clip in ["Chop","Mine"]:
 			# Blend only on entry. AnimationPlayer owns the full strike and recovery.
 			if action_clip!=clip or work_at==0:
+				hide_tools()
 				action_clip=clip
 				action_until=0
 				work_at=now+120
@@ -958,6 +1020,9 @@ func play_work()->void:
 				drive_work(now)
 			axe_tool.visible=clip=="Chop" and now>=work_at
 			pickaxe_tool.visible=clip=="Mine" and now>=work_at
+			return
+		if resource.has("item"):
+			play_job(GATHER_JOBS.get(resource.item,"Gather"),true)
 			return
 		hide_tools()
 		if now>=work_at or action_clip in ["Chop","Mine"]:

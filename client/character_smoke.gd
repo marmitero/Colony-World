@@ -107,9 +107,20 @@ func run()->void:
 			p.play_work()
 			assert(not p.axe_tool.visible and not p.pickaxe_tool.visible and ap.current_animation=="Idle")
 	if expected:
+		for item in p.GATHER_JOBS:
+			world.resource_states.tree.item=item
+			p.play_work()
+			assert(ap.current_animation==p.GATHER_JOBS[item])
+		world.gathering.active=""
+		for job in ["Plant","Sow","Split","Hammer"]:
+			p.play_job(job,job in ["Split","Hammer"])
+			p.show_job_tool()
+			assert(ap.current_animation==job)
+			assert(p.axe_tool.visible==(job=="Split"))
+			for prop in p.job_tools:assert(p.job_tools[prop].visible==(prop==job))
 		p.show_equipped_weapon()
 		p.play_action("RecieveHit",350)
-		assert(not p.iron_weapon.visible)
+		assert(not p.iron_weapon.visible and not p.job_tools.Hammer.visible)
 		p.show_equipped_weapon()
 		p.boat_id="boat"
 		p.busy=true

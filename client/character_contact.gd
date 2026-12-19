@@ -37,7 +37,7 @@ func check()->void:
 	for index in mesh.get_blend_shape_count():
 		if absf(mesh.get_blend_shape_value(index))>.001:failed=true
 	print("accessory reset ",not failed)
-	for clip in ["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Chop","Mine","Idle_Attacking","RecieveHit_Attacking"]:
+	for clip in ["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Chop","Mine","Idle_Attacking","RecieveHit_Attacking"]+preload("res://work_motion.gd").JOBS.keys():
 		ap.play(clip)
 		var anchors:Dictionary={}
 		var drift:=0.
@@ -46,7 +46,7 @@ func check()->void:
 		for frame in range(0,ceili(ap.current_animation_length*120)+1):
 			ap.seek(minf(frame/120.0,ap.current_animation_length),true)
 			sk.force_update_all_bone_transforms()
-			if clip in ["Mine","Chop"]:
+			if clip in ["Mine","Chop"] or clip in preload("res://work_motion.gd").JOBS:
 				for bone in ["foot_l","ball_r","root"]:
 					var point:Vector3=sk.global_transform*sk.get_bone_global_pose(sk.find_bone(bone)).origin
 					if frame==0:anchors[bone]=point
