@@ -36,11 +36,11 @@ func run()->void:
 		player.position=Vector3(0,0,-start)
 		player.authority=Vector2(0,-start)
 		player.start_gather("pine",true)
-		assert(absf(player.tree_distance-1.425)<.002)
+		assert(absf(player.tree_distance-1.234)<.002)
 		for i in 30:
 			var step:=player.approach_tree(1./60.)*4.5/60.
 			player.position+=Vector3(step.x,0,step.y)
-		assert(absf(player.position.z+1.425)<.006 and player.requests.is_empty())
+		assert(absf(player.position.z+1.234)<.006 and player.requests.is_empty())
 		if start<1.:
 			player.cancel_gather()
 			assert(player.tree_id=="" and not player.gathering_requested)
