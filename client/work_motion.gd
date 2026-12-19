@@ -14,6 +14,7 @@ const TILT:=.42
 const BASE:=Vector3(.006,.002,.003)
 const MIRROR:=Vector3(-1,1,1)
 var chopping:=false
+var elbow_lift:=0.
 var rig:Skeleton3D
 var scale:float
 var poses:Dictionary={}
@@ -58,68 +59,106 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 		var f:=tick/8.
 		var d:=f-impact
 		if tick%2!=0 and (d < -9. or d>5.):continue
-		var ready:=8. if mine else 7.
-		var top:=20. if mine else 16.
+		if chopping:
+			chop_pose(f,d)
+			continue
+		var ready:=8.
+		var top:=20.
 		var load_back:=smoothstep(ready,top,f)
 		# Map the one-handed source to our anticipation and recovery windows.
 		# Lock contact and keep both palms on the two-handed shaft.
-		var apex:=.19 if mine else .31
+		var apex:=.19
 		var raised:=profile(clip,load_back*apex).x
 		var baseline:=profile(clip,0.).x
 		load_back=lerpf(load_back,clampf((raised-baseline)/(1.-baseline),0.,1.),.46)
 		if f>=top:load_back=1.
-		var rest:=smoothstep(4. if mine else 3.,count-impact-1.,d)
+		var rest:=smoothstep(4.,count-impact-1.,d)
 		var return_pose:=profile(clip,.58+.42*rest)
 		rest=lerpf(rest,1.-smoothstep(profile(clip,1.).z,1.,return_pose.z),.32)
 		var wind:=load_back-rest
-		var start:=-8. if mine else -7.
+		var start:=-8.
 		var push:=smoothstep(start,start+4.,d)
 		var hips:=smoothstep(start+.55,-1.8,d)
 		var body:=smoothstep(start+1.1,-.9,d)
 		var shoulder:=smoothstep(start+1.5,-.45,d)
-		var swing:=smoothstep(start+1.8 if mine else -6.,0.,d)
+		var swing:=smoothstep(start+1.8,0.,d)
 		var u:=clampf((d-start-2.)/(-start-2.),0.,1.)
 		var snap:=u*u*(1.3-.3*u)
-		var release:=smoothstep(4. if mine else 3.,count-impact-2.,d)
+		var release:=smoothstep(4.,count-impact-2.,d)
 		var hit:=body-rest
 		var tension:=load_back-push
-		var shock:=smoothstep(.6,3. if mine else 2.6,d)-smoothstep(3.,8.,d)
+		var shock:=smoothstep(.6,3.,d)-smoothstep(3.,8.,d)
 		var bounce:=smoothstep(.7,1.8,d)-smoothstep(1.8,3.5,d)
 		var pull:=smoothstep(3.5,6.,d)-smoothstep(6.,count-impact-2.,d)
 		var breath:=sin(PI*clampf(f/ready,0.,1.))
 		var lift:=load_back-swing
 		var reach:=swing-release
 		var wrist:=snap-release
-		var lean:=(.19 if mine else .10)* (1.-wind)-.09*wind+(.77 if mine else .30)*hit+.07*shock+.025*pull
-		var yaw:=(-.12-.35*wind+.54*(shoulder-rest)) if mine else (-.28-.73*wind+1.12*(shoulder-rest))
-		var turn:=(-.1-.21*wind+.38*(hips-rest)) if mine else (-.18-.38*wind+.82*(hips-rest))
+		var lean:=.19*(1.-wind)-.09*wind+.77*hit+.07*shock+.025*pull
+		var yaw:=(-.12-.35*wind+.54*(shoulder-rest))
+		var turn:=(-.1-.21*wind+.38*(hips-rest))
 		var transfer:=push-rest
-		var height:=(.66 if mine else .703)-(.055 if mine else .027)*tension+.005*breath
-		height+=.043*(push-body)-(.065 if mine else .034)*hit-.038*shock
-		var pelvis:=Vector3(-.065*tension+.052*transfer,height,-.05-.085*tension+(.108 if mine else .042)*transfer-.04*pull)
+		var height:=.66-.055*tension+.005*breath
+		height+=.043*(push-body)-.065*hit-.038*shock
+		var pelvis:=Vector3(-.065*tension+.052*transfer,height,-.05-.085*tension+.108*transfer-.04*pull)
 		var heel:=.23*(push-smoothstep(3.,9.,d))
 		var center:Vector3
 		var pitch:float
 		var sweep:float
 		var arc:=4.*swing*(1.-swing)
-		if mine:
-			center=Vector3(-.06,.98,.38)+Vector3(-.03,.64,-.205)*lift+Vector3(.06,-.195,.004)*reach
-			center+=Vector3(-.04,.06,.327)*arc+Vector3(0,.035,-.09)*pull
-			pitch=.49+1.68*wind-2.14*wrist+.045*bounce+.018*pull
-			sweep=-.12+.12*wrist
-		else:
-			center=Vector3(-.12,1.04,.52)+Vector3(-.185,.48,-.39)*lift+Vector3(.245,.02,.059)*reach
-			center+=Vector3(-.275,.04,.05)*arc+Vector3(-.11,-.055,-.068)*pull
-			pitch=.48+1.32*wind-1.60*wrist+.055*bounce+.15*pull
-			sweep=-.64-.64*wind+.994*wrist+.8*arc+.36*pull+.78*arc*reach*reach
-			center.z-=.036*bounce+.036*shock+.18*snap*(1.-snap)
+		center=Vector3(-.06,.98,.38)+Vector3(-.03,.64,-.205)*lift+Vector3(.06,-.195,.004)*reach
+		center+=Vector3(-.04,.06,.327)*arc+Vector3(0,.035,-.09)*pull
+		pitch=.49+1.68*wind-2.14*wrist+.045*bounce+.018*pull
+		sweep=-.12+.12*wrist
 		center.y+=.006*breath+.012*bounce
 		var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
-		var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,0. if mine else -1.12*wrist*wrist)
+		var across:=(Basis(UP,sweep)*RIGHT)
 		var time:=f/30.
 		stance(time,mine,pelvis,turn,yaw,lean,.37*lift-.14*shock-.10*(shoulder-rest),heel,TARGET[clip])
 		handle(center,shaft,across,time)
 	return result
+
+# Distance from the fixed lower hand. The upper hand slides down on delivery.
+static func grip_span(f:float)->float:
+	return .20+.112*(smoothstep(5.,16.,f)-smoothstep(20.,26.,f))
+
+func chop_pose(f:float,d:float)->void:
+	var t:=f/30.
+	var load_up:=smoothstep(4.,16.,f)
+	var unwind:=smoothstep(31.,41.,f)
+	var legs:=smoothstep(18.5,22.5,f)-unwind
+	var hips:=smoothstep(19.,24.,f)-unwind
+	var chest:=smoothstep(19.8,25.8,f)-unwind
+	var shoulders:=smoothstep(20.4,26.,f)-unwind
+	var drive:=smoothstep(19.95,26.,f)
+	var release:=smoothstep(32.,41.,f)
+	var wind:=load_up-unwind
+	var lift:=load_up-drive
+	var reach:=drive-release
+	var u:=clampf((f-20.8)/5.2,0.,1.)
+	var snap:=u*u*(1.24-.24*u)-release
+	var shock:=smoothstep(.55,3.,d)-smoothstep(3.,7.,d)
+	var pull:=smoothstep(3.,7.,d)-smoothstep(7.,14.,d)
+	var recoil:=smoothstep(.9,2.2,d)-smoothstep(2.2,4.,d)
+	var breath:=sin(PI*clampf(f/5.,0.,1.))
+	var bend:=.13-.22*wind+.46*chest+.085*shock-.06*pull
+	var turn:=-.19-.44*wind+.88*hips
+	var yaw:=-.31-.76*wind+1.16*shoulders
+	var pelvis:=Vector3(-.068*wind+.132*legs,.683-.042*wind+.067*legs-.066*chest-.037*shock+.007*breath,-.04-.096*wind+.183*legs-.055*pull)
+	var heel:=.31*(smoothstep(19.,25.,f)-smoothstep(29.,36.,f))
+	elbow_lift=lift
+	stance(t,false,pelvis,turn,yaw,bend,.41*lift-.12*shock-.10*shoulders,heel,TARGET.Chop)
+	# Carry the head past the right shoulder, then sweep outside the torso.
+	var arc:=4.*drive*(1.-drive)
+	var center:=Vector3(-.14,1.0,.49)+Vector3(-.18,.69,-.28)*lift+Vector3(.265,.06,.089)*reach
+	center+=Vector3(-.25,.058,.087)*arc+Vector3(-.15,-.07,-.14)*pull
+	center.y+=.008*breath+.008*recoil
+	center.z-=.012*recoil+.01*shock+.14*snap*(1.-snap)
+	var pitch:=.42+1.65*wind-1.87*snap+.034*recoil+.17*pull
+	var sweep:=-.68+.88*wind-.486*snap+.45*pull-.64*arc*reach*reach
+	var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
+	var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,-1.12*snap*snap)
+	handle(center,shaft,across,t,grip_span(f))
 
 func stance(time:float,mine:bool,pelvis:Vector3,turn:float,yaw:float,lean:float,roll:float,heel:float,target:Vector3,one_hand:=false)->void:
 	var torso:=Basis(UP,yaw)*Basis(RIGHT,lean)
@@ -159,13 +198,16 @@ func stance(time:float,mine:bool,pelvis:Vector3,turn:float,yaw:float,lean:float,
 	leg("l",mine,0.,time)
 	leg("r",mine,heel,time)
 
-func handle(center:Vector3,shaft:Vector3,across:Vector3,time:float)->void:
+func handle(center:Vector3,shaft:Vector3,across:Vector3,time:float,span:=.20)->void:
+	if chopping:
+		var socket:=rig.get_bone_rest(rig.find_bone("Weapon.R")).origin
+		position_key("Weapon.R",time,socket+hold("r",shaft,across).inverse()*shaft*((.20-span)/scale))
 	# Project the whole handle, never an individual hand, into reach.
 	for _pass in 3:
 		center=reachable("r",center,shaft,across)
-		center=reachable("l",center-shaft*.20,shaft,-across)+shaft*.20
+		center=reachable("l",center-shaft*span,shaft,-across)+shaft*span
 	arm("r",center,shaft,across,time)
-	arm("l",center-shaft*.20,shaft,-across,time)
+	arm("l",center-shaft*span,shaft,-across,time)
 
 # Fixed front sole and rear toe pivot. Bend each knee toward its own toes.
 func leg(side:String,mine:bool,heel:float,time:float)->void:
@@ -231,7 +273,7 @@ func arm(side:String,point:Vector3,shaft:Vector3,across:Vector3,time:float)->voi
 	var along:=(a*a-b*b+dist*dist)/(2.*dist)
 	var pole:=(Vector3(sign_x*.35,-.56,-.24)-across).slide(direction).normalized()
 	# Keep the elbow guides independent of the axe roll across the chest.
-	if chopping:pole=Vector3(.43 if side=="l" else -.62,-.98,-.35 if side=="l" else .38).slide(direction).normalized()
+	if chopping:pole=Vector3(.43 if side=="l" else -.62,-.98+.54*elbow_lift,-.35 if side=="l" else .38).slide(direction).normalized()
 	if free_hands:pole=Vector3(sign_x*.72,-.8,-.25).slide(direction).normalized()
 	var elbow:=shoulder+direction*along+pole*sqrt(maxf(0.,a*a-along*along))
 	var y:=(elbow-shoulder).normalized()

@@ -79,6 +79,10 @@ var work_event:=-1
 signal tool_impact(effect:String)
 var gather_cancel_pending:=false
 var gathering_requested:=false
+var tree_id:=""
+var tree_distance:=0.
+var tree_deadline:=0
+var tree_repeat:=false
 var auto_target:=""
 var auto_first:="basic"
 var auto_status:=""
@@ -309,10 +313,12 @@ func _physics_process(delta:float)->void:
 			desired=Vector2.ZERO
 		else:
 			desired=(walk_path[0]-pos).normalized()
+	elif tree_id!="":
+		desired=approach_tree(delta)
 	elif auto_target!="":
 		desired=auto_step()
 	else:desired=Vector2.ZERO
-	running=Input.is_physical_key_pressed(KEY_SHIFT) or (target is Vector2 and auto_run)
+	running=tree_id=="" and (Input.is_physical_key_pressed(KEY_SHIFT) or (target is Vector2 and auto_run))
 	var speed:=(6.0 if running else 4.5)*float(world.inventory.get("move_factor",1.0))
 	var prev:=position
 	# Record the exact bounded simulation time the client predicts.
@@ -602,6 +608,7 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	var repositioned:=action_path in ["/v1/world/dev/residence",DEV_BOAT_PATH,"/v1/world/respawn"]
 	var hard:bool=changed_boat or changed_instance or repositioned or action_path=="reconnect" or dead
 	if hard:
+		if tree_id!="":cancel_gather()
 		pending_steps.clear()
 		pending_ms=0.0
 	var predicted:=authority if hard or boat_id!="" else replay_pending(authority)
@@ -844,6 +851,50 @@ func show_equipped_weapon()->void:
 	elif id=="weapon_wood_sword" and is_instance_valid(weapon):weapon.show()
 
 
+# Find the near bark once, at blade height, ignoring foliage above the cut.
+# Sample the actual mesh since several resources have no trunk collider.
+func chop_distance(id:String,center:Vector2)->float:
+	var outward:=(authority-center).normalized()
+	var reach:float=Work.TARGET.Chop.z
+	var tree:Node3D=world.resource_nodes.get(id)
+	if tree==null or outward==Vector2.ZERO:return reach
+	var foot:=center+outward*reach
+	var at:=Vector3(center.x,world.ground_at(foot)+Work.TARGET.Chop.y,center.y)
+	var axis:=Vector3(outward.x,0,outward.y)
+	var surface:=-INF
+	var meshes:=tree.find_children("*","MeshInstance3D",true,false)
+	if tree is MeshInstance3D:meshes.append(tree)
+	for part:MeshInstance3D in meshes:
+		if part.mesh==null:continue
+		var a:=part.to_local(at+axis*.65)
+		var b:=part.to_local(at-axis*.35)
+		var faces:=part.mesh.get_faces()
+		for j in range(0,faces.size(),3):
+			var point:Variant=Geometry3D.segment_intersects_triangle(a,b,faces[j],faces[j+1],faces[j+2])
+			if point!=null:surface=maxf(surface,axis.dot(part.to_global(point)-at))
+	return reach if not is_finite(surface) else reach+surface-.025
+
+# Move through ordinary input prediction and wait for the server position.
+func approach_tree(delta:float)->Vector2:
+	var resource:Dictionary=world.resource_states.get(tree_id,{})
+	if resource.is_empty() or resource.get("charges",0)<=0 or boat_id!="" or Time.get_ticks_msec()>tree_deadline:
+		cancel_gather()
+		action_feedback.emit("Aproxime-se do tronco por um lado livre.")
+		return Vector2.ZERO
+	var center:=Vector2(resource.x,resource.z)
+	var gap:=center-Vector2(position.x,position.z)
+	var error:=gap.length()-tree_distance
+	if absf(error)>.006:
+		var direction:=gap.normalized() if gap.length_squared()>.0001 else Vector2.RIGHT
+		var stride:=4.5*delta*float(world.inventory.get("move_factor",1.0))
+		return direction*clampf(error/maxf(.001,stride),-1.,1.)
+	if not busy and absf(authority.distance_to(center)-tree_distance)<=.012:
+		var id:=tree_id
+		tree_id=""
+		desired=Vector2.ZERO
+		action("/v1/world/gather",{"node":id,"continuous":tree_repeat})
+	return Vector2.ZERO
+
 func start_gather(id:String,continuous:bool)->void:
 	if boat_id!="":return
 	if dead or interaction_locked or gathering_requested or id=="":return
@@ -853,9 +904,20 @@ func start_gather(id:String,continuous:bool)->void:
 	gather_cancel_pending=false
 	gathering_requested=true
 	work_at=0
+	if work_player!=null and world.resource_states.get(id,{}).get("tool","")=="axe":
+		var resource:Dictionary=world.resource_states[id]
+		tree_id=id
+		tree_distance=chop_distance(id,Vector2(resource.x,resource.z))
+		tree_deadline=Time.get_ticks_msec()+2200
+		tree_repeat=continuous
+		return
 	action("/v1/world/gather",{"node":id,"continuous":continuous})
 
 func cancel_gather()->void:
+	if tree_id!="":
+		tree_id=""
+		gathering_requested=false
+		return
 	if gather_cancel_pending:return
 	if world==null or (world.gathering.get("active","")=="" and not gathering_requested):return
 	gather_cancel_pending=true
@@ -893,7 +955,7 @@ func drive_work(now:int)->void:
 		return
 	# Stretch only the breathing segment. Recovery runs at authored speed.
 	var phase:=hit-until
-	var ready:=.2 if action_clip=="Chop" else 7./30.
+	var ready:=4./30. if action_clip=="Chop" else 7./30.
 	var spare:=work_period-length
 	if phase<ready:
 		phase+=spare
@@ -1054,6 +1116,7 @@ func begin_reconnect()->void:
 	auto_target=""
 	auto_status=""
 	auto_path.clear()
+	tree_id=""
 	gathering_requested=false
 	gather_cancel_pending=false
 	action_until=0

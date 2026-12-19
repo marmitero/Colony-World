@@ -29,6 +29,15 @@ func check()->void:
 		if positions[i].y<.18:feet.append(i)
 	print("feet ",feet.size()," joints ",ids.size()," scale ",sk.global_basis.get_scale())
 	var failed:=false
+	var socket:=sk.find_bone("Weapon.R")
+	ap.play("Chop")
+	ap.seek(16./30.,true)
+	var raised:=sk.get_bone_pose_position(socket)
+	ap.play("Mine",.12)
+	for tick in 15:ap.advance(1./60.)
+	var rest:=sk.get_bone_rest(socket).origin
+	print("socket reset ",sk.get_bone_pose_position(socket).distance_to(rest))
+	if raised.distance_to(rest)<.08 or sk.get_bone_pose_position(socket).distance_to(rest)>.001:failed=true
 	ap.play("Chop")
 	ap.seek(27.5/30.,true)
 	if mesh.get_blend_shape_count()!=3 or mesh.get_blend_shape_value(0)<.95:failed=true

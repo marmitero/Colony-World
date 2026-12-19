@@ -78,6 +78,9 @@ func measure(model:Node3D,clip:String)->Dictionary:
 		if work:
 			var tool:=hand.orthonormalized()*item.transform
 			if clip=="Chop":
+				right_grip.y=.025+Visual.Motion.Work.grip_span(i/8.)
+				if i==16*8:assert(is_equal_approx(right_grip.y,.337))
+				if i==26*8:assert(is_equal_approx(right_grip.y,.225))
 				var butt:=tool*Vector3(.079,0,0)
 				var top:=tool*Vector3(.079,.96,0)
 				for bone in ["spine_01","spine_02","spine_03","neck_01","Head"]:
@@ -108,7 +111,10 @@ func measure(model:Node3D,clip:String)->Dictionary:
 				closed=true
 			if i==roundi(ap.current_animation_length*240):
 				closed=closed and first.is_equal_approx(tool)
-			if i==contact-64:start=head
+			if i==contact-64:
+				start=head
+				print(clip," top ",head)
+				if clip=="Chop":assert(head.z<-.20 and head.y>1.88)
 			if i==contact:
 				end=head
 				var edge:=tool*(Vector3(-.1513,.95,0) if clip=="Chop" else Vector3(.339,.816,0))
