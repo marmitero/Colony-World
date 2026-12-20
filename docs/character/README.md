@@ -1,5 +1,7 @@
 # Character System · CS01 aprovada
-[CS02 em validação · instalação, prévias e testes](CS02.md)
+[CS02 · instalação, prévias e testes](CS02.md)
+
+[Catálogo do personagem · 21 GIFs em jogo](ANIMACOES.md)
 
 Em 12/12/2026 o usuário aprovou as animações e as correções do piloto da branch cs01-universal-animation (6b71ffd). O estúdio agora importa os avatares separadamente do mundo e dos áudios. Os testes de contato, estúdio e jogador com e sem piloto passaram no Godot 4.7.2 headless antes da publicação na main. O avatar atual continua padrão. A prova de conceito demonstra uma aparência fixa em movimento. A troca definitiva depende de aprovação.
 
