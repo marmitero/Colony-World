@@ -26,7 +26,7 @@ func run()->void:
 			failed=true
 		elif clip=="Mine" and (current.high<1.95 or current.drop<1.1 or current.sweep>.15):
 			failed=true
-		elif clip=="Chop" and (current.sweep<.44 or current.clearance<.14 or current.step>9. or not current.blade_first):
+		elif clip=="Chop" and (current.sweep>.26 or current.sweep<.15 or current.clearance<.14 or current.step>9. or not current.blade_first):
 			failed=true
 		if current.low<-.002:failed=true
 	quit(1 if failed else 0)
@@ -78,6 +78,9 @@ func measure(model:Node3D,clip:String)->Dictionary:
 		if work:
 			var tool:=hand.orthonormalized()*item.transform
 			if clip=="Chop":
+				# At rest and through the lift the blade plane follows the avatar.
+				if i<=19*8:assert(absf(tool.basis.z.x)>.999)
+				if i==24*8:assert(-tool.basis.x.z>.95)
 				right_grip.y=.025+Visual.Motion.Work.grip_span(i/8.)
 				if i==16*8:assert(is_equal_approx(right_grip.y,.337))
 				if i==26*8:assert(is_equal_approx(right_grip.y,.225))
@@ -114,7 +117,7 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			if i==contact-64:
 				start=head
 				print(clip," top ",head)
-				if clip=="Chop":assert(head.z<-.47 and head.y>1.60)
+				if clip=="Chop":assert(head.z<-.45 and head.y>1.80)
 			if i==contact:
 				end=head
 				var edge:=tool*(Vector3(-.1513,.95,0) if clip=="Chop" else Vector3(.339,.816,0))

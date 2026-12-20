@@ -150,14 +150,17 @@ func chop_pose(f:float,d:float)->void:
 	stance(t,false,pelvis,turn,yaw,bend,.41*lift-.12*shock-.10*shoulders,heel,TARGET.Chop)
 	# Carry the head past the right shoulder, then sweep outside the torso.
 	var arc:=4.*drive*(1.-drive)
-	var center:=Vector3(-.14,1.0,.49)+Vector3(-.18,.74,-.28)*lift+Vector3(.265,.06,.089)*reach
-	center+=Vector3(-.14,.058,.087)*arc+Vector3(-.15,-.11,-.055)*pull
+	var center:=Vector3(-.14,1.0,.49)+Vector3(-.18,.74,-.33)*lift+Vector3(.265,.06,.089)*reach
+	center+=Vector3(-.10,.058,.087)*arc+Vector3(-.15,-.11,-.055)*pull
 	center.y+=.008*breath+.008*recoil
 	center.z-=.012*recoil+.01*shock+.14*snap*(1.-snap)
 	var pitch:=.42+1.65*wind+.54*lift-1.87*snap+.034*recoil+.17*pull
-	var sweep:=-.68+.88*wind-.486*snap+.45*pull-.64*arc*reach*reach
+	# Keep the edge in the sagittal plane through the lift. Ease yaw and roll
+	# together during delivery, retaining the calibrated contact orientation.
+	var curve:=smoothstep(19.7,26.,f)-smoothstep(30.,41.,f)
+	var sweep:=-.286*curve
 	var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
-	var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,-1.12*snap*snap)
+	var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,-PI*.5+(PI*.5-1.12)*curve)
 	handle(center,shaft,across,t,grip_span(f))
 
 func stance(time:float,mine:bool,pelvis:Vector3,turn:float,yaw:float,lean:float,roll:float,heel:float,target:Vector3,one_hand:=false)->void:
