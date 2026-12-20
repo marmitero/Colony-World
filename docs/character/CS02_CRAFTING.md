@@ -21,7 +21,7 @@ blender -b -P tools/character/build_craft_tools.py
 
 | Situação | Clipe e adaptação |
 |---|---|
-| Árvore e rocha | Chop segue uma diagonal de 45° com pega deslizante. Mine usa a mineração no solo. Ambos mantêm duas mãos e contato da CS02 |
+| Árvore e rocha | Chop usa arco livre atrás do ombro com pega deslizante. Mine usa a mineração no solo. Ambos mantêm duas mãos e contato da CS02 |
 | Resina, ervas, fungos, fragmentos, trigo e fibra | Gather, Forage e Harvest usam Gathering 01 a 03 |
 | Cesto de peixe e recolhimento na fazenda | Haul adapta FishingPullOut01. Não há pesca com vara no jogo |
 | Plantio | Plant usa FarmingWithPlow e depois Sow adapta a coleta baixa se o jogador permanecer parado |

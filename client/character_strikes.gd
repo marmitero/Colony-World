@@ -26,7 +26,7 @@ func run()->void:
 			failed=true
 		elif clip=="Mine" and (current.high<1.95 or current.drop<1.1 or current.sweep>.15):
 			failed=true
-		elif clip=="Chop" and (current.sweep<.25 or current.drop<.43 or current.tilt>.1 or current.line>.002 or current.clearance<.14 or current.step>9. or not current.blade_first):
+		elif clip=="Chop" and (current.sweep<.44 or current.clearance<.14 or current.step>9. or not current.blade_first):
 			failed=true
 		if current.low<-.002:failed=true
 	quit(1 if failed else 0)
@@ -61,9 +61,6 @@ func measure(model:Node3D,clip:String)->Dictionary:
 	var frontmost:=-INF
 	var clearance:=INF
 	var step:=0.
-	var tilt:=0.
-	var line:=0.
-	var initial_basis:=Basis.IDENTITY
 	var last_arm:Dictionary={}
 	var work:=clip in ["Chop","Mine"]
 	var left_grip:=Vector3(.079,.025,0) if clip=="Chop" else Vector3(-.0075,.11,0)
@@ -82,15 +79,8 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			var tool:=hand.orthonormalized()*item.transform
 			if clip=="Chop":
 				right_grip.y=.025+Visual.Motion.Work.grip_span(i/8.)
-				if i==16*8:assert(is_equal_approx(right_grip.y,.262))
-				if i==26*8:assert(is_equal_approx(right_grip.y,.15))
-				if i==0:initial_basis=tool.basis
-				tilt=maxf(tilt,absf(rad_to_deg(asin(tool.basis.y.normalized().y))-45.))
-				for axis in [0,1,2]:
-					tilt=maxf(tilt,rad_to_deg(initial_basis[axis].angle_to(tool.basis[axis])))
-				var offset:Vector3=tool*Vector3(-.1513,.95,0)-Visual.Motion.Work.TARGET.Chop
-				var diagonal:=Vector3(-sin(.65),1.,-cos(.65)).normalized()
-				line=maxf(line,offset.slide(diagonal).length())
+				if i==16*8:assert(is_equal_approx(right_grip.y,.337))
+				if i==26*8:assert(is_equal_approx(right_grip.y,.225))
 				var butt:=tool*Vector3(.079,0,0)
 				var top:=tool*Vector3(.079,.96,0)
 				for bone in ["spine_01","spine_02","spine_03","neck_01","Head"]:
@@ -124,7 +114,7 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			if i==contact-64:
 				start=head
 				print(clip," top ",head)
-				if clip=="Chop":assert(head.y>1.78 and head.x<-.23)
+				if clip=="Chop":assert(head.z<-.47 and head.y>1.60)
 			if i==contact:
 				end=head
 				var edge:=tool*(Vector3(-.1513,.95,0) if clip=="Chop" else Vector3(.339,.816,0))
@@ -132,7 +122,7 @@ func measure(model:Node3D,clip:String)->Dictionary:
 					# The cutting corner must lead the whole head, not the poll or shaft.
 					var surface:=hand.orthonormalized()*mesh.global_transform
 					for vertex in vertices:frontmost=maxf(frontmost,(surface*vertex).z)
-					blade_first=tool.basis.y.z>.70 and absf(frontmost-edge.z)<.002
+					blade_first=tool.basis.y.z>.90 and absf(frontmost-edge.z)<.002
 					print("blade first ",blade_first," forward ",tool.basis.y.z," reach ",frontmost)
 				error=edge.distance_to(Visual.Motion.Work.TARGET[clip])
 				print(clip," edge ",edge," err ",error)
@@ -141,11 +131,11 @@ func measure(model:Node3D,clip:String)->Dictionary:
 			var v:=pose*point
 			low=minf(low,v.y)
 			if clip=="Chop":frontmost=maxf(frontmost,v.z)
-	if clip=="Chop":print("45 deg max error ",tilt," line mm ",line*1000.," shaft to spine/head joints ",clearance," max arm degrees/240Hz ",step)
+	if clip=="Chop":print("shaft to spine/head joints ",clearance," max arm degrees/240Hz ",step)
 	var sweep:=max_x-min_x
 	if work:
 		# Peak speed belongs in the last 67 ms before contact.
 		print(clip," speed=",peak_speed," frame=",fastest," closed=",closed," gap_mm=",gap*1000," highest_head=",high," low=",low," drop=",start.y-end.y," sweep=",sweep)
 	else:print("pilot=",pilot," ",clip," peak/120=",peak," low=",low)
 	item.free()
-	return {"tilt":tilt,"line":line,"blade_first":blade_first,"step":step,"clearance":clearance,"error":error,"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}
+	return {"blade_first":blade_first,"step":step,"clearance":clearance,"error":error,"fastest":fastest,"closed":closed,"peak":peak,"low":low,"gap":gap,"high":high,"drop":start.y-end.y,"sweep":sweep}

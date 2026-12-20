@@ -6,7 +6,7 @@ const PROFILES=preload("res://craft_curves.gd").CURVES
 const JOBS={"Gather":1.,"Forage":1.15,"Harvest":1.25,"Haul":1.6,"Plant":47./30.,"Hammer":1.12,"Split":1.45,"Sow":1.18}
 const CONTACT={"Chop":26,"Mine":31}
 const FRAMES={"Chop":42,"Mine":48}
-const TARGET={"Chop":Vector3(0,1.297,1.139),"Mine":Vector3(0,.45,.9)}
+const TARGET={"Chop":Vector3(0,1.,1.33),"Mine":Vector3(0,.45,.9)}
 const RIGHT:=Vector3.RIGHT
 const UP:=Vector3.UP
 const FRONT:=Vector3.BACK
@@ -120,7 +120,7 @@ func make(model:Node3D,library:AnimationLibrary,mine:bool)->Animation:
 
 # Distance from the fixed lower hand. The upper hand slides down on delivery.
 static func grip_span(f:float)->float:
-	return .125+.112*(smoothstep(5.,16.,f)-smoothstep(20.,26.,f))
+	return .20+.112*(smoothstep(5.,16.,f)-smoothstep(20.,26.,f))
 
 func chop_pose(f:float,d:float)->void:
 	var t:=f/30.
@@ -130,30 +130,34 @@ func chop_pose(f:float,d:float)->void:
 	var hips:=smoothstep(19.,24.,f)-unwind
 	var chest:=smoothstep(19.8,25.8,f)-unwind
 	var shoulders:=smoothstep(20.4,26.,f)-unwind
-	var drive:=smoothstep(19.95,26.,f)
-
+	var drive:=smoothstep(19.7,26.,f)
+	var release:=smoothstep(32.,41.,f)
 	var wind:=load_up-unwind
 	var lift:=load_up-drive
-	var u:=clampf((f-19.)/7.,0.,1.)
-	var snap:float=pow(u,1.2)
+	var reach:=drive-release
+	var u:=clampf((f-21.)/5.,0.,1.)
+	var snap:=u*u*(1.24-.24*u)-release
 	var shock:=smoothstep(.55,3.,d)-smoothstep(3.,7.,d)
 	var pull:=smoothstep(3.,7.,d)-smoothstep(7.,14.,d)
-
+	var recoil:=smoothstep(.9,2.2,d)-smoothstep(2.2,4.,d)
 	var breath:=sin(PI*clampf(f/5.,0.,1.))
-	var bend:=.13-.22*wind+.46*chest+.085*shock-.06*pull
+	var bend:=.16-.34*wind+.59*chest+.085*shock-.06*pull
 	var turn:=-.19-.44*wind+.88*hips
 	var yaw:=-.31-.76*wind+1.16*shoulders
-	var pelvis:=Vector3(-.068*wind+.132*legs,.683-.042*wind+.067*legs-.066*chest-.037*shock+.007*breath,-.04-.096*wind+.183*legs-.055*pull)
+	var pelvis:=Vector3(-.068*wind+.132*legs,.666-.018*wind+.064*legs-.104*chest-.037*shock+.007*breath,-.04-.096*wind+.183*legs-.055*pull)
 	var heel:=.31*(smoothstep(19.,25.,f)-smoothstep(29.,36.,f))
 	elbow_lift=lift
 	stance(t,false,pelvis,turn,yaw,bend,.41*lift-.12*shock-.10*shoulders,heel,TARGET.Chop)
-	# Equal vertical and horizontal displacement. Fixed yaw and roll keep the edge facing the bark.
-	var forward:=FRONT.rotated(UP,-.013)
-	var shaft:=(UP+forward).normalized()
-	var across:=(forward-UP).normalized().rotated(shaft,-.091)
-	var travel:=.148+.287*load_up-.435*snap+.04*smoothstep(29.,33.,f)+.108*smoothstep(33.,41.,f)
-	var edge:Vector3=TARGET.Chop+(UP-FRONT*cos(.65)-RIGHT*sin(.65))*travel
-	var center:=edge-shaft*(.925-grip_span(f))-across*.2303
+	# Carry the head past the right shoulder, then sweep outside the torso.
+	var arc:=4.*drive*(1.-drive)
+	var center:=Vector3(-.14,1.0,.49)+Vector3(-.18,.74,-.28)*lift+Vector3(.265,.06,.089)*reach
+	center+=Vector3(-.14,.058,.087)*arc+Vector3(-.15,-.11,-.055)*pull
+	center.y+=.008*breath+.008*recoil
+	center.z-=.012*recoil+.01*shock+.14*snap*(1.-snap)
+	var pitch:=.42+1.65*wind+.54*lift-1.87*snap+.034*recoil+.17*pull
+	var sweep:=-.68+.88*wind-.486*snap+.45*pull-.64*arc*reach*reach
+	var shaft:=Basis(UP,sweep)*Basis(RIGHT,-pitch)*FRONT
+	var across:=(Basis(UP,sweep)*RIGHT).rotated(shaft,-1.12*snap*snap)
 	handle(center,shaft,across,t,grip_span(f))
 
 func stance(time:float,mine:bool,pelvis:Vector3,turn:float,yaw:float,lean:float,roll:float,heel:float,target:Vector3,one_hand:=false)->void:
@@ -239,7 +243,7 @@ func leg(side:String,mine:bool,heel:float,time:float)->void:
 
 # Wrap diagonally across the palm rather than bending the wrist at a right angle.
 func hold(side:String,shaft:Vector3,across:Vector3)->Basis:
-	var tilt:=TILT if side=="r" else (1. if chopping else .16)
+	var tilt:=TILT if side=="r" else (.58 if chopping else .16)
 	return Basis(across.cross(shaft),across,shaft)*Basis(RIGHT,tilt)
 
 func reachable(side:String,point:Vector3,shaft:Vector3,across:Vector3)->Vector3:
