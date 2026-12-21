@@ -156,7 +156,7 @@ func run()->void:
 	world.set_low_effects(true)
 	ok=expect(is_equal_approx(world.ground_at(Vector2(-318,-25)),h) and world.palette.low,"low preset changed ground") and ok
 	world.show_instance("visual_smoke")
-	ok=expect(world.ground_at(hillside)==0.0 and not world.sky_dome.visible,"private housing settings must apply") and ok
+	ok=expect(world.ground_at(hillside)==0.0 and world.sky_dome.visible and world.region_env.fog_enabled,"private parcel must stay flat under the outdoor sky") and ok
 	world.show_instance("")
 	ok=expect(world.sky_dome.visible,"public sky must return after leaving a residence") and ok
 	world.queue_free()

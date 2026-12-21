@@ -65,17 +65,17 @@ func run()->void:
 	world.apply_gather({"nodes_complete":true})
 	ok=ok and world.resource_states.is_empty() and not world.resource_depleted["resource_023"].visible
 	world.show_instance("test_horizon")
-	ok=ok and not world.region_env.fog_enabled and not world.public_root.visible
+	ok=ok and world.region_env.fog_enabled and not world.public_root.visible and world.residence_root.visible
 	world.show_instance("")
 	ok=ok and world.region_env.fog_enabled and world.public_root.visible
 	for frame in range(240):
 		world.finish_cell_asset_requests()
 		world.update_visual_cells(bridge)
-		if world.visual_cell_progress.get(bridge_cell,0)==world.visual_cells[bridge_cell]["surfaces"].size()+world.visual_cells[bridge_cell]["props"].size():
+		if world.visual_cell_progress.get(bridge_cell,0)==world.visual_cells[bridge_cell]["surfaces"].size()+world.visual_cells[bridge_cell]["props"].size()+4:
 			break
 		await create_timer(.004).timeout
 	ok=ok and world.visual_cell_roots.has(bridge_cell)
-	ok=ok and world.visual_cell_progress.get(bridge_cell,0)==world.visual_cells[bridge_cell]["surfaces"].size()+world.visual_cells[bridge_cell]["props"].size()
+	ok=ok and world.visual_cell_progress.get(bridge_cell,0)==world.visual_cells[bridge_cell]["surfaces"].size()+world.visual_cells[bridge_cell]["props"].size()+4
 	ok=ok and world.collision_count==static_count and world.anchors.has("baixio_guarda")
 	world.player=CharacterBody3D.new()
 	world.add_child(world.player)

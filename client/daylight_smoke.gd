@@ -151,7 +151,7 @@ func run() -> void:
 	ok = ok and not world.region_sun.shadow_enabled and world.region_sun.directional_shadow_max_distance<=35.0
 	world.show_instance("e04-smoke")
 	world.update_daylight(0.0)
-	ok = ok and not world.sky_dome.visible and world.region_sun.light_energy>.9
+	ok = ok and world.sky_dome.visible and world.region_sun.light_energy<.3
 	world.show_instance("")
 	world.update_daylight(0.0)
 	ok = ok and world.sky_dome.visible and world.region_sun.light_energy<.3

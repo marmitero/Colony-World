@@ -50,7 +50,7 @@ func run()->void:
 	ok=ok and world.day_cycle.daylight>.3 and world.region_env.fog_light_color.get_luminance()>moon_fog
 	world.show_instance("n6-reference")
 	set_hour(world,20.15,0)
-	ok=ok and not world.sky_dome.visible and world.region_sun.light_energy>.95
+	ok=ok and world.sky_dome.visible and is_equal_approx(world.region_sun.light_energy,cloudy_moon)
 	world.show_instance("")
 	set_hour(world,20.15,0)
 	ok=ok and world.sky_dome.visible and is_equal_approx(world.region_sun.light_energy,cloudy_moon)
