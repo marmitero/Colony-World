@@ -16,6 +16,7 @@ class TestWorld extends Node3D:
 	var gathering := {"active":"tree"}
 	var resource_states := {"tree":{"x":1,"z":0,"tool":"axe"}}
 	var inventory := {"equipment":{"weapon":"weapon_wood_sword"}}
+	func residence_walkable(_point:Vector2)->bool:return true
 	func ground_at(_point:Vector2)->float:
 		return 0.0
 
@@ -122,6 +123,24 @@ func run()->void:
 		p.play_action("RecieveHit",350)
 		assert(not p.iron_weapon.visible and not p.job_tools.Hammer.visible)
 		p.show_equipped_weapon()
+		p.busy=true
+		p.sent_at=Time.get_ticks_msec()
+		for attack in ["Attack","Attack2"]:
+			p.play_action(attack,650)
+			p.action_until=0
+			p._physics_process(.016)
+			assert(ap.current_animation=="Idle_Attacking" and p.iron_weapon.visible)
+			p.guard_until=0
+			p._physics_process(.016)
+			assert(ap.current_animation=="Idle" and not p.iron_weapon.visible)
+		for clip in preload("res://combat_motion.gd").THROWS:
+			assert(ap.has_animation(clip))
+			ap.play(clip)
+			ap.seek(.5*ap.current_animation_length,true)
+			assert(ap.current_animation==clip)
+		p.play_action("Attack",650)
+		p.show_equipped_weapon()
+		print("COMBAT guard, timeout, throwing previews OK")
 		p.boat_id="boat"
 		p.busy=true
 		p.sent_at=Time.get_ticks_msec()

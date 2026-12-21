@@ -53,6 +53,7 @@ var retry_at:=0
 var retry_delay:=1000
 var recovering:=false
 var dead:=false
+var guard_until:=0
 var attack_event:=0
 var hurt_event:=0
 var action_until:=0
@@ -364,6 +365,7 @@ func _physics_process(delta:float)->void:
 		hide_tools()
 		action_clip=""
 	if not dead and boat_id!="" and visual.has_meta("cs01"):
+		guard_until=0
 		hide_tools()
 		hide_weapons()
 		action_clip=""
@@ -391,7 +393,11 @@ func _physics_process(delta:float)->void:
 		hide_tools()
 		hide_weapons()
 		action_clip=""
-		AvatarVisual.play(visual,walk_clip)
+		if work_player!=null and walk_clip=="Idle" and Time.get_ticks_msec()<guard_until and not interaction_locked and world.inventory.get("equipment",{}).get("weapon","")!="":
+			show_equipped_weapon()
+			AvatarVisual.play(visual,"Idle_Attacking",.09)
+		else:
+			AvatarVisual.play(visual,walk_clip)
 	if action_clip in Work.JOBS and Time.get_ticks_msec()>=job_show_at:
 		show_job_tool()
 	var now:=Time.get_ticks_msec()
@@ -657,6 +663,10 @@ func on_response(result:int,code:int,_headers:PackedStringArray,body:PackedByteA
 	elif action_path=="/v1/world/consume":action_feedback.emit("Consumível usado. Efeito temporário ativo.")
 
 func play_action(clip:String,duration:int)->void:
+	if clip in ["Attack","Attack2","RecieveHit"]:
+		guard_until=Time.get_ticks_msec()+duration+1250
+	else:
+		guard_until=0
 	if visual.has_meta("cs01"):
 		hide_tools()
 		hide_weapons()
@@ -1018,6 +1028,7 @@ func play_job(clip:String,continuous:=false,plot_id:=0)->void:
 			if toward.length_squared()>.01:visual.rotation.y=atan2(toward.x,toward.y)
 	hide_tools()
 	hide_weapons()
+	guard_until=0
 	action_clip=clip
 	action_until=0 if continuous else now+roundi(Work.JOBS[clip]*1000.)
 	job_show_at=now+120
@@ -1047,6 +1058,7 @@ func hide_tools()->void:
 	if is_instance_valid(pickaxe_tool):pickaxe_tool.hide()
 
 func play_work()->void:
+	guard_until=0
 	var id:String=world.gathering.get("active","")
 	if not world.resource_states.has(id):
 		hide_tools()
@@ -1100,6 +1112,7 @@ func play_work()->void:
 
 
 func begin_reconnect()->void:
+	guard_until=0
 	online=false
 	recovering=true
 	work_event=-1

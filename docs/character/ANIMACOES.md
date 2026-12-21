@@ -1,6 +1,6 @@
 # Colony World · Animações do personagem CS02
 
-**21 clipes do personagem jogável** no Bosque do Orvalho. As quatro primeiras seções mostram ações do controlador. A última reúne três movimentos disponíveis para demonstração no estúdio.
+**25 clipes do personagem jogável** no Bosque do Orvalho. As quatro primeiras seções mostram ações do controlador. A última reúne seis movimentos disponíveis para demonstração no estúdio.
 
 [Movimento](#movimento) · [Combate](#combate) · [Coleta](#coleta) · [Cultivo e ofícios](#cultivo-e-ofícios) · [Demonstração](#demonstração)
 
@@ -17,10 +17,13 @@ As capturas usam a cena do jogo com câmera fixa e o piloto Sidekick no Godot 4.
 
 ## Combate
 
+[Estudo dos pacotes de Kevin Iglesias e roteiro de teste](COMBATE.md)
+
 | Prévia em jogo | Nome e duração | Função |
 |---|---|---|
-| ![Primeiro golpe](animacoes/Attack.gif) | **Primeiro golpe**<br>`Attack`<br>0,65 s | Ataca com a espada equipada nos eventos ímpares de ataque. A prévia usa a espada de madeira. |
-| ![Segundo golpe](animacoes/Attack2.gif) | **Segundo golpe**<br>`Attack2`<br>0,65 s | Alterna o arco da espada nos eventos pares. A prévia usa a espada de ferro. A alternância independe do material. |
+| ![Guarda](animacoes/Idle_Attacking.gif) | **Guarda**<br>`Idle_Attacking`<br>2,00 s | O personagem local permanece em guarda por até 1,25 s após um ataque ou reação a dano quando parado e armado. |
+| ![Primeiro golpe](animacoes/Attack.gif) | **Primeiro golpe**<br>`Attack`<br>0,65 s | Executa uma estocada com a espada equipada nos eventos ímpares de ataque. A prévia usa a espada de madeira. |
+| ![Segundo golpe](animacoes/Attack2.gif) | **Segundo golpe**<br>`Attack2`<br>0,65 s | Executa um corte diagonal nos eventos pares. A prévia usa a espada de ferro. A alternância independe do material. |
 | ![Reação ao dano](animacoes/RecieveHit.gif) | **Reação ao dano**<br>`RecieveHit`<br>0,35 s | Interrompe a pose por um instante quando o jogador recebe um golpe. |
 | ![Queda](animacoes/Death.gif) | **Queda**<br>`Death`<br>2,42 s | Derruba o personagem ao morrer. A repetição do GIF serve apenas para rever a queda. |
 
@@ -50,7 +53,10 @@ As capturas usam a cena do jogo com câmera fixa e o piloto Sidekick no Godot 4.
 | Prévia em jogo | Nome e duração | Função |
 |---|---|---|
 | ![Rolamento](animacoes/Roll.gif) | **Rolamento**<br>`Roll`<br>0,97 s | Mostra uma esquiva com rotação do corpo. O controlador atual não oferece um comando de esquiva. |
-| ![Guarda](animacoes/Idle_Attacking.gif) | **Guarda**<br>`Idle_Attacking`<br>1,68 s | Mostra a postura de espera em combate. O repouso usado pelo jogador é Idle. |
+| ![Pedra](animacoes/ThrowBall.gif) | **Pedra**<br>`ThrowBall`<br>1,25 s | Lançamento por cima do ombro. Apenas o gesto, sem projétil. |
+| ![Arma pequena](animacoes/ThrowWeapon.gif) | **Arma pequena**<br>`ThrowWeapon`<br>1,00 s | Soltura rápida com a mão direita. Apenas o gesto, sem projétil. |
+| ![Lança](animacoes/ThrowSpear.gif) | **Lança**<br>`ThrowSpear`<br>1,40 s | Recuo longo com avanço do tronco. Apenas o gesto, sem projétil. |
+| ![Bumerangue](animacoes/ThrowBoomerang.gif) | **Bumerangue**<br>`ThrowBoomerang`<br>1,20 s | Saída lateral sem retorno ou captura. Apenas o gesto, sem projétil. |
 | ![Dano em guarda](animacoes/RecieveHit_Attacking.gif) | **Dano em guarda**<br>`RecieveHit_Attacking`<br>0,35 s | Mostra a reação a um golpe em postura de combate. O jogador usa RecieveHit ao receber dano. |
 
 ## Como conferir no jogo

@@ -1,14 +1,14 @@
 extends SceneTree
 const Visual=preload("res://avatar_visual.gd")
-const CLIPS=["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Idle_Attacking","RecieveHit_Attacking","Chop","Mine","Gather","Forage","Harvest","Haul","Plant","Sow","Hammer","Split"]
+const CLIPS=["Idle","Walk","Run","Attack","Attack2","PickUp","RecieveHit","Death","Roll","Idle_Attacking","RecieveHit_Attacking","Chop","Mine","Gather","Forage","Harvest","Haul","Plant","Sow","Hammer","Split","ThrowBall","ThrowWeapon","ThrowBoomerang","ThrowSpear"]
 var model:Node3D
 var label:Label
 var index:=0
 var gear:Dictionary={}
 var slow:=false
-const ITEMS={"Plant":"gather_assets/cw_hoe","Hammer":"gather_assets/cw_hammer","Split":"gather_assets/axe","Attack":"combat_assets/wood_sword","Attack2":"combat_assets/iron_sword",
+const ITEMS={"Idle_Attacking":"combat_assets/wood_sword","Plant":"gather_assets/cw_hoe","Hammer":"gather_assets/cw_hammer","Split":"gather_assets/axe","Attack":"combat_assets/wood_sword","Attack2":"combat_assets/iron_sword",
 	"Chop":"gather_assets/axe","Mine":"gather_assets/pickaxe"}
-const KINDS={"Plant":"axe","Hammer":"axe","Split":"axe","Attack":"wood","Attack2":"iron","Chop":"axe","Mine":"pickaxe"}
+const KINDS={"Idle_Attacking":"wood","Plant":"axe","Hammer":"axe","Split":"axe","Attack":"wood","Attack2":"iron","Chop":"axe","Mine":"pickaxe"}
 
 func _initialize()->void:
 	call_deferred("setup")
