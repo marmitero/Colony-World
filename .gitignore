@@ -18,3 +18,4 @@ client/world/assets/*.png
 
 # Local licensed Character System conversion
 /client/cw_sidekick_pilot*
+/client/cw_combat.*

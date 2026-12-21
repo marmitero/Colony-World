@@ -7,13 +7,15 @@
 As capturas usam a cena do jogo com câmera fixa e o piloto Sidekick no Godot 4.8 Compatibility. Os clipes foram reproduzidos individualmente no AnimationPlayer, com deslocamento bloqueado para manter o personagem em quadro. As durações são as dos clipes, sem espera do servidor. A repetição dos GIFs facilita a comparação.
 
 
+[Outras 197 entradas no estúdio · índice completo](INDICE_COMBATE.md)
+
 ## Movimento
 
 | Prévia em jogo | Nome e duração | Função |
 |---|---|---|
-| ![Repouso](animacoes/Idle.gif) | **Repouso**<br>`Idle`<br>2,52 s | Mantém o personagem respirando enquanto aguarda uma ação. |
-| ![Caminhada](animacoes/Walk.gif) | **Caminhada**<br>`Walk`<br>0,95 s | Deslocamento em passo normal. Ao começar a correr, o jogador mantém a fase da passada. |
-| ![Corrida](animacoes/Run.gif) | **Corrida**<br>`Run`<br>0,68 s | Deslocamento rápido com maior amplitude de braços e pernas. |
+| ![Repouso](animacoes/Idle.gif) | **Repouso**<br>`Idle`<br>2,70 s | Mantém o personagem respirando enquanto aguarda uma ação. |
+| ![Caminhada](animacoes/Walk.gif) | **Caminhada**<br>`Walk`<br>0,80 s | Deslocamento em passo normal. Ao começar a correr, o jogador mantém a fase da passada. |
+| ![Corrida](animacoes/Run.gif) | **Corrida**<br>`Run`<br>0,60 s | Deslocamento rápido com maior amplitude de braços e pernas. |
 
 ## Combate
 
@@ -21,11 +23,11 @@ As capturas usam a cena do jogo com câmera fixa e o piloto Sidekick no Godot 4.
 
 | Prévia em jogo | Nome e duração | Função |
 |---|---|---|
-| ![Guarda](animacoes/Idle_Attacking.gif) | **Guarda**<br>`Idle_Attacking`<br>2,00 s | O personagem local permanece em guarda por até 1,25 s após um ataque ou reação a dano quando parado e armado. |
+| ![Guarda](animacoes/Idle_Attacking.gif) | **Guarda**<br>`Idle_Attacking`<br>1,33 s | O personagem local permanece em guarda por até 1,25 s após um ataque ou reação a dano quando parado e armado. |
 | ![Primeiro golpe](animacoes/Attack.gif) | **Primeiro golpe**<br>`Attack`<br>0,65 s | Executa uma estocada com a espada equipada nos eventos ímpares de ataque. A prévia usa a espada de madeira. |
-| ![Segundo golpe](animacoes/Attack2.gif) | **Segundo golpe**<br>`Attack2`<br>0,65 s | Executa um corte diagonal nos eventos pares. A prévia usa a espada de ferro. A alternância independe do material. |
+| ![Segundo golpe](animacoes/Attack2.gif) | **Segundo golpe**<br>`Attack2`<br>0,65 s | Usa o ataque esquerdo espelhado para a mão direita nos eventos pares. A prévia usa a espada de ferro. A alternância independe do material. |
 | ![Reação ao dano](animacoes/RecieveHit.gif) | **Reação ao dano**<br>`RecieveHit`<br>0,35 s | Interrompe a pose por um instante quando o jogador recebe um golpe. |
-| ![Queda](animacoes/Death.gif) | **Queda**<br>`Death`<br>2,42 s | Derruba o personagem ao morrer. A repetição do GIF serve apenas para rever a queda. |
+| ![Queda](animacoes/Death.gif) | **Queda**<br>`Death`<br>0,73 s | Derruba o personagem ao morrer. A repetição do GIF serve apenas para rever a queda. |
 
 ## Coleta
 
@@ -53,10 +55,10 @@ As capturas usam a cena do jogo com câmera fixa e o piloto Sidekick no Godot 4.
 | Prévia em jogo | Nome e duração | Função |
 |---|---|---|
 | ![Rolamento](animacoes/Roll.gif) | **Rolamento**<br>`Roll`<br>0,97 s | Mostra uma esquiva com rotação do corpo. O controlador atual não oferece um comando de esquiva. |
-| ![Pedra](animacoes/ThrowBall.gif) | **Pedra**<br>`ThrowBall`<br>1,25 s | Lançamento por cima do ombro. Apenas o gesto, sem projétil. |
-| ![Arma pequena](animacoes/ThrowWeapon.gif) | **Arma pequena**<br>`ThrowWeapon`<br>1,00 s | Soltura rápida com a mão direita. Apenas o gesto, sem projétil. |
-| ![Lança](animacoes/ThrowSpear.gif) | **Lança**<br>`ThrowSpear`<br>1,40 s | Recuo longo com avanço do tronco. Apenas o gesto, sem projétil. |
-| ![Bumerangue](animacoes/ThrowBoomerang.gif) | **Bumerangue**<br>`ThrowBoomerang`<br>1,20 s | Saída lateral sem retorno ou captura. Apenas o gesto, sem projétil. |
+| ![Pedra](animacoes/ThrowBall.gif) | **Pedra**<br>`ThrowBall`<br>1,50 s | Lançamento por cima do ombro. Apenas o gesto, sem projétil. |
+| ![Arma pequena](animacoes/ThrowWeapon.gif) | **Arma pequena**<br>`ThrowWeapon`<br>1,57 s | Soltura rápida com a mão direita. Apenas o gesto, sem projétil. |
+| ![Lança](animacoes/ThrowSpear.gif) | **Lança**<br>`ThrowSpear`<br>2,40 s | Recuo longo com avanço do tronco. Apenas o gesto, sem projétil. |
+| ![Bumerangue](animacoes/ThrowBoomerang.gif) | **Bumerangue**<br>`ThrowBoomerang`<br>2,83 s | Saída lateral sem retorno ou captura. Apenas o gesto, sem projétil. |
 | ![Dano em guarda](animacoes/RecieveHit_Attacking.gif) | **Dano em guarda**<br>`RecieveHit_Attacking`<br>0,35 s | Mostra a reação a um golpe em postura de combate. O jogador usa RecieveHit ao receber dano. |
 
 ## Como conferir no jogo

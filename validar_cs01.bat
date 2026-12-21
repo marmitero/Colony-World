@@ -10,7 +10,9 @@ if not defined GODOT_EXE (
 )
 :godot_ready
 echo Godot: "%GODOT_EXE%"
+if "%CW_FULL_COMBAT%"=="1" if not exist "client\cw_combat.bin" goto find_tools
 if "%~1"=="" goto existing
+:find_tools
 if defined BLENDER_EXE if exist "%BLENDER_EXE%" goto blender_ready
 set "BLENDER_EXE="
 for %%R in ("%ProgramW6432%" "%ProgramFiles%" "%LocalAppData%\Programs") do if not defined BLENDER_EXE call :find_blender "%%~R"
@@ -28,6 +30,15 @@ if not exist "%BLENDER_EXE%" (
 )
 :blender_ready
 echo Blender: "%BLENDER_EXE%"
+if "%CW_FULL_COMBAT%"=="1" if not exist "client\cw_combat.bin" (
+ echo Preparando os dois pacotes gratuitos de Kevin Iglesias. Aguarde...
+ "%BLENDER_EXE%" -b -t 4 --python-exit-code 1 -P tools\character\full_combat.py -- client\cw_combat.bin
+ if errorlevel 1 (
+  echo Confira a conexao ou coloque os dois ZIPs em build\combat conforme docs\character\COMBATE.md
+  goto fail
+ )
+)
+if "%~1"=="" goto existing
 "%BLENDER_EXE%" -b -t 4 --python-exit-code 1 -P tools\character\build.py -- "%~f1"
 if errorlevel 1 (
  echo Falha na conversao. Confira o erro do Blender acima e o pacote v1.0.4.
@@ -43,7 +54,7 @@ set "STUDIO=build\cs01-studio"
 if not exist "%STUDIO%\world\assets" mkdir "%STUDIO%\world\assets"
 if not exist "%STUDIO%\world\assets" goto copy_failed
 findstr /v /b /c:"run/main_scene=" "client\project.godot" >"%STUDIO%\project.godot" || goto copy_failed
-for %%F in (avatar_visual.gd character_motion.gd work_motion.gd craft_curves.gd character_studio.gd cw_sidekick_pilot.glb) do (
+for %%F in (avatar_visual.gd character_motion.gd full_combat.gd combat_motion.gd combat_curves.gd work_motion.gd craft_curves.gd character_studio.gd cw_sidekick_pilot.glb) do (
  copy /y "client\%%F" "%STUDIO%\%%F" >nul || goto copy_failed
 )
 for %%D in (combat_assets gather_assets) do if not exist "%STUDIO%\world\%%D" mkdir "%STUDIO%\world\%%D"
@@ -54,6 +65,8 @@ copy /y "client\world\assets\avatar_custom.glb" "%STUDIO%\world\assets\avatar_cu
 if exist "client\cw_sidekick_pilot.glb.import" (
  copy /y "client\cw_sidekick_pilot.glb.import" "%STUDIO%\cw_sidekick_pilot.glb.import" >nul || goto copy_failed
 )
+if exist "%STUDIO%\cw_combat.bin" del /q "%STUDIO%\cw_combat.bin"
+if exist "client\cw_combat.bin" copy /y "client\cw_combat.bin" "%STUDIO%\cw_combat.bin" >nul || goto copy_failed
 set "CW_CS01=1"
 echo Preparando apenas a previa CS02...
 "%GODOT_EXE%" --headless --editor --import --verbose --path "%STUDIO%" >"build\cs01-import.log" 2>&1

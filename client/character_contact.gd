@@ -56,8 +56,10 @@ func check()->void:
 		for frame in range(0,ceili(ap.current_animation_length*120)+1):
 			ap.seek(minf(frame/120.0,ap.current_animation_length),true)
 			sk.force_update_all_bone_transforms()
+			# Full-body attacks step forward. Only the skeleton root must remain stationary.
+			var native_step:bool=clip in combat and preload("res://full_combat.gd").available()
 			if clip in combat or clip in ["Mine","Chop"] or clip in preload("res://work_motion.gd").JOBS:
-				for bone in ["foot_l","ball_r","root"]:
+				for bone in (["root"] if native_step else ["foot_l","ball_r","root"]):
 					var point:Vector3=sk.global_transform*sk.get_bone_global_pose(sk.find_bone(bone)).origin
 					if frame==0:anchors[bone]=point
 					drift=maxf(drift,point.distance_to(anchors[bone]))

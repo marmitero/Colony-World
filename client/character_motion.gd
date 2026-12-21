@@ -3,6 +3,7 @@ extends RefCounted
 static var libraries:Dictionary={}
 const Work=preload("res://work_motion.gd")
 const Combat=preload("res://combat_motion.gd")
+const Full=preload("res://full_combat.gd")
 const TOOLS={"axe":"Chop","pickaxe":"Mine"}
 # Handle centre in metres in the imported item's local axes at the grip.
 const GRIPS={"wood":Vector3.ZERO,"iron":Vector3.ZERO,
@@ -25,7 +26,9 @@ static func install(model:Node3D)->void:
 		var lib:=AnimationLibrary.new()
 		for name in source.get_animation_list():
 			if name not in ["Attack","Attack2","RecieveHit","Idle_Attacking"]:
-				lib.add_animation(name,source.get_animation(name))
+				var locomotion:Animation
+				if name in Full.LIVE:locomotion=Full.convert(model,Full.LIVE[name],name)
+				lib.add_animation(name,locomotion if locomotion else source.get_animation(name))
 		for name in ["Chop","Mine"]:
 			lib.add_animation(name,Work.new().make(model,source,name=="Mine"))
 			if mi.mesh in detail_meshes.values():follow_through(lib.get_animation(name),ap.get_node(ap.root_node).get_path_to(mi),name)
@@ -33,7 +36,8 @@ static func install(model:Node3D)->void:
 			lib.add_animation(clip,Work.new().job(model,source,clip))
 		for clip in Combat.MOTION:
 			var name:String={"Guard":"Idle_Attacking","Flinch":"RecieveHit"}.get(clip,clip)
-			lib.add_animation(name,Combat.new().build(model,source,clip))
+			var native:=Full.convert(model,Full.LIVE[name],name)
+			lib.add_animation(name,native if native!=null else Combat.new().build(model,source,clip))
 		if mi.mesh in detail_meshes.values():
 			# Interruption can happen at any weight. Every exit clip blends back to zero.
 			var node:=ap.get_node(ap.root_node).get_path_to(mi)
